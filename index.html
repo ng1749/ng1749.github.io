@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coralina · Open-World Coastal City Game</title>
+<meta name="description" content="Coralina is a free open-world coastal city game you play right in your browser. Drive, explore, race and live in the penthouse of the Halcyon Hotel.">
+<meta property="og:title" content="Coralina">
+<meta property="og:description" content="A free open-world coastal city game. Play in your browser.">
+<meta property="og:image" content="img/city.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0f1a;--panel:#121829;--line:rgba(255,255,255,.08);--ink:#f4f6fb;--mute:#a9b3c7;--coral:#ff5a7a;--aqua:#36e0d6;--sun:#ffd166}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Sora,system-ui,sans-serif}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:fixed;top:0;left:0;right:0;z-index:10;background:rgba(11,15,26,.7);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{font-weight:800;font-size:22px;text-decoration:none;background:linear-gradient(90deg,var(--sun),var(--coral));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav .links{display:flex;gap:22px;align-items:center;font-size:14px}
+nav .links a{text-decoration:none;color:var(--mute)}
+nav .links a:hover{color:var(--ink)}
+.btn{display:inline-block;text-decoration:none;font-weight:700;border-radius:12px;padding:14px 28px;transition:transform .15s,box-shadow .15s}
+.btn.primary{background:var(--coral);color:#fff;box-shadow:0 10px 30px rgba(255,90,122,.35)}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(255,90,122,.5)}
+.btn.ghost{border:1px solid rgba(255,255,255,.25);color:var(--ink)}
+.btn.small{padding:8px 18px;font-size:14px;border-radius:10px}
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;background:url(img/city.jpg) center/cover no-repeat}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,15,26,.92) 0%,rgba(11,15,26,.55) 50%,rgba(11,15,26,.1) 100%),linear-gradient(0deg,var(--bg) 0%,transparent 30%)}
+.hero .wrap{position:relative;width:100%}
+.hero h1{font-size:clamp(56px,10vw,112px);line-height:1;margin:0 0 16px;font-weight:800;background:linear-gradient(90deg,var(--sun),var(--coral) 70%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(17px,2vw,21px);max-width:520px;color:#dfe4ef;margin:0 0 32px}
+.hero .cta{display:flex;gap:14px;flex-wrap:wrap}
+.tag{display:inline-block;font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--aqua);margin-bottom:14px}
+section{padding:90px 0}
+h2{font-size:clamp(30px,4vw,42px);margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 40px;max-width:600px}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+.card .ic{font-size:30px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:19px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.shots{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:14px}
+.shots img{width:100%;height:100%;object-fit:cover;border-radius:16px;border:1px solid var(--line);display:block;cursor:zoom-in;transition:transform .2s}
+.shots img:hover{transform:scale(1.015)}
+.shots img:first-child{grid-row:span 2}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 28px}
+.controls div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.key{display:inline-block;padding:2px 9px;border-radius:6px;background:#fff;color:#0b0f1a;font-weight:800;font-size:13px;white-space:nowrap}
+.playband{text-align:center;background:radial-gradient(ellipse at center,rgba(255,90,122,.18),transparent 70%)}
+.playband p{color:var(--mute);margin:0 0 28px}
+footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:20;cursor:zoom-out;padding:24px}
+#lb img{max-width:100%;max-height:100%;border-radius:12px}
+.note{color:var(--mute);font-size:14px;margin-top:16px}
+@media (max-width:700px){nav .links a:not(.btn){display:none}.shots{grid-template-columns:1fr;grid-template-rows:auto}.shots img:first-child{grid-row:auto}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#">Coralina</a>
+  <div class="links"><a href="#features">Features</a><a href="#screens">Screenshots</a><a href="#controls">Controls</a><a class="btn primary small" href="game.html">Play</a></div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="tag">Free · Plays in your browser</span>
+  <h1>Coralina</h1>
+  <p>An open-world coastal city at golden hour. Your home is the penthouse of the Halcyon Hotel. Grab a car, hit the streets and make the city yours.</p>
+  <div class="cta"><a class="btn primary" href="game.html">▶ Play now</a><a class="btn ghost" href="#screens">See screenshots</a></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <span class="tag">What's inside</span>
+  <h2>A whole city to explore</h2>
+  <p class="sub">No download, no install. Open the page and you're in.</p>
+  <div class="features">
+    <div class="card"><div class="ic">🏙️</div><h3>Open world</h3><p>Skyscrapers, beaches, a mall and palm-lined streets, all connected and free to roam.</p></div>
+    <div class="card"><div class="ic">🚗</div><h3>Drive anything</h3><p>Jump in cars, drift with the handbrake, respray your ride and start street races.</p></div>
+    <div class="card"><div class="ic">🏨</div><h3>Your penthouse</h3><p>Live at the top of the Halcyon Hotel with a game room, pool table and your own garage.</p></div>
+    <div class="card"><div class="ic">📱</div><h3>Phone, map &amp; more</h3><p>Use your phone, set waypoints, talk to people, and keep an eye on your wanted stars.</p></div>
+  </div>
+</div></section>
+
+<section id="screens"><div class="wrap">
+  <span class="tag">Screenshots</span>
+  <h2>See Coralina</h2>
+  <p class="sub">Real shots from the game. Click to make them bigger.</p>
+  <div class="shots">
+    <img src="img/city.jpg" alt="Coralina city skyline with the Halcyon Hotel">
+    <img src="img/penthouse.jpg" alt="The player in the Halcyon penthouse">
+    <img src="img/gameroom.jpg" alt="The penthouse game room">
+  </div>
+</div></section>
+
+<section id="controls"><div class="wrap">
+  <span class="tag">How to play</span>
+  <h2>Controls</h2>
+  <p class="sub">Keyboard and mouse. Click the game to lock the mouse, press Esc to pause.</p>
+  <div class="controls">
+    <div><span>Move / drive</span><span class="key">W A S D</span></div>
+    <div><span>Look around</span><span class="key">Mouse</span></div>
+    <div><span>Sprint</span><span class="key">Shift</span></div>
+    <div><span>Jump / handbrake drift</span><span class="key">Space</span></div>
+    <div><span>Enter / exit a car, use things</span><span class="key">E</span></div>
+    <div><span>Weapon wheel (hold)</span><span class="key">Tab</span></div>
+    <div><span>Phone</span><span class="key">F</span></div>
+    <div><span>Map and waypoints</span><span class="key">M</span></div>
+    <div><span>Talk to people</span><span class="key">T</span></div>
+    <div><span>Start a race / respray</span><span class="key">R</span></div>
+    <div><span>Horn / headlights</span><span class="key">H</span></div>
+    <div><span>Pause menu</span><span class="key">Esc</span></div>
+  </div>
+</div></section>
+
+<section class="playband"><div class="wrap">
+  <h2>Ready to roll?</h2>
+  <p>Best on a computer with a keyboard and mouse.</p>
+  <a class="btn primary" href="game.html">▶ Play Coralina</a>
+  <p class="note">The game updates often, so check back for new stuff.</p>
+</div></section>
+
+<footer><div class="wrap"><span>© <span id="yr"></span> Coralina.</span><a href="game.html">Play</a></div></footer>
+
+<div id="lb"><img alt=""></div>
+<script>
+document.getElementById('yr').textContent=new Date().getFullYear();
+const lb=document.getElementById('lb'),li=lb.querySelector('img');
+document.querySelectorAll('.shots img').forEach(i=>i.onclick=()=>{li.src=i.src;li.alt=i.alt;lb.style.display='flex'});
+lb.onclick=()=>lb.style.display='none';
+</script>
+</body>
+</html>
