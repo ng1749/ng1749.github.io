@@ -2177,8 +2177,8 @@ function pedMatrices() {
     _pe.set(p.state === 'down' ? -Math.PI / 2 * p.rot : 0, p.h || 0, 0, 'YXZ'); _pq.setFromEuler(_pe);
     _pv.set(p.x, p.y + (p.state === 'down' ? 0.18 * p.rot : 0), p.z); _ps.setScalar(p.scale);
     const base = _pm.compose(_pv, _pq, _ps);
-    const moving = p.state === 'walk' || p.state === 'cross' || p.state === 'flee' || p.state === 'return' || (p.state === 'beach' && p.walking) || (p.state === 'fight' && p.fmove);
-    const amp = moving ? (p.state === 'flee' || p.state === 'fight' ? 0.9 : 0.55) : 0;
+    const moving = p.state === 'walk' || p.state === 'cross' || p.state === 'flee' || p.state === 'return' || (p.state === 'beach' && p.walking) || (p.state === 'fight' && p.fmove) || (p.state === 'crash' && p.fmove);
+    const amp = moving ? (p.state === 'flee' || p.state === 'fight' || (p.state === 'crash' && p.crash && p.crash.kind === 'fight') ? 0.9 : 0.55) : 0;
     const sw = Math.sin(p.phase) * amp, bob = moving ? Math.abs(Math.cos(p.phase)) * 0.04 : 0;
     _pm2.makeTranslation(0, bob, 0); const b2 = _pm2.premultiply(base).clone();
     PIM.torso.setMatrixAt(i, b2); PIM.head.setMatrixAt(i, b2); PIM.hair.setMatrixAt(i, b2);
@@ -2913,7 +2913,7 @@ function updatePlayer(dt) {
       const ex = P.x - CA[k * 2], ez = P.z - CA[k * 2 + 1], d = Math.hypot(ex, ez), pen = r + 0.34 - d;
       if (pen > 0 && d > 1e-4) {
         const sp = Math.hypot(c.vx, c.vz);
-        if (sp > 6 && P.down <= 0) { P.down = 2.4; P.vx = c.vx * 0.8 + ex / d * 3; P.vz = c.vz * 0.8 + ez / d * 3; P.vy = 3 + sp * 0.12; P.ground = false; P.health -= sp * 2.2; GAME.shake = 0.4; AUDIO.crash(sp); }
+        if (sp > 6 && P.down <= 0) { P.down = 2.4; P.vx = c.vx * 0.8 + ex / d * 3; P.vz = c.vz * 0.8 + ez / d * 3; P.vy = 3 + sp * 0.12; P.ground = false; P.health -= sp * 2.2; GAME.shake = 0.4; AUDIO.crash(sp); if (c !== P.car && P.health > 0) crashIncident(c, false); }
         P.x += ex / d * pen; P.z += ez / d * pen;
       }
     }
@@ -3286,7 +3286,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { scene, wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { scene, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -5959,7 +5959,7 @@ function buildJobs() {
 }
 function updateJobs(dt) {
   if (MIS.on) { if (MIS.kind === 'taxi') updateTaxi(dt); else if (MIS.kind === 'boost') updateBoost(dt); else if (MIS.kind === 'getaway') updateGetaway(dt); else if (MIS.kind === 'heist') updateHeist(dt); }
-  updateRob(dt); updateDetector(dt); updateFlood(dt); updateRoom(dt); updateSfx(dt);
+  updateRob(dt); updateDetector(dt); updateFlood(dt); updateRoom(dt); updateCrash(dt); updateSfx(dt);
 }
 // ================= Flood Escape: a giant game building with a rising flood =================
 const FL = { x0: -228, x1: -156, z0: 156, z1: 228, H: 26, T: 0.6 };
@@ -6680,6 +6680,104 @@ function updateSfx(dt) {
     if (P.down > 0 && SFX.prevDown <= 0 && P.health > 0) SND.punchHit();
   } else set(SFX.slideG, 0, 0.05);
   SFX.prevGround = P.ground; SFX.prevVy = P.vy; SFX.prevSwim = P.swim; SFX.prevDown = P.down;
+}
+// ================= crash reactions: drivers get out after hitting you =================
+const CRASH = { cd: 0, psp: 0, peds: [], pend: [] };
+const CRASH_SAY = {
+  sorry: ["I'm so sorry, man!", 'My bad, I didn\'t see you!', 'Are you okay?! I am so sorry.', 'That was totally on me, sorry!', 'Oh no, you alright?'],
+  pay: ['Here, take this for the trouble.', "Let's keep insurance out of it. Here's some cash.", 'Sorry bro, this should cover it.', 'Please, take this. My fault.'],
+  yell: ['Are you blind?!', 'Learn how to drive!', 'Look what you did to my car!', 'Unbelievable!', 'Watch where you\'re going!', 'You owe me a bumper!'],
+  fight: ['You wanna go?!', 'Get out here, let\'s settle this!', 'You just made a big mistake!', 'That\'s it, come here!'],
+  bang: ['Get out of the car!', 'Come out, coward!', 'Open up!'],
+  bye: ['Whatever.', 'Drive safe.', 'Take care, man.', 'Ugh, my day is ruined.'],
+};
+function crashSay(p, kind, cls) { p.sayCd = 0; const k = 'cr_' + kind; SAY[k] = CRASH_SAY[kind]; say(p, k, cls); }
+function crashPickKind(p, playerFault) {
+  const T = p.persona.temper, r = rnd();
+  if (playerFault) { if (T === 'brave') return r < 0.65 ? 'fight' : 'yell'; if (T === 'nervous') return r < 0.6 ? 'yell' : 'flee'; return r < 0.3 ? 'fight' : r < 0.85 ? 'yell' : 'sorry'; }
+  if (T === 'brave') return r < 0.5 ? 'fight' : r < 0.8 ? 'yell' : 'sorry';
+  if (T === 'nervous') return r < 0.55 ? 'sorry' : r < 0.85 ? 'pay' : 'flee';
+  return r < 0.45 ? 'sorry' : r < 0.75 ? 'pay' : r < 0.9 ? 'yell' : 'fight';
+}
+function crashIncident(c, playerFault) {
+  const P = PLAYER;
+  if (!c || c.dead || c.police || !c.driver || c === P.car || c.crashed || CRASH.cd > GAME.t) return;
+  if (JAIL.active || GAME.ending) return;
+  // some drivers just take off
+  if (!playerFault && c.mode === 'ai' && rnd() < 0.15) { c.crashed = true; CRASH.cd = GAME.t + 4; c.ai.cruise = Math.max(c.ai.cruise, 17); toast('Hit and run! The driver sped off.', 2.5); return; }
+  c.crashed = true; CRASH.cd = GAME.t + 5;
+  if (c.mode === 'ai') aiToPhysics(c);
+  c.driver = false; CRASH.pend.push({ c, fault: playerFault, t: 0 });
+}
+function crashSpawnDriver(c, playerFault) {
+  const P = PLAYER;
+  let ped = PEDS.find(p => p.active && !p.fixed && !p.beach && !p.crash && p.state !== 'down' && p.state !== 'fight' && p.state !== 'talk' && Math.hypot(p.x - P.x, p.z - P.z) > 50);
+  if (!ped) { let bd = -1; for (const p of PEDS) { if (!p.active || p.fixed || p.beach || p.crash || p.state === 'down' || p.state === 'fight' || p.state === 'talk') continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > bd && d > 20) { bd = d; ped = p; } } }
+  if (!ped) { c.driver = true; return; }
+  pedReset(ped, c.x, c.z, false); assignPersona(ped); ped.blk = nearestBlock(c.x, c.z);
+  const lx = Math.cos(c.h), lz = -Math.sin(c.h);
+  ped.x = c.x + lx * 1.3; ped.z = c.z + lz * 1.3; ped.y = groundAt(ped.x, ped.z, c.y + 0.6, 0.5); ped.h = c.h;
+  ped.state = 'crash'; ped.fmove = false;
+  ped.crash = { car: c, kind: CRASH.force || crashPickKind(ped, playerFault), ph: 'out', t: 0, act: 0, fault: playerFault };
+  CRASH.peds.push(ped); CRASH.last = ped;
+}
+function crashWalk(p, tx, tz, sp, dt, stop) {
+  const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  if (d <= stop) { p.fmove = false; return true; }
+  p.fmove = true; p.h = Math.atan2(dx, dz); p.x += dx / d * sp * dt; p.z += dz / d * sp * dt; p.phase += dt * sp * 2.6;
+  const q = { x: p.x, z: p.z }; pushCircle(q, 0.3, p.y + 0.3, p.y + 1.7); p.x = q.x; p.z = q.z; p.y = Math.max(groundAt(p.x, p.z, p.y + 0.3, 0.5), -0.6);
+  return false;
+}
+function crashEnd(p, back) { const s = p.crash; if (!s) return; if (back && s.kind !== 'flee') { s.ph = 'back'; s.t = 0; p.state = 'crash'; return; } p.crash = null; }
+function updateCrash(dt) {
+  const P = PLAYER;
+  CRASH.psp = P.car ? Math.hypot(P.car.vx, P.car.vz) : 0;
+  for (let i = CRASH.pend.length - 1; i >= 0; i--) { const q = CRASH.pend[i]; q.t += dt; if (q.c.dead || q.c === P.car) { CRASH.pend.splice(i, 1); continue; } if (Math.hypot(q.c.vx, q.c.vz) < 1.2 || q.t > 4) { CRASH.pend.splice(i, 1); q.c.vx = q.c.vz = 0; crashSpawnDriver(q.c, q.fault); } }
+  for (let i = CRASH.peds.length - 1; i >= 0; i--) {
+    const p = CRASH.peds[i], s = p.crash;
+    if (!s || !p.active) { CRASH.peds.splice(i, 1); continue; }
+    if (p.state !== 'crash') { p.crash = null; CRASH.peds.splice(i, 1); continue; }
+    s.t += dt;
+    const c = s.car, tx = P.car ? P.car.x : P.x, tz = P.car ? P.car.z : P.z, d = Math.hypot(tx - p.x, tz - p.z);
+    if (s.ph !== 'back' && (d > 60 || s.t > 40 || JAIL.active || GAME.ending)) { crashEnd(p, true); continue; }
+    if (s.ph === 'out') { p.h = Math.atan2(tx - p.x, tz - p.z); if (s.t > 0.8) { s.ph = 'go'; s.t = 0; if (s.kind === 'flee') { crashSay(p, 'sorry', 'scared'); toast(p.persona.name + ' panicked and ran off!', 2.2); p.crash = null; p.state = 'flee'; p.fleeT = 8; p.dir = rnd() < 0.5 ? 1 : -1; CRASH.peds.splice(i, 1); } else if (s.kind === 'fight' || s.kind === 'yell') crashSay(p, 'yell', 'mad'); } continue; }
+    if (s.ph === 'go') {
+      const sp = s.kind === 'fight' ? 4.3 : s.kind === 'yell' ? 3 : 2.3;
+      const arrived = crashWalk(p, tx, tz, sp, dt, P.car ? 2.4 : 1.3) || s.t > 14;
+      if (arrived) { s.ph = 'act'; s.t = 0; s.act = 0; p.fmove = false; }
+      continue;
+    }
+    if (s.ph === 'act') {
+      p.h = Math.atan2(tx - p.x, tz - p.z);
+      if (s.kind === 'sorry') { if (s.act === 0) { s.act = 1; crashSay(p, 'sorry'); toast(p.persona.name + ' apologizes for the crash.', 2.2); } if (s.t > 3.5) { crashSay(p, 'bye'); crashEnd(p, true); } }
+      else if (s.kind === 'pay') { if (s.act === 0) { s.act = 1; crashSay(p, 'pay'); const amt = ri(4, 15) * 10; addMoney(amt, 'Crash payout'); toast(p.persona.name + ' paid you $' + amt + ' for the crash.', 2.5); } if (s.t > 3.5) { crashSay(p, 'bye'); crashEnd(p, true); } }
+      else if (s.kind === 'yell') { if (s.act === 0) { s.act = 1; crashSay(p, 'yell', 'mad'); } else if (s.act === 1 && s.t > 2.8) { s.act = 2; crashSay(p, 'yell', 'mad'); } if (s.t > 5.5) { crashSay(p, 'bye', 'mad'); crashEnd(p, true); } }
+      else if (s.kind === 'fight') {
+        if (!P.car) { crashSay(p, 'fight', 'mad'); toast(p.persona.name + ' wants to fight you over the crash!', 2.5); p.state = 'fight'; p.fightT = 16; p.startedIt = true; p.crash = null; CRASH.peds.splice(i, 1); continue; }
+        // player stays in the car: he bangs on the window
+        if (s.act === 0 || s.t - s.act > 1.6) { s.act = s.t || 0.01; crashSay(p, 'bang', 'mad'); GAME.shake = Math.max(GAME.shake, 0.12); AUDIO.crash(3); }
+        if (s.t > 9) { crashSay(p, 'bye', 'mad'); crashEnd(p, true); }
+      }
+      continue;
+    }
+    if (s.ph === 'back') {
+      const lx = Math.cos(c.h), lz = -Math.sin(c.h);
+      if (c.dead || c === P.car || crashWalk(p, c.x + lx * 1.3, c.z + lz * 1.3, 2.3, dt, 0.5) || s.t > 15) {
+        if (!c.dead && c !== P.car && s.t <= 15) { c.driver = true; p.crash = null; CRASH.peds.splice(i, 1); pedReset(p, P.x, P.z, true); }
+        else { p.crash = null; CRASH.peds.splice(i, 1); p.state = 'return'; }
+      }
+    }
+  }
+}
+// hook car-vs-car impacts with the player's car
+{
+  const _oci = onCarImpact;
+  onCarImpact = function (c, imp, other) {
+    _oci(c, imp, other);
+    const P = PLAYER;
+    if (!P.car || imp < 6) return;
+    if (other === P.car && c !== P.car) { const csp = c.ai ? c.ai.v : Math.hypot(c.vx, c.vz); crashIncident(c, CRASH.psp > csp + 1); }
+  };
 }
 }
 </script>
