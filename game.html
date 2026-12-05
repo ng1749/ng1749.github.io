@@ -299,6 +299,7 @@ body.scrhit #hud{animation:scrHit .45s cubic-bezier(.3,.7,.3,1)}
       <label for="blood">Blood effects</label><input type="checkbox" id="blood">
       <label for="shiftlock">Shift lock (L)</label><input type="checkbox" id="shiftlock">
       <label for="showfps">Show FPS</label><input type="checkbox" id="showfps">
+      <label for="aikey" id="aikeyL">AI chat key</label><input type="text" id="aikey" autocomplete="off" spellcheck="false" placeholder="Paste a Claude API key (optional)" style="font:13px Sora,system-ui,sans-serif;background:#141b2e;color:var(--ink);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:9px 10px;min-height:44px;-webkit-text-security:disc">
     </div>
     <button class="btn primary" id="setClose">Done</button>
   </div>
@@ -2177,7 +2178,7 @@ function pedMatrices() {
     _pe.set(p.state === 'down' ? -Math.PI / 2 * p.rot : 0, p.h || 0, 0, 'YXZ'); _pq.setFromEuler(_pe);
     _pv.set(p.x, p.y + (p.state === 'down' ? 0.18 * p.rot : 0), p.z); _ps.setScalar(p.scale);
     const base = _pm.compose(_pv, _pq, _ps);
-    const moving = p.state === 'walk' || p.state === 'cross' || p.state === 'flee' || p.state === 'return' || (p.state === 'beach' && p.walking) || (p.state === 'fight' && p.fmove) || (p.state === 'crash' && p.fmove);
+    const moving = p.state === 'walk' || p.state === 'cross' || p.state === 'flee' || p.state === 'return' || (p.state === 'beach' && p.walking) || (p.state === 'fight' && p.fmove) || ((p.state === 'crash' || p.state === 'crowd') && p.fmove);
     const amp = moving ? (p.state === 'flee' || p.state === 'fight' || (p.state === 'crash' && p.crash && p.crash.kind === 'fight') ? 0.9 : 0.55) : 0;
     const sw = Math.sin(p.phase) * amp, bob = moving ? Math.abs(Math.cos(p.phase)) * 0.04 : 0;
     _pm2.makeTranslation(0, bob, 0); const b2 = _pm2.premultiply(base).clone();
@@ -3286,7 +3287,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { scene, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { scene, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -4936,7 +4937,7 @@ async function sendChat(text) {
     }
     CHAT.ctl = null;
   }
-  if (!out) out = pick(CANNED[p.persona.trait] || CANNED.default) + ' <mood:calm>';
+  if (!out) out = scriptedReply(p, text);
   const m = out.match(/<mood:([a-z]+)>/i); p.mood = m ? m[1].toLowerCase() : 'calm';
   reply.content = stripMood(out) || '…';
   if (CHAT.ped === p) renderChat();
@@ -6940,6 +6941,10 @@ function f2Shovel() {
   const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), M.wood); h.rotation.x = Math.PI / 2; h.position.z = 0.16;
   const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 0.2), new THREE.MeshStandardMaterial({ color: 0x8a96a6, metalness: 0.7, roughness: 0.35 })); b.position.z = 0.44;
   g.add(h, b); g.visible = false; PM.limbs[-1].el.add(g); PROPS.shovel = g;
+  const hp = (mesh, y) => { const gg = new THREE.Group(); gg.position.set(0, -0.34, 0.03); mesh.position.y = y || 0; gg.add(mesh); gg.visible = false; PM.limbs[-1].el.add(gg); return gg; };
+  PROPS.bball = hp(new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.15, metalness: 0.2 })), -0.06);
+  { const d = f2DartMesh(); d.rotation.x = -Math.PI / 2; PROPS.dart = hp(d, 0); }
+  PROPS.ring = hp(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 20), PCOL['#ff5a7a']), -0.05);
   const m = new THREE.Group(); m.position.set(0, -0.34, 0.03); const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.18, 8), M.rubber); const head = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.metal || M.rubber); head.position.y = 0.11; m.add(mic, head); m.visible = false; PM.limbs[-1].el.add(m); PROPS.mic = m;
   const hm = new THREE.Group(); hm.position.set(0, -0.34, 0.03); const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6), M.wood); hh.rotation.x = Math.PI / 2; hh.position.z = 0.3; const hd = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.3), M.rubber); hd.position.z = 0.7; hm.add(hh, hd); hm.visible = false; PM.limbs[-1].el.add(hm); PROPS.mallet = hm;
 }
@@ -6963,12 +6968,14 @@ function buildFun2() {
     { z: -22, name: 'RING TOSS', col: '#36e0d6', mat: PCOL['#36e0d6'], label: 'Ring toss ($5)', fn: startRings },
     { z: -14, name: 'KARAOKE', col: '#a855f7', mat: PCOL['#a855f7'], label: 'Sing karaoke (tips)', fn: startKaraoke },
   ];
-  for (const S of STALLS) { f2Stall(S.z, S.name, S.col, S.mat); INTER.push({ x: FZ.x - 1.2, y: 0, z: S.z, r: 2.4, label: S.label, fn: S.fn }); }
+  for (const S of STALLS) { if (S.z === -46) { bucket(M.wood, boxGeo(FZ.x - 3.3, 0, -48.6, FZ.x - 3.1, 3.4, -48.4)); addSign(S.name, S.col, FZ.x - 3.2, 3.6, -46.6, 4.4, -Math.PI / 2); INTER.push({ x: FZ.x - 3.2, y: 0, z: -46, r: 2.2, label: S.label, fn: S.fn }); continue; } f2Stall(S.z, S.name, S.col, S.mat); INTER.push({ x: FZ.x - 1.2, y: 0, z: S.z, r: 2.4, label: S.label, fn: S.fn }); }
+  f2BuildGames();
   // bowling lane and pins behind the bowling stall
-  bucket(M.wood, boxGeo(FZ.x + 4, 0, -47.2, FZ.x + 16, 0.12, -44.8));
-  for (const s of [-1, 1]) bucket(M.rubber, boxGeo(FZ.x + 4, 0, -46 + s * 1.3 - 0.12, FZ.x + 16, 0.3, -46 + s * 1.3 + 0.12));
+  bucket(M.wood, boxGeo(FZ.x - 2.5, 0, -47.2, FZ.x + 12, 0.12, -44.8));
+  for (const s of [-1, 1]) bucket(M.rubber, boxGeo(FZ.x - 2.5, 0, -46 + s * 1.3 - 0.12, FZ.x + 12.6, 0.3, -46 + s * 1.3 + 0.12));
+  bucket(M.rubber, boxGeo(FZ.x + 12, 0, -47.4, FZ.x + 12.6, 1.2, -44.6)); addBox(FZ.x + 12, 0, -47.4, FZ.x + 12.6, 1.2, -44.6);
   const pinG = new THREE.CylinderGeometry(0.06, 0.09, 0.38, 10).translate(0, 0.19, 0);
-  let n = 0; for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) { const m = new THREE.Mesh(pinG, M.white); m.position.set(FZ.x + 14 + r * 0.32, 0.12, -46 + (c - r / 2) * 0.32); m.castShadow = true; scene.add(m); F2.pins.push(m); n++; }
+  let n = 0; for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) { const m = new THREE.Mesh(pinG, M.white); m.position.set(FZ.x + 10 + r * 0.32, 0.12, -46 + (c - r / 2) * 0.32); m.castShadow = true; scene.add(m); m.userData.home = m.position.clone(); F2.pins.push(m); n++; }
   // karaoke speakers and a little stage
   bucket(M.rubber, boxGeo(FZ.x - 3, 0, -17.5, FZ.x - 0.5, 0.35, -10.5)); addBox(FZ.x - 3, 0, -17.5, FZ.x - 0.5, 0.35, -10.5);
   for (const s of [-1, 1]) bucket(M.dark, boxGeo(FZ.x - 2.8, 0.35, -14 + s * 3.2 - 0.4, FZ.x - 2.1, 1.6, -14 + s * 3.2 + 0.4));
@@ -7001,17 +7008,73 @@ function f2PickTarget() {
   }
 }
 // ---------- the activities ----------
+function f2Face(x, z, h) { const P = PLAYER; P.x = x; P.z = z; P.y = 0.12; P.vx = P.vz = 0; P.h = h; CAM.yaw = h; }
 function startBowling() {
   if (!payFor(10, 'Bowling')) return;
-  const P = PLAYER; P.x = FZ.x + 4.6; P.z = -46; P.h = Math.PI / 2;
-  startMeterGame({ title: 'Bowl-O-Rama', hint: 'Press Space in the green to roll. Each strike pays $25!', rounds: 6, speed: 1.3, zone: 0.17, act: 'bowl', hitText: () => 'STRIKE!',
-    onHit: () => { F2.pinT = 1.1; for (const m of F2.pins) m.rotation.set(rr(-1.5, -1.2), rr(-3, 3), 0); },
-    onEnd: h => { for (const m of F2.pins) m.rotation.set(0, 0, 0); if (h) addMoney(h * 25, 'Bowling'); toast(h >= 5 ? 'Bowling legend! ' + h + ' strikes.' : h + ' strikes out of 6.', 3); if (h >= 5) playAct('cheer', 1.2); } });
+  f2Face(FZ.x - 1.8, -46, Math.PI / 2); f2ResetPins();
+  F2.game = 'bowl';
+  startMeterGame({ title: 'Bowl-O-Rama', hint: 'Press Space in the green to roll. Each strike pays $25!', rounds: 6, speed: 1.3, zone: 0.17, act: 'bowl', prop: 'bball', pause: 2.6, hitText: () => 'STRIKE!',
+    onHit: () => f2Roll(true), onMiss: () => f2Roll(false),
+    onEnd: h => { F2.game = null; setTimeout(f2ResetPins, 600); if (h) addMoney(h * 25, 'Bowling'); toast(h >= 5 ? 'Bowling legend! ' + h + ' strikes.' : h + ' strikes out of 6.', 3); if (h >= 5) playAct('cheer', 1.2); } });
+}
+function f2ResetPins() { for (const m of F2.pins) { m.position.copy(m.userData.home); m.rotation.set(0, 0, 0); m.userData.v = null; m.visible = true; } }
+function f2Roll(hit) {
+  f2ResetPins(); if (PROPS.bball) PROPS.bball.visible = false;
+  const lane = hit ? 0 : rr(-0.55, 0.55) * (rnd() < 0.5 ? 1 : 1.6);
+  F2.roll = { t: 0, x: FZ.x - 1.2, z: -46 + 0.25, tz: -46 + clamp(lane, -0.9, 0.9), hit, done: false };
+  F2.ballW.visible = true; sfxNoise(1.6, 300, 'lowpass', 0.12);
+}
+function f2BowlUpdate(dt) {
+  const r = F2.roll; if (!r) return;
+  r.t += dt; const sp = 9; r.x += sp * dt; r.z = lerp(-46 + 0.25, r.tz, clamp(r.t / 1.1, 0, 1));
+  F2.ballW.position.set(r.x, 0.12 + 0.11, r.z); F2.ballW.rotation.z -= dt * 30;
+  for (const m of F2.pins) { if (m.userData.v) continue; const d = Math.hypot(m.position.x - r.x, m.position.z - r.z); if (d < 0.32 || (r.hit && r.x > FZ.x + 9.9)) { const a = Math.atan2(m.position.z - r.z, m.position.x - r.x); m.userData.v = [Math.cos(a) * rr(2, 4) + 3, rr(1, 2.5), Math.sin(a) * rr(1.5, 3.5)]; m.userData.rv = [rr(-9, 9), rr(-6, 6), rr(-9, 9)]; if (!r.sfx) { r.sfx = 1; sfxNoise(0.4, 2400, 'bandpass', 0.35); AUDIO.crash && AUDIO.crash(3); } } }
+  if (r.x > FZ.x + 11.8) { F2.ballW.visible = false; F2.roll = null; if (ACT.on && ACT.type === 'bowl' && PROPS.bball) PROPS.bball.visible = true; }
+}
+function f2PinsUpdate(dt) {
+  for (const m of F2.pins) { const v = m.userData.v; if (!v) continue; v[1] -= 14 * dt; m.position.x += v[0] * dt; m.position.y += v[1] * dt; m.position.z += v[2] * dt; const rv = m.userData.rv; m.rotation.x += rv[0] * dt; m.rotation.z += rv[2] * dt;
+    if (m.position.x > FZ.x + 11.85) { m.position.x = FZ.x + 11.85; v[0] *= -0.3; }
+    if (m.position.y <= 0.12) { m.position.y = 0.12; v[1] = Math.abs(v[1]) > 1.5 ? -v[1] * 0.3 : 0; v[0] *= 0.6; v[2] *= 0.6; rv[0] *= 0.5; rv[2] *= 0.5; if (Math.abs(m.rotation.x % Math.PI) < 1 && Math.abs(m.rotation.z % Math.PI) < 1 && v[1] === 0) m.rotation.z = Math.PI / 2; } }
+}
+function f2BuildGames() {
+  // world bowling ball
+  F2.ballW = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.15, metalness: 0.2 })); F2.ballW.castShadow = true; F2.ballW.visible = false; scene.add(F2.ballW);
+  // dartboard on the back wall of the darts stall
+  { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#111'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill();
+    for (let k = 0; k < 20; k++) { for (const [r0, r1, c0, c1] of [[100, 118, '#d32f2f', '#2e7d32'], [20, 100, '#f2e6c8', '#151515']]) { g.fillStyle = k % 2 ? c0 : c1; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, r1, k * Math.PI / 10 - Math.PI / 20, (k + 1) * Math.PI / 10 - Math.PI / 20); g.closePath(); g.fill(); } }
+    g.fillStyle = '#2e7d32'; g.beginPath(); g.arc(128, 128, 20, 0, 7); g.fill(); g.fillStyle = '#d32f2f'; g.beginPath(); g.arc(128, 128, 9, 0, 7); g.fill();
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    const b = new THREE.Mesh(new THREE.CircleGeometry(0.55, 40), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 })); b.position.set(FZ.x + 3.77, 1.85, -38); b.rotation.y = -Math.PI / 2; scene.add(b); F2.board = b; }
+  // ring toss bottles on the counter
+  F2.bottles = []; const gl = new THREE.MeshStandardMaterial({ color: 0x2f9e6a, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
+  const bg = new THREE.CylinderGeometry(0.07, 0.07, 0.24, 10).translate(0, 0.12, 0), ng = new THREE.CylinderGeometry(0.025, 0.06, 0.14, 8).translate(0, 0.31, 0);
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 4; b++) { const x = FZ.x + 1.2 + a * 0.75, z = -22 - 1.3 + b * 0.85 + (a % 2) * 0.3; for (const geo of [bg, ng]) { const m = new THREE.Mesh(geo, gl); m.position.set(x, 1.05, z); scene.add(m); } F2.bottles.push({ x, z }); }
+  F2.rings = []; const rc = [0xff5a7a, 0xffd166, 0x36e0d6, 0xa855f7, 0xf97316];
+  for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: rc[k], roughness: 0.5 })); m.visible = false; scene.add(m); F2.rings.push(m); }
+  F2.darts = []; for (let k = 0; k < 6; k++) { const d = f2DartMesh(); d.visible = false; scene.add(d); F2.darts.push(d); }
+}
+function f2DartMesh() { const g = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6).rotateX(Math.PI / 2), M.metal); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.06, 6).rotateX(Math.PI / 2), M.metal); tip.position.z = 0.11; const fl = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.06, 0.06), PCOL['#ff5a7a']); fl.position.z = -0.08; const fl2 = fl.clone(); fl2.rotation.z = Math.PI / 2; g.add(body, tip, fl, fl2); return g; }
+// generic thrown object: arc from the hand to a target, then stick / land
+function f2Throw(obj, to, dur, arc, spin, onLand) { PM.root.updateMatrixWorld(true); const from = PM.limbs[-1].el.localToWorld(new THREE.Vector3(0, -0.34, 0.1)); obj.visible = true; obj.position.copy(from); (F2.flying || (F2.flying = [])).push({ obj, from, to: to.clone(), t: 0, dur, arc, spin, onLand }); }
+function f2FlyUpdate(dt) {
+  if (!F2.flying) return;
+  for (let i = F2.flying.length - 1; i >= 0; i--) { const f = F2.flying[i]; f.t += dt; const k = Math.min(1, f.t / f.dur);
+    f.obj.position.lerpVectors(f.from, f.to, k); f.obj.position.y += Math.sin(k * Math.PI) * f.arc;
+    if (f.spin) f.obj.rotation.y += dt * f.spin; else { _f2v.subVectors(f.to, f.from); f.obj.lookAt(f.obj.position.x + _f2v.x, f.obj.position.y + _f2v.y + Math.cos(k * Math.PI) * f.arc * 2, f.obj.position.z + _f2v.z); }
+    if (k >= 1) { F2.flying.splice(i, 1); f.onLand && f.onLand(); } }
 }
 function startDarts() {
   if (!payFor(5, 'Darts')) return;
-  startMeterGame({ title: 'Bullseye Darts', hint: 'Press Space in the green to hit the bullseye. 3 or more pays $10 each.', rounds: 6, speed: 1.55, zone: 0.13, act: 'throw', hitText: () => 'Bullseye!',
-    onEnd: h => { if (h >= 3) addMoney(h * 10, 'Darts'); toast(h >= 5 ? 'Sharpshooter! ' + h + ' bullseyes.' : h + ' bullseyes.', 3); } });
+  f2Face(FZ.x - 1.4, -38, Math.PI / 2); F2.di = 0; for (const d of F2.darts) d.visible = false;
+  startMeterGame({ title: 'Bullseye Darts', hint: 'Press Space in the green to hit the bullseye. 3 or more pays $10 each.', rounds: 6, speed: 1.55, zone: 0.13, act: 'throw', prop: 'dart', pause: 1, hitText: () => 'Bullseye!',
+    onHit: () => f2Dart(true), onMiss: () => f2Dart(false),
+    onEnd: h => { setTimeout(() => { for (const d of F2.darts) d.visible = false; }, 2500); if (h >= 3) addMoney(h * 10, 'Darts'); toast(h >= 5 ? 'Sharpshooter! ' + h + ' bullseyes.' : h + ' bullseyes.', 3); } });
+}
+function f2Dart(hit) {
+  const d = F2.darts[F2.di++ % 6], a = rr(0, 6.28), r = hit ? rr(0, 0.035) : rr(0.12, 0.5);
+  const to = new THREE.Vector3(FZ.x + 3.7, 1.85 + Math.sin(a) * r, -38 + Math.cos(a) * r);
+  if (PROPS.dart) PROPS.dart.visible = false;
+  f2Throw(d, to, 0.32, 0.12, 0, () => { sfxTone(900, 0.05, 'square', 0.05); setTimeout(() => { if (ACT.on && ACT.type === 'throw' && PROPS.dart) PROPS.dart.visible = true; }, 350); });
 }
 function startHammer() {
   if (!payFor(5, 'Strongman')) return;
@@ -7020,14 +7083,22 @@ function startHammer() {
 }
 function startRings() {
   if (!payFor(5, 'Ring toss')) return;
-  startMeterGame({ title: 'Ring Toss', hint: 'Press Space in the green to land a ring. 4 of 5 wins the giant plush shark!', rounds: 5, speed: 1.5, zone: 0.15, act: 'throw', hitText: () => 'Ringer!',
-    onEnd: h => { if (h >= 4) { addMoney(30, 'Ring toss'); STATS.shark = (STATS.shark || 0) + 1; store.set('stats', STATS); toast('You won a giant plush shark! (+$30) That is ' + STATS.shark + ' sharks so far.', 3.5); playAct('cheer', 1.2); } else toast(h + ' of 5 rings. Try again!', 2.5); } });
+  f2Face(FZ.x - 1.4, -22, Math.PI / 2); F2.ri = 0; for (const r of F2.rings) r.visible = false;
+  startMeterGame({ title: 'Ring Toss', hint: 'Press Space in the green to land a ring on a bottle. 4 of 5 wins the giant plush shark!', rounds: 5, speed: 1.5, zone: 0.15, act: 'throw', prop: 'ring', pause: 1.2, hitText: () => 'Ringer!',
+    onHit: () => f2Ring(true), onMiss: () => f2Ring(false),
+    onEnd: h => { setTimeout(() => { for (const r of F2.rings) r.visible = false; }, 2500); if (h >= 4) { addMoney(30, 'Ring toss'); STATS.shark = (STATS.shark || 0) + 1; store.set('stats', STATS); toast('You won a giant plush shark! (+$30) That is ' + STATS.shark + ' sharks so far.', 3.5); playAct('cheer', 1.2); } else toast(h + ' of 5 rings. Try again!', 2.5); } });
+}
+function f2Ring(hit) {
+  const r = F2.rings[F2.ri++ % 5], b = pick(F2.bottles);
+  const to = hit ? new THREE.Vector3(b.x, 1.05 + 0.27, b.z) : new THREE.Vector3(b.x + rr(-0.3, 0.3), 1.07, b.z + (rnd() < 0.5 ? -0.38 : 0.38));
+  if (PROPS.ring) PROPS.ring.visible = false; r.rotation.set(0, 0, 0);
+  f2Throw(r, to, 0.6, 0.7, 14, () => { if (!hit) { r.rotation.x = rr(-0.3, 0.3); r.rotation.z = 0.25; sfxTone(300, 0.08, 'triangle', 0.06); } else { r.position.y = 1.05 + 0.2; sfxTone(1200, 0.12, 'sine', 0.07); } setTimeout(() => { if (ACT.on && ACT.type === 'throw' && PROPS.ring) PROPS.ring.visible = true; }, 300); });
 }
 function startKaraoke() {
   const P = PLAYER; P.x = FZ.x - 1.8; P.z = -14; P.h = -Math.PI / 2; P.y = 0.35;
-  let crowd = 0; for (const p of PEDS) if (p.active && Math.hypot(p.x - P.x, p.z - P.z) < 30) crowd++;
-  startArrows({ title: 'Karaoke Night', hint: 'Hit the arrow keys (or WASD) on beat. A bigger crowd tips more.', rounds: 16, act: 'sing', prop: 'mic',
-    onEnd: h => { const pay = Math.round(h * (4 + Math.min(12, crowd))); if (pay) addMoney(pay, 'Karaoke tips'); toast(h >= 15 ? 'Standing ovation! Encore!' : h >= 10 ? 'The crowd sang along!' : 'Someone threw a flip-flop...', 3); } });
+  CAM.yaw = -Math.PI / 2; f2CallCrowd();
+  startArrows({ title: 'Karaoke Night', hint: 'Hit the arrow keys (or WASD) on beat. People walk over to watch, and a bigger crowd tips more.', rounds: 16, act: 'sing', prop: 'mic',
+    onEnd: h => { const crowd = F2.crowd.filter(p => p.state === 'crowd' && p.crowdAt).length; f2EndCrowd(h >= 10); const pay = Math.round(h * (4 + Math.min(12, crowd))); if (pay) addMoney(pay, 'Karaoke tips'); toast(h >= 15 ? 'Standing ovation! Encore!' : h >= 10 ? 'The crowd sang along!' : 'Someone threw a flip-flop...', 3); } });
 }
 function startCastle() {
   const P = PLAYER; const x = P.x - 1.6, z = P.z;
@@ -7068,6 +7139,20 @@ function startPickpocket() {
     } });
 }
 
+function f2CallCrowd() {
+  F2.crowd = []; const P = PLAYER, want = 9;
+  const cands = PEDS.filter(p => p.active && !p.fixed && p.persona && !p.crash && ['walk', 'beach', 'return'].includes(p.state)).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z));
+  for (const p of cands) { if (F2.crowd.length >= want) break; if (Math.hypot(p.x - P.x, p.z - P.z) > 30) { pedReset(p, P.x, P.z, false); p.x = P.x - rr(10, 18); p.z = P.z + rr(-14, 14); p.y = 0.15; } F2.crowd.push(p); }
+  F2.crowd.forEach((p, i) => { const row = Math.floor(i / 5), col = i % 5; p.state = 'crowd'; p.crowdAt = false; p.cx = FZ.x - 5.5 - row * 1.4 - rr(0, 0.3); p.cz = -14 + (col - 2) * 1.3 + rr(-0.2, 0.2) + row * 0.6; p.ct = rr(0, 0.8); p.fmove = false; });
+}
+function f2EndCrowd(happy) { for (const p of F2.crowd || []) { if (p.state !== 'crowd') continue; p.state = p.beach ? 'beach' : 'return'; p.walking = false; p.wait = 1; if (happy && rnd() < 0.5) say(p, 'move'); } F2.crowd = []; }
+function f2CrowdUpdate(dt) {
+  if (!F2.crowd || !F2.crowd.length) return;
+  if (!(ACT.on && ACT.type === 'sing')) { f2EndCrowd(false); return; }
+  for (const p of F2.crowd) { if (p.state !== 'crowd') continue; p.ct -= dt; if (p.ct > 0) continue;
+    if (!p.crowdAt) { if (crashWalk(p, p.cx, p.cz, 4.2, dt, 0.25)) { p.crowdAt = true; p.fmove = false; } }
+    else { p.h = Math.atan2(FZ.x - 1.8 - p.x, -14 - p.z); p.y = 0.15 + Math.abs(Math.sin(GAME.t * 6 + p.idx)) * 0.12; } }
+}
 // ---------- frame hooks ----------
 {
   const _ap = animatePlayer;
@@ -7076,12 +7161,102 @@ function startPickpocket() {
   updateJobs = function (dt) {
     _uj(dt); if (!F2.built) return;
     if (!F2.det) { f2BuildDetector(); f2Shovel(); }
+    f2BowlUpdate(dt); f2PinsUpdate(dt); f2FlyUpdate(dt); f2CrowdUpdate(dt);
     f2Particles(dt); f2PickTarget();
-    if (F2.pinT > 0) { F2.pinT -= dt; if (F2.pinT <= 0) for (const m of F2.pins) m.rotation.set(0, 0, 0); }
     if (ACT.on && ACT.type === 'dig' && Math.floor(ACT.t * 3) !== F2.digTick) { F2.digTick = Math.floor(ACT.t * 3); if (F2.digAt) f2SandBurst(F2.digAt.x, F2.digAt.z, 3); }
   };
   const _bj = buildJobs;
   buildJobs = function () { _bj(); buildFun2(); };
+}
+// ================= NPC chat outside the Claude app: own-key / proxy AI + smart scripted replies =================
+const WEBAI = { model: 'claude-haiku-5-5', native: false };
+function webAIConfig() { const key = (store.get('aikey', '') || '').trim(); const proxy = (window.CORALINA_AI_PROXY || '').trim(); return { key, proxy }; }
+function webSampler() {
+  const { key, proxy } = webAIConfig(); if (!key && !proxy) return null;
+  return async (messages, opts) => {
+    const body = { model: WEBAI.model, max_tokens: 220, messages };
+    const url = proxy || 'https://api.anthropic.com/v1/messages';
+    const headers = { 'content-type': 'application/json' };
+    if (!proxy) { headers['x-api-key'] = key; headers['anthropic-version'] = '2023-06-01'; headers['anthropic-dangerous-direct-browser-access'] = 'true'; }
+    const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: opts && opts.signal });
+    if (r.status === 429) throw { code: 'rate_limited' };
+    if (!r.ok) { const e = { code: r.status === 401 || r.status === 403 ? 'bad_key' : 'error' }; if (e.code === 'bad_key') $('chatNote').textContent = 'That AI key did not work, so simple replies are on. Check it in Settings.'; throw e; }
+    const j = await r.json(); const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+    if (opts && opts.onText) opts.onText({ text });
+    return { text };
+  };
+}
+CHAT.samplerP.then(s => { if (s) WEBAI.native = true; else CHAT.sampler = webSampler(); });
+{
+  const _open = openChat;
+  openChat = function (p) {
+    if (!WEBAI.native) CHAT.sampler = webSampler();
+    _open(p);
+    if (!WEBAI.native) $('chatNote').textContent = CHAT.sampler ? 'Live AI replies are on. Esc to leave.' : 'Simple replies. For real AI, add a key in Settings. Esc to leave.';
+  };
+}
+{ const el = $('aikey'); el.value = store.get('aikey', '') || ''; el.addEventListener('change', e => { store.set('aikey', e.target.value.trim()); if (!WEBAI.native) CHAT.sampler = webSampler(); toast(e.target.value.trim() ? 'AI chat key saved on this device.' : 'AI chat key removed.', 2); });
+  el.addEventListener('keydown', e => e.stopPropagation()); }
+// hide the key field inside the Claude app, where AI already works
+CHAT.samplerP.then(s => { if (s) { $('aikey').hidden = true; $('aikeyL').hidden = true; } });
+
+// ---------- scripted replies that actually respond to what you say ----------
+const SR = {
+  hi: ['Hey there!', 'Oh, hi!', 'Hello, hello.', 'Hey, what is up?'],
+  how: ['Not bad, the sun is out so I cannot complain.', 'Doing alright, thanks for asking!', 'Tired, honestly. Long day.', 'Living the Coralina dream.'],
+  name: n => ['I am ' + n + '. Nice to meet you.', 'Name is ' + n + '.', n + '. And you are the guy from the penthouse, right?'],
+  job: r => ['I am a ' + r + '.', 'Me? I am a ' + r + '. It pays the bills.', 'You are looking at a ' + r + '. Proud of it.'],
+  where: ['The beach is east, past the hotel. The mall is right in the middle of town.', 'Try the Marina Grill, it is near the hotel. Best tacos around.', 'Check the map, you can set a waypoint. The pier is at the south end of the beach.', 'The Fun Zone on the beach has bowling and karaoke now!'],
+  fun: ['Go hit the Fun Zone on the beach. Bowling, darts, karaoke, all of it.', 'Rent a metal detector at the beach shack. My buddy found a gold chain last week!', 'The Ferris wheel at night is beautiful.', 'Try the free kicks at the football pitch, if you think you are good.'],
+  money: ['Money? Try some gigs on your phone.', 'Do not look at me, I am broke too.', 'People say there is treasure buried on the beach. Just saying.'],
+  police: ['I do not want any trouble with the cops.', 'The police here are fast, so keep it clean.', 'Did you do something? Never mind, I do not want to know.'],
+  car: ['Nice cars at Velocity Motors, but they cost a fortune.', 'Coast Customs can respray your car any color.', 'Drive safe, the traffic here is wild.'],
+  weather: ['Perfect beach weather, as always.', 'Hot one today, huh?', 'Sun, sea, sand. Coralina never changes.'],
+  joke: ['Why did the seagull fly over the sea? Because if it flew over the bay it would be a bagel. Get it?', 'I told my friend a joke about the pier. He said it was a little long.', 'What do you call a fish with no eyes? A fsh.'],
+  food: ['The hot dog stand by the pier is unbeatable.', 'Burger Bay, every single day.', 'Taco Wave, trust me on this one.'],
+  thanks: ['No problem!', 'Anytime, man.', 'You got it.'],
+  bye: ['See you around!', 'Take it easy.', 'Later, man.', 'Catch you later.'],
+  yes: ['Right?', 'Exactly what I was thinking.', 'Glad we agree.'],
+  no: ['Fair enough.', 'Alright, alright.', 'Suit yourself.'],
+  question: ['Hmm, good question. I am not sure.', 'Honestly? No idea.', 'You would have to ask someone smarter than me.', 'That is a tough one.'],
+  rude: ['Excuse me? Watch your mouth.', 'Who do you think you are talking to?', 'Say that again, I dare you.'],
+  threat: ['Whoa, whoa, I do not want any trouble!', 'Please, just leave me alone!', 'Okay, okay, I am going!'],
+  compliment: ['Ha, thanks man!', 'Appreciate it!', 'You are alright yourself.'],
+};
+const SR_TRAIT = {
+  grumpy: [' Now leave me be.', ' Hmph.', ''], sarcastic: [' Obviously.', ' Shocking, I know.', ''], nervous: [' Um, yeah.', ' I think?', ''],
+  'overly friendly': [' Buddy!', ' We should hang out!', ''], dramatic: [' Truly, a tale for the ages!', ' Magnificent!', ''], 'laid-back': [' No stress.', ' Chill.', ''],
+  competitive: [' Bet I could do it better though.', ''], proud: [' Not that I need to brag.', ''], chatty: [' Anyway, did I tell you about my cousin?', ' Oh, and the weather!', ''], default: ['']
+};
+function scriptedReply(p, text) {
+  const t = ' ' + text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ') + ' ', has = (...w) => w.some(x => t.includes(' ' + x + ' ') || (x.length > 4 && t.includes(x)));
+  let k = null, mood = 'calm';
+  if (has('stupid', 'idiot', 'dumb', 'ugly', 'loser', 'shut up', 'trash', 'hate you', 'fight me', 'fight', 'square up')) { k = 'rude'; mood = p.persona.temper === 'nervous' ? 'scared' : 'angry'; }
+  else if (has('kill', 'shoot you', 'rob you', 'give me your money', 'gun', 'hurt you')) { k = 'threat'; mood = p.persona.temper === 'brave' ? 'angry' : 'scared'; }
+  else if (has('bye', 'goodbye', 'see ya', 'later', 'cya', 'gotta go')) k = 'bye';
+  else if (has('thanks', 'thank', 'thx', 'ty')) { k = 'thanks'; mood = 'happy'; }
+  else if (has('name', 'who are you')) k = 'name';
+  else if (has('job', 'work', 'do for a living', 'what do you do')) k = 'job';
+  else if (has('how are you', 'hows it going', 'how is it going', 'whats up', 'sup', 'wassup', 'how you doing')) k = 'how';
+  else if (has('joke', 'funny', 'laugh')) { k = 'joke'; mood = 'happy'; }
+  else if (has('cool', 'nice', 'awesome', 'love your', 'great', 'like your')) { k = 'compliment'; mood = 'happy'; }
+  else if (has('police', 'cops', 'cop', 'wanted', 'jail')) k = 'police';
+  else if (has('money', 'cash', 'rich', 'broke', 'job for me')) k = 'money';
+  else if (has('car', 'drive', 'ride')) k = 'car';
+  else if (has('food', 'eat', 'hungry', 'burger', 'tacos', 'pizza')) k = 'food';
+  else if (has('weather', 'hot', 'sunny', 'rain')) k = 'weather';
+  else if (has('fun', 'bored', 'do around here', 'something to do', 'activities')) k = 'fun';
+  else if (has('where', 'how do i get', 'find', 'directions', 'beach', 'mall', 'pier', 'hotel')) k = 'where';
+  else if (has('hi', 'hello', 'hey', 'yo', 'sup')) k = 'hi';
+  else if (has('yes', 'yeah', 'yep', 'sure', 'ok', 'okay')) k = 'yes';
+  else if (has('no', 'nah', 'nope')) k = 'no';
+  else if (t.includes('?') || /^ (what|why|how|when|who|is|are|do|does|can) /.test(t) || text.includes('?')) k = 'question';
+  let list = SR[k]; if (typeof list === 'function') list = list(k === 'name' ? p.persona.name : p.persona.role);
+  if (k === 'name') list = SR.name(p.persona.name); if (k === 'job') list = SR.job(p.persona.role);
+  let out = list ? pick(list) : pick(CANNED[p.persona.trait] || CANNED.default);
+  if (k === 'rude' && mood === 'scared') out = pick(SR.threat);
+  if ((mood === 'calm' || mood === 'happy') && rnd() < 0.35) out += pick(SR_TRAIT[p.persona.trait] || SR_TRAIT.default);
+  return out + ' <mood:' + mood + '>';
 }
 }
 </script>
