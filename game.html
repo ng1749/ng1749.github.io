@@ -1291,7 +1291,7 @@ function buildHotel() {
   // block slab around the ramp
   for (const [a0, b0, a1, b1] of [[150, -42, 220, POOL.z0], [150, POOL.z1, 220, 42], [150, POOL.z0, POOL.x0, POOL.z1], [POOL.x1, POOL.z0, 220, POOL.z1], [228, -42, 234, 42], [220, -18, 228, 42]]) { addBox(a0, 0, b0, a1, 0.15, b1); bucket(M.paver, boxGeo(a0, 0, b0, a1, 0.15, b1, 3)); }
   // plaza: driveway, palms, fountain strip
-  bucket(M.marble, boxGeo(HOT.x0 - 0.3, 0.15, HOT.z0, HOT.x1, 0.17, HOT.z1, 6));
+  bucket(M.marble, boxGeo(HOT.x0 - 0.3, 0.15, HOT.z0, HOT.x1, 0.16, HOT.z1, 6));
   for (const z of [-30, -22]) for (const x of [160, 170, 200, 212]) addPalm(x, 0.15, z);
   for (const z of [22, 32]) addPalm(160, 0.15, z);
   buildPool();
@@ -1343,9 +1343,9 @@ function buildHotel() {
   landing(LV.garage, 5); landing(LV.lobby, 5.7); landing(LV.rooms, 4.2); landing(LV.pent, 4.5);
   // cab
   const cab = new THREE.Group();
-  const cm = [boxGeo(-2.1, -0.15, -2.1, 2.1, 0.015, 2.1), boxGeo(-2.1, 2.6, -2.1, 2.1, 2.75, 2.1), boxGeo(-2.1, 0, -2.1, -2.0, 2.6, 2.1), boxGeo(-2.1, 0, 2.0, 2.1, 2.6, 2.1), boxGeo(-2.1, 0, -2.1, 2.1, 2.6, -2.0)];
+  const cm = [boxGeo(-2.1, -0.15, -2.1, 2.1, -0.005, 2.1), boxGeo(-2.1, 2.6, -2.1, 2.1, 2.75, 2.1), boxGeo(-2.1, 0, -2.1, -2.0, 2.6, 2.1), boxGeo(-2.1, 0, 2.0, 2.1, 2.6, 2.1), boxGeo(-2.1, 0, -2.1, 2.1, 2.6, -2.0)];
   cab.add(new THREE.Mesh(mergeGeos(cm), M.metal));
-  const cf = new THREE.Mesh(boxGeo(-2, 0, -2, 2, 0.02, 2, 2), M.wood); cab.add(cf);
+  const cf = new THREE.Mesh(boxGeo(-2, 0, -2, 2, 0.035, 2, 2), M.wood); cab.add(cf);
   const cl = new THREE.Mesh(boxGeo(-1.2, 2.58, -1.2, 1.2, 2.6, 1.2), NEON.white); cab.add(cl);
   const cp = new THREE.Mesh(boxGeo(1.9, 1.0, 1.4, 1.95, 1.6, 1.8), NEON.cyan); cab.add(cp);
   cab.position.set(177.6, LV.pent, 0); scene.add(cab); ELEV.cab = cab;
@@ -1572,7 +1572,7 @@ function buildRoomsFloor() {
 }
 function buildBuffet(y0) {
   // restaurant in the south half of the lobby
-  bucket(M.vcol, tint(boxGeo(186, y0, -14.6, 214.6, y0 + 0.025, -3.5), 0x6b4a2f));
+  bucket(M.vcol, tint(boxGeo(186, y0, -14.6, 214.6, y0 + 0.04, -3.5), 0x6b4a2f));
   // buffet counter along the south wall
   wallBox(M.marble, 188, y0, -14.6, 206, y0 + 0.95, -13.4);
   bucket(M.steel, boxGeo(188, y0 + 0.95, -14.4, 206, y0 + 1.0, -13.5));
