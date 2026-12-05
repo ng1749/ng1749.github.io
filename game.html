@@ -2870,17 +2870,21 @@ function updatePlayer(dt) {
     const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw), rx = -fz, rz = fx;
     let wx = fx * my + rx * mx, wz = fz * my + rz * mx; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
     const sprint = kd('ShiftLeft') || kd('ShiftRight');
-    P.slideCd -= dt;
-    if (P.slide > 0 && !lock && tap('Space') && P.ground) {
+    P.slideCd -= dt; P.coy = P.ground ? 0 : (P.coy || 0) + dt;
+    if (!lock && tap('Space')) P.bufJ = 0.2; else P.bufJ = (P.bufJ || 0) - dt;
+    if (!lock && tap('KeyC')) P.bufC = 0.2; else P.bufC = (P.bufC || 0) - dt;
+    const gOK = P.ground || (P.coy < 0.15 && P.vy <= 0.5);
+    if (P.slide > 0 && !lock && P.bufJ > 0 && gOK) { P.bufJ = 0; P.coy = 1;
       // slide jump: cut the slide and carry its speed into the air
-      const v = P.slideV * 1.06; P.slide = 0; P.slideCd = 0.3; P.vx = P.slideDx * v; P.vz = P.slideDz * v; P.vy = 6.4; P.ground = false; P.slideJump = true; AUDIO.whoosh();
+      const v = P.slideV * 1.06; P.slide = 0; P.slideCd = 0.12; P.vx = P.slideDx * v; P.vz = P.slideDz * v; P.vy = 6.4; P.ground = false; P.slideJump = true; AUDIO.whoosh();
     } else if (P.slide > 0) {
       P.slide -= dt; const st = 0.95 - P.slide;
       // short burst at the start, then friction
       if (st < 0.14) P.slideV += dt * 22; else P.slideV *= Math.exp(-1.6 * dt);
       const sx = wx * P.slideDz - wz * P.slideDx; if (wl > 0) { const a = -sx * dt * 1.4, ca = Math.cos(a), sa = Math.sin(a), dx = P.slideDx * ca - P.slideDz * sa, dz = P.slideDx * sa + P.slideDz * ca; P.slideDx = dx; P.slideDz = dz; }
       P.vx = P.slideDx * P.slideV; P.vz = P.slideDz * P.slideV;
-      if (P.slide <= 0) P.slideCd = 0.35;
+      if (P.slide <= 0) P.slideCd = 0.15;
+    } else if (P.skate) { skateMove(dt, mx, my, lock, sprint);
     } else if (P.chute) {
       const gx = fx * (7 + my * 3) + rx * mx * 4, gz = fz * (7 + my * 3) + rz * mx * 4;
       P.vx = damp(P.vx, gx, 1.6, dt); P.vz = damp(P.vz, gz, 1.6, dt);
@@ -2889,14 +2893,15 @@ function updatePlayer(dt) {
       const aiming = P.weapon === 1 || P.weapon === 2;
       const tgt = wl > 0 ? (P.swim ? (sprint ? 3 : 1.8) : aiming ? (sprint ? 5 : 2.6) : sprint ? 7.4 * (1 + STATS.str * 0.025) : 3.5) : 0, acc = P.ground || P.swim ? 14 : (P.slideJump ? 0.6 : 3);
       P.vx = damp(P.vx, wx * tgt, acc, dt); P.vz = damp(P.vz, wz * tgt, acc, dt);
-      if (!lock && tap('Space') && P.ground && !P.swim) { P.vy = onTramp(P.x, P.z, P.y) ? 11.5 : 7.4; P.ground = false; }
+      if (!lock && P.bufJ > 0 && gOK && !P.swim) { P.vy = onTramp(P.x, P.z, P.y) ? 11.5 : 7.4; P.ground = false; P.bufJ = 0; P.coy = 1; }
       const spd = Math.hypot(P.vx, P.vz);
-      if (!lock && !P.swim && tap('KeyC') && P.ground && spd > 3.5 && P.slideCd <= 0) {
+      if (!lock && !P.swim && P.bufC > 0 && gOK && spd > 3.5 && P.slideCd <= 0) { P.bufC = 0;
         P.slide = 0.95; P.slideV = Math.max(spd * 1.2 + 1.5, 9.5); P.slideDx = P.vx / spd; P.slideDz = P.vz / spd; AUDIO.whoosh();
       }
     }
     const sp = Math.hypot(P.vx, P.vz);
-    if (P.weapon === 1 || P.weapon === 2 || (SET.shiftlock !== false && !P.swim && P.slide <= 0 && !P.chute && !P.act)) P.h = angLerp(P.h, CAM.yaw, 1 - Math.exp(-18 * dt));
+    if (P.skate) { }
+    else if (P.weapon === 1 || P.weapon === 2 || (SET.shiftlock !== false && !P.swim && P.slide <= 0 && !P.chute && !P.act)) P.h = angLerp(P.h, CAM.yaw, 1 - Math.exp(-18 * dt));
     else if (P.chute) { }
     else if (sp > 0.3 && P.slide <= 0) P.h = angLerp(P.h, Math.atan2(P.vx, P.vz), 1 - Math.exp(-14 * dt));
   }
@@ -3287,7 +3292,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { scene, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { scene, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -7257,6 +7262,195 @@ function scriptedReply(p, text) {
   if (k === 'rude' && mood === 'scared') out = pick(SR.threat);
   if ((mood === 'calm' || mood === 'happy') && rnd() < 0.35) out += pick(SR_TRAIT[p.persona.trait] || SR_TRAIT.default);
   return out + ' <mood:' + mood + '>';
+}
+// ================= skate park + skateboard (ride, ollie, flip tricks, grinds, quarter pipes) =================
+const SK = { x0: 266, x1: 298, z0: 188, z1: 240, B: 0, pad: 0.04, rails: [], board: null, built: false, sparks: [], sp: null, si: 0, combo: 0, comboCash: 0, grindSnd: 0 };
+// park height (relative to base); -1 when nothing there
+function qpH(u) { u = clamp(u, 0, 3.6); return 4 - Math.sqrt(16 - u * u); }
+function parkH(x, z) {
+  if (x < SK.x0 || x > SK.x1 || z < SK.z0 || z > SK.z1) return -1;
+  let h = SK.pad;
+  if (x > 268 && x < 296) {
+    if (z < 193.6) h = Math.max(h, SK.pad + qpH(193.6 - z));          // north quarter pipe
+    if (z > 234.4) h = Math.max(h, SK.pad + qpH(z - 234.4));          // south quarter pipe
+  }
+  if (x > 278 && x < 286) {                                            // funbox
+    let f = -1;
+    if (z >= 208 && z < 211) f = 0.7 * (z - 208) / 3; else if (z >= 211 && z <= 219) f = 0.7; else if (z > 219 && z <= 222) f = 0.7 * (222 - z) / 3;
+    if (f >= 0) h = Math.max(h, SK.pad + f);
+  }
+  return SK.B + h;
+}
+{
+  const _ga = groundAt;
+  groundAt = function (x, z, y, step) {
+    const g = _ga(x, z, y, step);
+    const h = parkH(x, z); if (h < -0.5) return g;
+    const lim = y + (step === undefined ? 0.45 : step);
+    return h <= lim + 0.4 && h > g ? h : g;
+  };
+}
+function parkGrad(x, z) { const e = 0.15, a = parkH(x - e, z), b = parkH(x + e, z), c = parkH(x, z - e), d = parkH(x, z + e); if (a < -0.5 || b < -0.5 || c < -0.5 || d < -0.5) return [0, 0]; return [(b - a) / (2 * e), (d - c) / (2 * e)]; }
+
+function buildSkatePark() {
+  if (SK.built) return; SK.built = true; SK.B = baseGround(282);
+  const B = SK.B, conc = new THREE.MeshStandardMaterial({ color: 0xb9b4ab, roughness: 0.85 }), dark = new THREE.MeshStandardMaterial({ color: 0x8f8a82, roughness: 0.9 });
+  const coping = new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: 0.9, roughness: 0.25 });
+  SK.conc = conc;
+  bucket(conc, boxGeo(SK.x0, B, SK.z0, SK.x1, B + SK.pad, SK.z1));
+  // quarter pipes as swept profiles
+  const qp = (north) => {
+    const pts = []; const N = 18; for (let i = 0; i <= N; i++) { const u = 3.6 * i / N; pts.push([u, qpH(u)]); }
+    const pos = [], idx = [];
+    const zAt = u => north ? 193.6 - u : 234.4 + u;
+    for (let i = 0; i <= N; i++) { const [u, h] = pts[i]; pos.push(268, B + SK.pad + h, zAt(u), 296, B + SK.pad + h, zAt(u)); }
+    for (let i = 0; i < N; i++) { const a = i * 2; if (north) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, conc); m.receiveShadow = true; m.castShadow = true; scene.add(m);
+    const top = B + SK.pad + qpH(3.6), zl = zAt(3.6), back = north ? zl - 0.4 : zl + 0.4;
+    // back wall + side walls + coping + deck
+    bucket(dark, boxGeo(268, B, Math.min(zl, back), 296, top, Math.max(zl, back)));
+    if (north) addBox(268, B, SK.z0, 296, top, zl - 0.5); else addBox(268, B, zl + 0.5, 296, top, SK.z1);
+    for (const x of [267.7, 296]) bucket(dark, boxGeo(x, B, north ? zl : 234.4, x + 0.3, top, north ? 193.6 : zl));
+    const cp = new THREE.CylinderGeometry(0.06, 0.06, 28, 8); cp.rotateZ(Math.PI / 2); cp.translate(282, top, zl); bucket(coping, cp);
+  };
+  qp(true); qp(false);
+  // funbox with a rail on top
+  const fb = (z0, z1, up) => { const pos = [], g = new THREE.BufferGeometry(); const y0 = B + SK.pad, y1 = B + SK.pad + 0.7;
+    const za = up ? z0 : z1, zb = up ? z1 : z0; pos.push(278, y0, za, 286, y0, za, 278, y1, zb, 286, y1, zb);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(up ? [0, 2, 1, 1, 2, 3] : [0, 1, 2, 1, 3, 2]); g.computeVertexNormals(); const m = new THREE.Mesh(g, conc); m.receiveShadow = true; scene.add(m); };
+  fb(208, 211, true); fb(219, 222, false);
+  bucket(conc, boxGeo(278, B, 211, 286, B + SK.pad + 0.7, 219));
+  for (const x of [277.95, 285.75]) bucket(dark, boxGeo(x, B, 208, x + 0.3, B + SK.pad + 0.7, 222));
+  // rails
+  const railM = new THREE.MeshStandardMaterial({ color: 0xff5a7a, metalness: 0.6, roughness: 0.35 });
+  const rail = (x, z0, z1, y, legs) => {
+    const g = new THREE.CylinderGeometry(0.045, 0.045, z1 - z0, 10); g.rotateX(Math.PI / 2); g.translate(x, y, (z0 + z1) / 2); bucket(railM, g);
+    for (let k = 0; k < legs; k++) { const z = z0 + 0.3 + (z1 - z0 - 0.6) * k / Math.max(1, legs - 1), yb = groundAt(x, z, y, 0) ; const lg = new THREE.CylinderGeometry(0.035, 0.035, y - yb, 6); lg.translate(x, (y + yb) / 2, z); bucket(railM, lg); }
+    SK.rails.push({ x0: x, z0, x1: x, z1, y });
+  };
+  rail(282, 211.3, 218.7, B + SK.pad + 0.7 + 0.32, 2);
+  rail(272, 200, 226, B + SK.pad + 0.42, 5);
+  rail(292, 200, 226, B + SK.pad + 0.42, 5);
+  // graffiti sign + board rack
+  addSign('CORALINA SKATE PARK', '#36e0d6', 282, 4.6, 239.6, 10, Math.PI);
+  bucket(M.wood, boxGeo(298.4, B, 212, 299.4, 1.2, 216)); addBox(298.4, B, 212, 299.4, 1.2, 216);
+  INTER.push({ x: 297.4, y: B, z: 214, r: 2.2, label: 'Grab a skateboard', fn: skateOn, cond: () => !PLAYER.skate });
+  INTER.push({ get x() { return PLAYER.x; }, get y() { return PLAYER.y; }, get z() { return PLAYER.z; }, r: 1, label: 'Step off the board', fn: () => skateOff(true), cond: () => PLAYER.skate && PLAYER.ground && !SK.grind && Math.abs(SK.s) < 3.5 });
+  WORLD.pois.push({ name: 'Skate Park', type: 'skate', x: 282, z: 214, star: true });
+  Object.assign(POICOL, { skate: '#36e0d6' }); Object.assign(POILET, { skate: 'S' });
+  // the board
+  const bd = new THREE.Group(), deck = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.035, 0.82), new THREE.MeshStandardMaterial({ color: 0xff5a7a, roughness: 0.5 }));
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.005, 0.8), new THREE.MeshStandardMaterial({ color: 0x14161b, roughness: 0.95 })); grip.position.y = 0.02;
+  const wm = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.4 }); bd.add(deck, grip);
+  for (const z of [-0.27, 0.27]) for (const x of [-0.09, 0.09]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.035, 10).rotateZ(Math.PI / 2), wm); w.position.set(x, -0.05, z); bd.add(w); }
+  bd.traverse(m => { if (m.isMesh) m.castShadow = true; }); bd.rotation.order = 'YXZ'; bd.visible = false; scene.add(bd); SK.board = bd;
+  // sparks
+  SK.sp = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.6, 0.15).multiplyScalar(3) }), 40); SK.sp.frustumCulled = false; scene.add(SK.sp);
+  for (let i = 0; i < 40; i++) { SK.sparks.push({ t: 0 }); SK.sp.setMatrixAt(i, _f2m.makeScale(0, 0, 0)); }
+}
+function skateOn() {
+  const P = PLAYER; P.skate = true; P.slide = 0; P.weapon = 0; SK.s = 0; SK.grind = null; SK.trick = null; SK.combo = 0; SK.wasG = true;
+  SK.board.visible = true; AUDIO.whoosh();
+  toast('W push, S brake, A/D steer, Space ollie. In the air: C kickflip, X shuvit, R 360. Land on rails to grind. E to step off.', 6);
+}
+function skateOff(msg) { const P = PLAYER; if (!P.skate) return; P.skate = false; SK.grind = null; SK.trick = null; if (SK.board) SK.board.visible = false; if (msg) toast('You picked up your board.', 1.5); }
+function skateMove(dt, mx, my, lock, sprint) {
+  const P = PLAYER;
+  if (P.swim || ACT.on) { skateOff(false); return; }
+  const fx = Math.sin(P.h), fz = Math.cos(P.h);
+  SK.ollieCd = (SK.ollieCd || 0) - dt;
+  // grinding
+  if (SK.grind) {
+    const g = SK.grind, r = g.r, L = Math.hypot(r.x1 - r.x0, r.z1 - r.z0);
+    g.t += g.dir * g.sp * dt / L; g.time += dt; SK.grindSnd -= dt;
+    if (SK.grindSnd <= 0) { SK.grindSnd = 0.09; sfxNoise(0.1, 3200, 'bandpass', 0.12); }
+    skSpark(P.x, r.y + 0.02, P.z);
+    const dx = (r.x1 - r.x0) / L * g.dir, dz = (r.z1 - r.z0) / L * g.dir; P.vx = dx * g.sp; P.vz = dz * g.sp; P.h = Math.atan2(dx, dz); P.vy = 0;
+    if (!lock && P.bufJ > 0) { P.bufJ = 0; SK.grind = null; P.vy = 6.2; P.ground = false; SK.ollieCd = 0.35; AUDIO.whoosh(); skGrindScore(g); return; }
+    if (g.t < 0 || g.t > 1) { SK.grind = null; P.vy = 2.5; P.ground = false; SK.ollieCd = 0.3; skGrindScore(g); }
+    return;
+  }
+  if (P.ground) {
+    if (!SK.wasG) skLand();
+    if (!lock) {
+      if (my > 0) SK.s += (sprint ? 6 : 4.2) * dt * (SK.s < (sprint ? 11.5 : 9) ? 1 : 0);
+      if (my < 0) SK.s = SK.s > 0 ? Math.max(0, SK.s - 9 * dt) : Math.min(0, SK.s + 9 * dt);
+      P.h -= mx * dt * clamp(2.7 - Math.abs(SK.s) * 0.1, 1.4, 2.7) * (SK.s < -0.5 ? -1 : 1);
+    }
+    SK.s *= Math.exp(-0.22 * dt);
+    const [gx, gz] = parkGrad(P.x, P.z), slope = gx * fx + gz * fz;
+    SK.s -= slope * 15 * dt / Math.sqrt(1 + slope * slope);
+    SK.slope = SK.s >= 0 ? slope : -slope;
+    if (SK.slope > 1.4 && parkH(P.x, P.z) - SK.B > 1.85 && Math.abs(SK.s) > 3) { P.vy = Math.min(13, Math.abs(SK.s) * 1.25 + 1); SK.s = Math.sign(SK.s) * 0.6; P.h += Math.PI; P.ground = false; P.y += 0.05; SK.vert = true; SK.wasG = false; toast('Air!', 0.8); P.vx = Math.sin(P.h) * SK.s; P.vz = Math.cos(P.h) * SK.s; return; }
+    if (!lock && P.bufJ > 0 && SK.ollieCd <= 0) { P.bufJ = 0; P.vy = 6.2 + Math.min(1.5, Math.abs(SK.s) * 0.08); P.ground = false; SK.ollieCd = 0.3; AUDIO.whoosh(); }
+    SK.vert = false;
+  } else {
+    // just rolled off a lip: quarter pipes send you straight up, smaller ramps pop you
+    if (SK.wasG && P.vy <= 0.05 && Math.abs(SK.s) > 3 && SK.slope > 0.15) {
+      P.vy = Math.abs(SK.s) * SK.slope * 0.75;
+    }
+    if (!lock && !SK.trick) {
+      const T = tap('KeyC') ? ['Kickflip', 'flip'] : tap('KeyX') ? ['360 Shuvit', 'shuv'] : tap('KeyR') ? ['360 Spin', 'spin'] : null;
+      if (T) { SK.trick = { name: T[0], kind: T[1], t: 0, dur: T[1] === 'spin' ? 0.62 : 0.45 }; sfxNoise(0.15, 1800, 'bandpass', 0.1); }
+    }
+    if (!lock) P.h -= mx * dt * 1.2;
+    skTryGrind();
+  }
+  SK.wasG = P.ground;
+  P.vx = Math.sin(P.h) * SK.s; P.vz = Math.cos(P.h) * SK.s;
+  if (SK.trick) { SK.trick.t += dt; if (SK.trick.t >= SK.trick.dur) { SK.combo++; SK.comboCash += SK.trick.kind === 'spin' ? 15 : 10; SK.lastTrick = SK.trick.name; toast(SK.trick.name + '!' + (SK.combo > 1 ? '  x' + SK.combo + ' combo' : ''), 1.2); SK.trick = null; } }
+}
+function skTryGrind() {
+  const P = PLAYER; if (P.vy > 1 || SK.ollieCd > 0.15) return;
+  const sp = Math.abs(SK.s); if (sp < 2) return;
+  for (const r of SK.rails) {
+    const L = Math.hypot(r.x1 - r.x0, r.z1 - r.z0), ux = (r.x1 - r.x0) / L, uz = (r.z1 - r.z0) / L;
+    const t = ((P.x - r.x0) * ux + (P.z - r.z0) * uz) / L; if (t < 0.02 || t > 0.98) continue;
+    const px = r.x0 + ux * t * L, pz = r.z0 + uz * t * L; if (Math.hypot(P.x - px, P.z - pz) > 0.55) continue;
+    if (P.y < r.y - 0.5 || P.y > r.y + 0.7) continue;
+    const vx = Math.sin(P.h) * Math.sign(SK.s || 1), vz = Math.cos(P.h) * Math.sign(SK.s || 1), dot = vx * ux + vz * uz; if (Math.abs(dot) < 0.45) continue;
+    SK.grind = { r, t, dir: dot > 0 ? 1 : -1, sp: Math.max(sp, 6), time: 0 }; SK.s = SK.grind.sp; SK.trick = null;
+    P.x = px; P.z = pz; P.y = r.y; P.vy = 0; sfxTone(500, 0.12, 'sawtooth', 0.04); toast('50-50 Grind!', 1); return;
+  }
+}
+function skGrindScore(g) { if (g.time > 0.15) { SK.combo++; SK.comboCash += Math.round(5 + g.time * 12); } }
+function skLand() {
+  const P = PLAYER;
+  if (SK.trick) { // didn't finish the trick: bail
+    SK.trick = null; SK.combo = 0; SK.comboCash = 0; SK.s = 0; P.down = 1.3; P.vx *= 0.3; P.vz *= 0.3; GAME.shake = Math.max(GAME.shake, 0.2); SND.slam && SND.slam(); toast('Bail! Finish the trick before you land.', 2); return;
+  }
+  sfxNoise(0.12, 600, 'lowpass', 0.2);
+  if (SK.combo > 0) { const cash = SK.comboCash * (SK.combo > 1 ? SK.combo : 1); addMoney(cash, 'Skate tricks'); toast((SK.combo > 1 ? SK.combo + ' trick combo! ' : 'Landed! ') + '+$' + cash, 1.8); STATS.skate = Math.max(STATS.skate || 0, cash); store.set('stats', STATS); }
+  SK.combo = 0; SK.comboCash = 0;
+}
+function skSpark(x, y, z) { for (let k = 0; k < 2; k++) { const q = SK.sparks[SK.si = (SK.si + 1) % 40]; Object.assign(q, { t: rr(0.15, 0.35), x, y, z, vx: rr(-2, 2), vy: rr(0.5, 2.5), vz: rr(-2, 2) }); } }
+function skateFrame(dt) {
+  const P = PLAYER;
+  if (SK.sp) { let any = false; SK.sparks.forEach((q, i) => { if (q.t <= 0) return; any = true; q.t -= dt; q.vy -= 12 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; SK.sp.setMatrixAt(i, q.t <= 0 ? _f2m.makeScale(0, 0, 0) : _f2m.makeTranslation(q.x, q.y, q.z)); }); if (any || SK.spDirty) SK.sp.instanceMatrix.needsUpdate = true; SK.spDirty = any; }
+  if (!P.skate || !SK.board) return;
+  if (P.car) { skateOff(false); return; }
+  if (SK.grind) { P.y = SK.grind.r.y; P.vy = 0; P.ground = true; }
+  const L = PM.limbs, b = SK.board, T = SK.trick, k = T ? T.t / T.dur : 0;
+  // pose: sideways stance, knees bent, arms out
+  const crouch = P.ground ? 0.12 : 0.25;
+  PM.root.position.y += 0.1; PM.root.rotation.y = P.h + 1.35 + (T && T.kind === 'spin' ? k * Math.PI * 2 : 0);
+  if (P.down <= 0) {
+    L[-1].hip.rotation.set(-0.35 - crouch, 0, -0.32); L[-1].knee.rotation.x = 0.55 + crouch * 2;
+    L[1].hip.rotation.set(-0.35 - crouch, 0, 0.32); L[1].knee.rotation.x = 0.55 + crouch * 2;
+    if (P.ground && !SK.grind && keys.KeyW && Math.abs(SK.s) < 11) { const ph = Math.sin(GAME.t * 7); L[1].hip.rotation.x = -0.2 + ph * 0.6; L[1].knee.rotation.x = 0.3 + Math.max(0, ph) * 0.5; }
+    L[-1].sh.rotation.set(0, 0, -1.05); L[-1].el.rotation.x = -0.25; L[1].sh.rotation.set(0, 0, 1.05); L[1].el.rotation.x = -0.25;
+    PM.body.position.y = -0.12 - crouch * 0.4;
+  }
+  b.position.set(P.x, P.y + 0.08 + (T && T.kind === 'flip' ? Math.sin(k * Math.PI) * 0.25 : 0), P.z);
+  b.rotation.set(0, P.h + (T && T.kind === 'shuv' ? k * Math.PI * 2 : 0) + (T && T.kind === 'spin' ? k * Math.PI * 2 : 0), T && T.kind === 'flip' ? k * Math.PI * 2 : 0);
+  if (!P.ground && !SK.grind && !T) { const [gx, gz] = [0, 0]; b.rotation.x = clamp(-P.vy * 0.02, -0.25, 0.25); }
+  else if (P.ground && !SK.grind) { const [gx, gz] = parkGrad(P.x, P.z), sl = gx * Math.sin(P.h) + gz * Math.cos(P.h); b.rotation.x = -Math.atan(sl); }
+}
+{
+  const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); skateFrame(dt); };
+  const _bj = buildJobs; buildJobs = function () { _bj(); buildSkatePark(); };
+  const _ec = enterCarNow; enterCarNow = function (c) { skateOff(false); return _ec(c); };
 }
 }
 </script>
