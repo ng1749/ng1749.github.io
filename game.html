@@ -3286,7 +3286,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { scene, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { scene, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -6778,6 +6778,310 @@ function updateCrash(dt) {
     if (!P.car || imp < 6) return;
     if (other === P.car && c !== P.car) { const csp = c.ai ? c.ai.v : Math.hypot(c.vx, c.vz); crashIncident(c, CRASH.psp > csp + 1); }
   };
+}
+// ================= metal detector rework + boardwalk fun zone + street hustles =================
+const F2 = { det: null, sw: 0, holes: [], hi: 0, pop: null, popT: 0, sand: [], sandIM: null, pins: [], pinT: 0, castles: [], ci: 0, atmCd: {}, ppCd: 0, built: false };
+const _f2v = new THREE.Vector3(), _f2a = new THREE.Vector3(), _f2b = new THREE.Vector3(), _f2up = new THREE.Vector3(0, 1, 0), _f2m = new THREE.Matrix4(), _f2q = new THREE.Quaternion(), _f2s = new THREE.Vector3();
+const BEACH_X0 = 258, BEACH_X1 = 324;
+
+// ---------- detector model (held in the right hand, coil sweeps over the ground) ----------
+function f2BuildDetector() {
+  const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, metalness: 0.8, roughness: 0.3 }), blk = new THREE.MeshStandardMaterial({ color: 0x15181f, roughness: 0.6 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 1, 8).translate(0, 0.5, 0), metal);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.16), blk);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 8), blk);
+  const coil = new THREE.Group();
+  coil.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 22).rotateX(Math.PI / 2), blk));
+  coil.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 20), new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.5 })));
+  for (const m of [pole, box, grip, ...coil.children]) m.castShadow = true;
+  g.add(pole, box, led, grip, coil); g.visible = false; scene.add(g);
+  F2.det = { g, pole, box, led, grip, coil };
+}
+function f2DetectorPose(dt) {
+  const P = PLAYER, D = F2.det; if (!D) return;
+  const show = DET.on && !P.car && !P.act && P.weapon === 0 && !PHONE.open && CAT.state !== 'carried' && P.down <= 0;
+  D.g.visible = show; if (!show) return;
+  // arm: right hand forward and low, holding the grip
+  const R = PM.limbs[-1]; R.sh.rotation.x = -0.62; R.sh.rotation.z = -0.12; R.el.rotation.x = -0.25;
+  PM.root.updateMatrixWorld(true);
+  R.el.localToWorld(_f2a.set(0, -0.32, 0.04));
+  const moving = P.spd > 0.4; F2.sw += dt * (moving ? 3.2 : 1.9);
+  const side = Math.sin(F2.sw) * (moving ? 0.32 : 0.42), fx = Math.sin(P.h), fz = Math.cos(P.h), rx = fz, rz = -fx;
+  const gy = P.ground ? P.y : P.y - 0.4;
+  const lat = clamp((_f2a.x - P.x) * rx + (_f2a.z - P.z) * rz, -0.4, 0.4) * 0.9; const sd = side + lat;
+  _f2b.set(P.x + fx * 1.1 + rx * sd, gy + 0.07, P.z + fz * 1.1 + rz * sd);
+  // pole from coil to hand
+  _f2v.subVectors(_f2a, _f2b); const len = _f2v.length(); _f2v.divideScalar(len || 1);
+  _f2q.setFromUnitVectors(_f2up, _f2v);
+  D.pole.position.copy(_f2b); D.pole.quaternion.copy(_f2q); D.pole.scale.set(1, len, 1);
+  D.grip.position.copy(_f2a); D.grip.quaternion.copy(_f2q);
+  D.box.position.copy(_f2b).addScaledVector(_f2v, len * 0.72); D.box.quaternion.copy(_f2q);
+  D.led.position.copy(D.box.position).addScaledVector(_f2up, 0.05);
+  D.led.material.color.setRGB(0.15 + (DET.sig || 0) * 0.85, 0.85 - (DET.sig || 0) * 0.7, 0.2);
+  D.coil.position.copy(_f2b); D.coil.rotation.set(0, P.h, 0);
+}
+
+// ---------- detecting logic ----------
+const LOOT2 = [['a rusty bottle cap', 5, 'cap'], ['an old coin', 40, 'coin'], ['a lost watch', 120, 'coin'], ['a silver ring', 160, 'coin'], ['a pirate doubloon', 300, 'coin'], ['a tiny treasure chest', 500, 'chest'], ["someone's car keys", 25, 'cap'], ['a shiny seashell', 15, 'cap'], ['a vintage pocket knife', 80, 'cap'], ['a gold chain', 220, 'coin'], ['a torn treasure map', 0, 'map']];
+startDetector = function () {
+  if (DET.on) return; if (!payFor(15, 'Metal detector')) return;
+  DET.on = true; DET.t = 240; DET.found = 0; DET.list = []; DET.mapGiven = false; DET.sig = 0;
+  for (let k = 0; k < 10; k++) DET.list.push({ x: rr(BEACH_X0 + 4, BEACH_X1 - 4), z: rr(-235, 235), got: false });
+  // a couple near the shack so the first find comes quickly
+  for (let k = 0; k < 2; k++) DET.list.push({ x: rr(266, 290), z: SHACK.z + rr(-25, 25), got: false });
+  P_weapon0(); toast('Metal detector rented for 4 minutes. Follow the beeps, the light turns red when you are close. Press E to dig.', 5);
+};
+function P_weapon0() { PLAYER.weapon = 0; }
+updateDetector = function (dt) {
+  if (!DET.on) return; const P = PLAYER;
+  DET.t -= dt; if (DET.t <= 0 || P.car) { DET.on = false; toast('Metal detector returned. You found ' + DET.found + ' things.', 3.5); return; }
+  const s = detSignal(); if (!s.it) { DET.on = false; toast('You cleaned out the beach! Detector returned.', 3); return; }
+  DET.sig = Math.pow(clamp(1 - s.d / 32, 0, 1), 1.6); DET.near = s.d;
+  DET.beepT -= dt; if (DET.sig > 0 && DET.beepT <= 0 && !ACT.on) { DET.beepT = lerp(1.1, 0.07, DET.sig); beep(500 + DET.sig * 1100); }
+};
+function f2DigNow() {
+  const P = PLAYER;
+  if (!playAct('dig', 1.6, 'shovel', () => f2DigDone(x, z))) return;
+  const x = P.x + Math.sin(P.h) * 0.7, z = P.z + Math.cos(P.h) * 0.7;
+  F2.digAt = { x, z, t: 0 };
+}
+function f2DigDone(x, z) {
+  const P = PLAYER; f2Hole(x, z); f2SandBurst(x, z, 14);
+  let best = null, bd = 2.8; for (const it of DET.list) { if (it.got) continue; const d = Math.hypot(it.x - x, it.z - z); if (d < bd) { bd = d; best = it; } }
+  if (!best) { toast(pick(['Just sand. Follow the beeps!', 'Nothing here. The light goes red when you are right on top of it.', 'Only a crab. Keep looking!']), 2.5); return; }
+  best.got = true; DET.found++;
+  if (best.treasure) { const v = ri(9, 15) * 100; addMoney(v, 'Buried treasure'); f2Pop(x, z, 'chest'); toast('X marks the spot! You dug up a pirate chest worth $' + v + '!', 4); playAct('cheer', 1.3); return; }
+  let L = pick(LOOT2);
+  if (L[2] === 'map' && DET.mapGiven) L = LOOT2[1];
+  if (L[2] === 'map') {
+    DET.mapGiven = true; const tx = rr(BEACH_X0 + 6, BEACH_X1 - 6), tz = rr(-230, 230); DET.list.push({ x: tx, z: tz, got: false, treasure: true });
+    setWaypoint(tx, tz, 'Treasure X'); DET.t = Math.max(DET.t, 90); f2Pop(x, z, 'map'); toast('A torn treasure map! The X is marked on your map. Go dig it up!', 4.5); return;
+  }
+  addMoney(L[1], 'Beach find'); f2Pop(x, z, L[2]); toast('You dug up ' + L[0] + '! (+$' + L[1] + ')', 3); AUDIO.ding();
+}
+// sand holes
+function f2Hole(x, z) {
+  if (!F2.holeMat) F2.holeMat = new THREE.MeshStandardMaterial({ color: 0x9a7f52, roughness: 1, transparent: true, opacity: 0.85, depthWrite: false });
+  let h = F2.holes[F2.hi % 24]; F2.hi++;
+  if (!h) { h = new THREE.Group(); const c = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18).rotateX(-Math.PI / 2), F2.holeMat); const r = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.08, 5, 18).rotateX(Math.PI / 2), M.sand); r.scale.y = 0.6; h.add(c, r); scene.add(h); F2.holes.push(h); }
+  h.position.set(x, groundAt(x, z, PLAYER.y + 0.5, 1) + 0.025, z); h.visible = true;
+}
+function f2SandBurst(x, z, n) {
+  if (!F2.sandIM) { F2.sandIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), M.sand, 60); F2.sandIM.frustumCulled = false; scene.add(F2.sandIM); for (let i = 0; i < 60; i++) { F2.sand.push({ t: 0 }); F2.sandIM.setMatrixAt(i, _f2m.makeScale(0, 0, 0)); } }
+  const y = groundAt(x, z, PLAYER.y + 0.5, 1);
+  for (let k = 0; k < n; k++) { const q = F2.sand[(F2.si = ((F2.si || 0) + 1) % 60)]; Object.assign(q, { t: rr(0.5, 0.9), x, y: y + 0.1, z, vx: rr(-1.6, 1.6), vy: rr(2, 4), vz: rr(-1.6, 1.6) }); }
+  sfxNoise(0.22, 1400, 'lowpass', 0.25);
+}
+function f2Pop(x, z, kind) {
+  if (!F2.popM) {
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.9, roughness: 0.25, emissive: 0x4a3000 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: 0.8 });
+    const paper = new THREE.MeshStandardMaterial({ color: 0xe8d4a0, roughness: 0.9, side: THREE.DoubleSide });
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 18).rotateX(Math.PI / 2), gold);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 12).rotateX(Math.PI / 2), M.metal || gold);
+    const chest = new THREE.Group(); chest.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.32), wood)); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), wood); lid.position.y = 0.15; chest.add(lid); const band = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.34), gold); chest.add(band);
+    const map = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), paper);
+    F2.popM = { coin, cap, chest, map }; for (const m of Object.values(F2.popM)) { m.visible = false; scene.add(m); }
+  }
+  for (const m of Object.values(F2.popM)) m.visible = false;
+  const m = F2.popM[kind] || F2.popM.coin; m.visible = true; F2.pop = { m, x, z, y: groundAt(x, z, PLAYER.y + 0.5, 1) }; F2.popT = 0;
+}
+function f2Particles(dt) {
+  if (F2.sandIM) { let any = false; F2.sand.forEach((q, i) => { if (q.t <= 0) return; any = true; q.t -= dt; q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.t <= 0) F2.sandIM.setMatrixAt(i, _f2m.makeScale(0, 0, 0)); else F2.sandIM.setMatrixAt(i, _f2m.makeTranslation(q.x, q.y, q.z)); }); if (any || F2.sandDirty) F2.sandIM.instanceMatrix.needsUpdate = true; F2.sandDirty = any; }
+  if (F2.pop) { F2.popT += dt; const p = F2.pop, k = Math.min(1, F2.popT / 0.5); p.m.position.set(p.x, p.y + 0.2 + k * 1.1 + Math.sin(F2.popT * 3) * 0.05, p.z); p.m.rotation.y += dt * 4; if (F2.popT > 2) { p.m.visible = false; F2.pop = null; } }
+}
+
+// ---------- extra poses ----------
+{
+  const _ap = actPose;
+  actPose = function (H, S, dt) {
+    const A = S.act, L = H.limbs, t = S.actT || 0;
+    const arm = (s, x, z, e) => { L[s].sh.rotation.x = x; L[s].sh.rotation.z = z; L[s].el.rotation.x = e; };
+    const legs = (h, k) => { for (const s of [-1, 1]) { L[s].hip.rotation.x = h; L[s].knee.rotation.x = k; } };
+    if (A === 'dig' || A === 'castle') {
+      H.body.rotation.y = 0; H.body.rotation.z = 0; H.body.rotation.x = damp(H.body.rotation.x, -0.35, 10, dt); H.body.position.y = damp(H.body.position.y, -0.45, 10, dt);
+      legs(-1.2, 1.9); const k = Math.sin(t * (A === 'dig' ? 9 : 6));
+      arm(-1, -1.05 + k * 0.45, -0.1, -0.5 - Math.max(0, k) * 0.4); arm(1, A === 'dig' ? -0.7 : -1.0 - k * 0.4, 0.15, -0.7); return;
+    }
+    if (A === 'bowl') {
+      H.body.rotation.y = 0; H.body.rotation.z = 0; const p = (t % 1.6) / 1.6, sw = Math.sin(p * Math.PI * 2);
+      H.body.rotation.x = damp(H.body.rotation.x, -0.25, 8, dt); H.body.position.y = damp(H.body.position.y, -0.15, 8, dt);
+      L[1].hip.rotation.x = -0.7; L[1].knee.rotation.x = 0.9; L[-1].hip.rotation.x = 0.45; L[-1].knee.rotation.x = 0.2;
+      arm(-1, sw * 1.1, -0.1, -0.15); arm(1, -0.5, 0.5, -0.3); return;
+    }
+    if (A === 'hammer') {
+      H.body.rotation.y = 0; H.body.rotation.z = 0; H.body.rotation.x = 0; H.body.position.y = damp(H.body.position.y, -0.05, 10, dt);
+      const p = (t % 1.2) / 1.2, up = p < 0.6 ? p / 0.6 : 1 - (p - 0.6) / 0.4; legs(-0.1, 0.25);
+      for (const s of [-1, 1]) arm(s, -3.0 * up - 0.4, 0.15 * s, -0.3); return;
+    }
+    if (A === 'throw') {
+      H.body.rotation.y = 0; H.body.rotation.z = 0; H.body.rotation.x = 0; H.body.position.y = damp(H.body.position.y, 0, 10, dt);
+      const p = (t % 1.1) / 1.1; legs(0, 0.06); arm(-1, p < 0.6 ? -1.9 : -1.2, -0.15, p < 0.6 ? -1.6 : -0.1); arm(1, -0.3, 0.1, -0.3); return;
+    }
+    if (A === 'sing') {
+      H.body.rotation.z = 0; H.body.rotation.x = 0; H.body.position.y = Math.abs(Math.sin(t * 5)) * 0.05 - 0.02; H.body.rotation.y = Math.sin(t * 2.4) * 0.3;
+      legs(0, 0.08 + Math.abs(Math.sin(t * 5)) * 0.15); arm(-1, -1.6, -0.25, -1.6); arm(1, -1.2 - Math.abs(Math.sin(t * 2.5)) * 1.4, 0.6, -0.3); return;
+    }
+    if (A === 'hack') {
+      H.body.rotation.y = 0; H.body.rotation.z = 0; H.body.rotation.x = 0; H.body.position.y = damp(H.body.position.y, 0, 10, dt); legs(0, 0.05);
+      arm(-1, -1.15, -0.05, -0.6 + Math.sin(t * 16) * 0.12); arm(1, -1.15, 0.05, -0.6 + Math.cos(t * 15) * 0.12); return;
+    }
+    if (A === 'pickpocket') {
+      H.body.rotation.y = 0; H.body.rotation.z = 0; H.body.rotation.x = damp(H.body.rotation.x, -0.2, 10, dt); H.body.position.y = damp(H.body.position.y, -0.1, 10, dt); legs(-0.2, 0.35);
+      arm(-1, -0.7 + Math.sin(t * 4) * 0.15, -0.25, -0.5); arm(1, 0.2, 0.15, -0.2); return;
+    }
+    _ap(H, S, dt);
+  };
+}
+function f2Shovel() {
+  if (PROPS.shovel) return;
+  const g = new THREE.Group(); g.position.set(0, -0.34, 0.03);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), M.wood); h.rotation.x = Math.PI / 2; h.position.z = 0.16;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 0.2), new THREE.MeshStandardMaterial({ color: 0x8a96a6, metalness: 0.7, roughness: 0.35 })); b.position.z = 0.44;
+  g.add(h, b); g.visible = false; PM.limbs[-1].el.add(g); PROPS.shovel = g;
+  const m = new THREE.Group(); m.position.set(0, -0.34, 0.03); const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.18, 8), M.rubber); const head = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.metal || M.rubber); head.position.y = 0.11; m.add(mic, head); m.visible = false; PM.limbs[-1].el.add(m); PROPS.mic = m;
+  const hm = new THREE.Group(); hm.position.set(0, -0.34, 0.03); const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.8, 6), M.wood); hh.rotation.x = Math.PI / 2; hh.position.z = 0.3; const hd = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.3), M.rubber); hd.position.z = 0.7; hm.add(hh, hd); hm.visible = false; PM.limbs[-1].el.add(hm); PROPS.mallet = hm;
+}
+
+// ---------- boardwalk fun zone ----------
+const FZ = { x: 276, z0: -50 };
+function f2Stall(z, name, col, mat) {
+  const x0 = FZ.x, x1 = FZ.x + 4;
+  bucket(M.wood, boxGeo(x0, 0, z - 2.6, x1, 1.05, z + 2.6)); addBox(x0, 0, z - 2.6, x1, 1.05, z + 2.6);
+  for (const s of [-1, 1]) bucket(M.wood, boxGeo(x0, 1.05, z + s * 2.6 - 0.1, x0 + 0.2, 3.2, z + s * 2.6 + 0.1));
+  for (let k = 0; k < 7; k++) bucket(k % 2 ? M.white : mat, boxGeo(x0 - 0.5, 3.2, z - 2.9 + k * 5.8 / 7, x1, 3.45, z - 2.9 + (k + 1) * 5.8 / 7));
+  bucket(mat, boxGeo(x1 - 0.2, 1.05, z - 2.6, x1, 3.2, z + 2.6));
+  addSign(name, col, x0 - 0.52, 3.9, z, 5, -Math.PI / 2);
+}
+function buildFun2() {
+  if (F2.built) return; F2.built = true;
+  const STALLS = [
+    { z: -46, name: 'BOWL-O-RAMA', col: '#ff5a7a', mat: PCOL['#ff5a7a'], label: 'Bowling ($10)', fn: startBowling },
+    { z: -38, name: 'BULLSEYE DARTS', col: '#ffd166', mat: PCOL['#ffd166'], label: 'Throw darts ($5)', fn: startDarts },
+    { z: -30, name: 'STRONGMAN', col: '#f97316', mat: PCOL['#f97316'], label: 'Swing the hammer ($5)', fn: startHammer },
+    { z: -22, name: 'RING TOSS', col: '#36e0d6', mat: PCOL['#36e0d6'], label: 'Ring toss ($5)', fn: startRings },
+    { z: -14, name: 'KARAOKE', col: '#a855f7', mat: PCOL['#a855f7'], label: 'Sing karaoke (tips)', fn: startKaraoke },
+  ];
+  for (const S of STALLS) { f2Stall(S.z, S.name, S.col, S.mat); INTER.push({ x: FZ.x - 1.2, y: 0, z: S.z, r: 2.4, label: S.label, fn: S.fn }); }
+  // bowling lane and pins behind the bowling stall
+  bucket(M.wood, boxGeo(FZ.x + 4, 0, -47.2, FZ.x + 16, 0.12, -44.8));
+  for (const s of [-1, 1]) bucket(M.rubber, boxGeo(FZ.x + 4, 0, -46 + s * 1.3 - 0.12, FZ.x + 16, 0.3, -46 + s * 1.3 + 0.12));
+  const pinG = new THREE.CylinderGeometry(0.06, 0.09, 0.38, 10).translate(0, 0.19, 0);
+  let n = 0; for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) { const m = new THREE.Mesh(pinG, M.white); m.position.set(FZ.x + 14 + r * 0.32, 0.12, -46 + (c - r / 2) * 0.32); m.castShadow = true; scene.add(m); F2.pins.push(m); n++; }
+  // karaoke speakers and a little stage
+  bucket(M.rubber, boxGeo(FZ.x - 3, 0, -17.5, FZ.x - 0.5, 0.35, -10.5)); addBox(FZ.x - 3, 0, -17.5, FZ.x - 0.5, 0.35, -10.5);
+  for (const s of [-1, 1]) bucket(M.dark, boxGeo(FZ.x - 2.8, 0.35, -14 + s * 3.2 - 0.4, FZ.x - 2.1, 1.6, -14 + s * 3.2 + 0.4));
+  // sandcastle contest flag
+  bucket(M.wood, boxGeo(FZ.x - 0.06, 0, -4.06, FZ.x + 0.06, 2.6, -3.94));
+  addSign('SANDCASTLE CONTEST', '#ffd166', FZ.x - 0.2, 2.9, -4, 4.2, -Math.PI / 2);
+  INTER.push({ x: FZ.x - 1.5, y: 0, z: -4, r: 2.6, label: 'Build a sandcastle (contest)', fn: startCastle });
+  WORLD.pois.push({ name: 'Boardwalk Fun Zone', type: 'fun', x: FZ.x, z: -28, star: true });
+  // ATMs (hackable)
+  F2.atms = [[FZ.x - 1.5, 6], [-104, 96], [104, -96]];
+  F2.atms.forEach(([x, z], i) => {
+    bucket(M.dark, boxGeo(x - 0.45, 0, z - 0.35, x + 0.45, 1.9, z + 0.35)); addBox(x - 0.45, 0, z - 0.35, x + 0.45, 1.9, z + 0.35);
+    bucket(NEON.mint, boxGeo(x - 0.47, 1.55, z - 0.3, x - 0.45, 1.75, z + 0.3));
+    INTER.push({ x: x - 1.1, y: 0, z, r: 1.6, label: 'Hack the ATM (crime)', fn: () => startHack(i), cond: () => !(F2.atmCd[i] > GAME.t) });
+    INTER.push({ x: x - 1.1, y: 0, z, r: 1.6, label: 'ATM is locked down. Try another one later.', fn: () => toast('This ATM is on lockdown after the last hack.', 2), cond: () => F2.atmCd[i] > GAME.t });
+    WORLD.pois.push({ name: 'ATM', type: 'atm', x, z });
+  });
+  Object.assign(POICOL, { fun: '#ff5a7a', atm: '#22c55e' }); Object.assign(POILET, { fun: 'F', atm: '$' });
+  // dig: always works while the detector is out
+  INTER.push({ get x() { return PLAYER.x; }, get y() { return PLAYER.y; }, get z() { return PLAYER.z; }, r: 1, get label() { return DET.sig > 0.8 ? 'Dig here (strong signal!)' : 'Dig here'; }, fn: f2DigNow, cond: () => DET.on && !ACT.on && !PLAYER.car && PLAYER.ground });
+  // pickpocket: sneak up behind a walking person
+  INTER.push({ get x() { return F2.ppT ? F2.ppT.x : 1e6; }, get y() { return F2.ppT ? F2.ppT.y : 0; }, get z() { return F2.ppT ? F2.ppT.z : 1e6; }, r: 1.7, label: 'Pickpocket (crime)', fn: startPickpocket, cond: () => !!F2.ppT && !ACT.on });
+}
+function f2PickTarget() {
+  const P = PLAYER; F2.ppT = null; if (P.car || P.weapon !== 0 || ACT.on || F2.ppCd > GAME.t || DET.on) return;
+  for (const p of PEDS) {
+    if (!p.active || p.fixed || !p.persona || (p.state !== 'walk' && p.state !== 'beach') || p.picked) continue;
+    const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz); if (d > 1.6 || Math.abs(p.y - P.y) > 1) continue;
+    const behind = -(dx * Math.sin(p.h) + dz * Math.cos(p.h)) / (d || 1); if (behind > 0.3) { F2.ppT = p; return; }
+  }
+}
+// ---------- the activities ----------
+function startBowling() {
+  if (!payFor(10, 'Bowling')) return;
+  const P = PLAYER; P.x = FZ.x + 4.6; P.z = -46; P.h = Math.PI / 2;
+  startMeterGame({ title: 'Bowl-O-Rama', hint: 'Press Space in the green to roll. Each strike pays $25!', rounds: 6, speed: 1.3, zone: 0.17, act: 'bowl', hitText: () => 'STRIKE!',
+    onHit: () => { F2.pinT = 1.1; for (const m of F2.pins) m.rotation.set(rr(-1.5, -1.2), rr(-3, 3), 0); },
+    onEnd: h => { for (const m of F2.pins) m.rotation.set(0, 0, 0); if (h) addMoney(h * 25, 'Bowling'); toast(h >= 5 ? 'Bowling legend! ' + h + ' strikes.' : h + ' strikes out of 6.', 3); if (h >= 5) playAct('cheer', 1.2); } });
+}
+function startDarts() {
+  if (!payFor(5, 'Darts')) return;
+  startMeterGame({ title: 'Bullseye Darts', hint: 'Press Space in the green to hit the bullseye. 3 or more pays $10 each.', rounds: 6, speed: 1.55, zone: 0.13, act: 'throw', hitText: () => 'Bullseye!',
+    onEnd: h => { if (h >= 3) addMoney(h * 10, 'Darts'); toast(h >= 5 ? 'Sharpshooter! ' + h + ' bullseyes.' : h + ' bullseyes.', 3); } });
+}
+function startHammer() {
+  if (!payFor(5, 'Strongman')) return;
+  startMeterGame({ title: 'Strongman', hint: 'Press Space in the green. Hit all 3 to ring the bell! (Gym strength helps.)', rounds: 3, speed: 1.4 - Math.min(0.5, STATS.str * 0.03), zone: 0.16 + Math.min(0.12, STATS.str * 0.008), act: 'hammer', prop: 'mallet', hitText: i => ['Good!', 'Strong!', 'DING DING DING!'][i],
+    onEnd: h => { if (h === 3) { addMoney(60, 'Strongman'); toast('You rang the bell! Strongest man on the boardwalk.', 3); playAct('cheer', 1.3); } else toast(['Weak swing...', 'Not bad!', 'Almost rang it!'][h], 2.5); } });
+}
+function startRings() {
+  if (!payFor(5, 'Ring toss')) return;
+  startMeterGame({ title: 'Ring Toss', hint: 'Press Space in the green to land a ring. 4 of 5 wins the giant plush shark!', rounds: 5, speed: 1.5, zone: 0.15, act: 'throw', hitText: () => 'Ringer!',
+    onEnd: h => { if (h >= 4) { addMoney(30, 'Ring toss'); STATS.shark = (STATS.shark || 0) + 1; store.set('stats', STATS); toast('You won a giant plush shark! (+$30) That is ' + STATS.shark + ' sharks so far.', 3.5); playAct('cheer', 1.2); } else toast(h + ' of 5 rings. Try again!', 2.5); } });
+}
+function startKaraoke() {
+  const P = PLAYER; P.x = FZ.x - 1.8; P.z = -14; P.h = -Math.PI / 2; P.y = 0.35;
+  let crowd = 0; for (const p of PEDS) if (p.active && Math.hypot(p.x - P.x, p.z - P.z) < 30) crowd++;
+  startArrows({ title: 'Karaoke Night', hint: 'Hit the arrow keys (or WASD) on beat. A bigger crowd tips more.', rounds: 16, act: 'sing', prop: 'mic',
+    onEnd: h => { const pay = Math.round(h * (4 + Math.min(12, crowd))); if (pay) addMoney(pay, 'Karaoke tips'); toast(h >= 15 ? 'Standing ovation! Encore!' : h >= 10 ? 'The crowd sang along!' : 'Someone threw a flip-flop...', 3); } });
+}
+function startCastle() {
+  const P = PLAYER; const x = P.x - 1.6, z = P.z;
+  startArrows({ title: 'Sandcastle Contest', hint: 'Hit the arrows to pack, carve and shape your castle. 11+ wins first place ($100).', rounds: 12, act: 'castle',
+    onEnd: h => { f2Castle(x, z, h); if (h >= 11) { addMoney(100, 'Sandcastle contest'); toast('First place! The judges loved your castle.', 3.5); } else if (h >= 7) { addMoney(30, 'Sandcastle contest'); toast('Second place. Nice towers!', 3); } else toast('The tide is coming for that one...', 3); } });
+}
+function f2Castle(x, z, h) {
+  const g = new THREE.Group(), sc = 0.45 + h / 12 * 0.75;
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 1.4).translate(0, 0.22, 0), M.sand));
+  if (h >= 4) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.9, 10).translate(0, 0.45, 0), M.sand); t.position.set(a * 0.62, 0, b * 0.62); g.add(t); }
+  if (h >= 8) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 1.2, 12).translate(0, 0.6, 0), M.sand); k.position.y = 0.4; g.add(k); const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 12).translate(0, 0.25, 0), M.sand); c.position.y = 1.6; g.add(c); }
+  if (h >= 11) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.02).translate(0, 0.25, 0), M.wood); f.position.y = 2.1; const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.18), new THREE.MeshBasicMaterial({ color: 0xff5a7a, side: THREE.DoubleSide })); fl.position.set(0.15, 2.5, 0); g.add(f, fl); }
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  g.scale.setScalar(sc); g.position.set(x, groundAt(x, z, PLAYER.y + 0.5, 1), z); scene.add(g);
+  const old = F2.castles[F2.ci % 6]; if (old) scene.remove(old); F2.castles[F2.ci++ % 6] = g;
+}
+function startHack(i) {
+  startArrows({ title: 'ATM Hack', hint: 'Type the code fast! Hit 7 of 10 arrows to crack it. This is a crime: the police get a call.', rounds: 10, act: 'hack',
+    onEnd: h => {
+      F2.atmCd[i] = GAME.t + 240;
+      if (h >= 7) { const v = ri(25, 45) * 10; addMoney(v, 'ATM hack'); toast('Cracked it! The ATM spits out $' + v + '. Get out of here!', 3.5); crime('hack', 1, 1); }
+      else { toast('Access denied! The alarm is blaring.', 3); crime('hack', 1.2, 1); }
+    } });
+}
+function startPickpocket() {
+  const p = F2.ppT; if (!p) return; F2.ppCd = GAME.t + 3;
+  const sx = p.state; p.state = 'still'; p.f2pp = true;
+  startMeterGame({ title: 'Pickpocket', hint: 'Press Space in the green, quietly...', rounds: 1, speed: 1.7, zone: 0.2, act: 'pickpocket', hitText: () => 'Got it!',
+    onEnd: h => {
+      p.f2pp = false; p.picked = true;
+      if (h) { const v = ri(2, 9) * 10; addMoney(v, 'Pickpocket'); p.state = sx === 'beach' ? 'beach' : 'walk'; toast('You lifted $' + v + ' and he did not notice.', 2.5); if (nearestCop(PLAYER.x, PLAYER.z, 35)) crime('pickpocket', 1, 1); }
+      else {
+        const T = p.persona.temper; say(p, 'hit', 'mad');
+        if (T === 'nervous') { p.state = sx === 'beach' ? 'beach' : 'flee'; p.fleeT = 6; toast(p.persona.name + ' caught you and ran off yelling!', 2.5); }
+        else { p.state = 'fight'; p.fightT = 14; p.startedIt = false; toast(p.persona.name + ' caught you! He wants to fight.', 2.5); }
+        crime('pickpocket', 0.6, nearestCop(PLAYER.x, PLAYER.z, 60) ? 1 : 0);
+      }
+    } });
+}
+
+// ---------- frame hooks ----------
+{
+  const _ap = animatePlayer;
+  animatePlayer = function (dt) { _ap(dt); f2DetectorPose(dt); };
+  const _uj = updateJobs;
+  updateJobs = function (dt) {
+    _uj(dt); if (!F2.built) return;
+    if (!F2.det) { f2BuildDetector(); f2Shovel(); }
+    f2Particles(dt); f2PickTarget();
+    if (F2.pinT > 0) { F2.pinT -= dt; if (F2.pinT <= 0) for (const m of F2.pins) m.rotation.set(0, 0, 0); }
+    if (ACT.on && ACT.type === 'dig' && Math.floor(ACT.t * 3) !== F2.digTick) { F2.digTick = Math.floor(ACT.t * 3); if (F2.digAt) f2SandBurst(F2.digAt.x, F2.digAt.z, 3); }
+  };
+  const _bj = buildJobs;
+  buildJobs = function () { _bj(); buildFun2(); };
 }
 }
 </script>
