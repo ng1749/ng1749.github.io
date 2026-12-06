@@ -3186,7 +3186,7 @@ function updateCamera(dt) {
     const sp = Math.hypot(c.vx, c.vz);
     tx = c.x; ty = c.y + 1.35; tz = c.z; dist = 6.6 + sp * 0.045 + c.md.L * 0.2;
     const fw = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
-    if (CAM.idle > 1.2 && sp > 2) { const want = fw < -2 ? c.h + Math.PI : c.h; CAM.yaw = angLerp(CAM.yaw, want, 1 - Math.exp(-3.2 * dt)); CAM.pitch = damp(CAM.pitch, 0.16, 2, dt); }
+    if (CAM.idle > 0.35 && sp > 0.5) { const want = fw < -2 ? c.h + Math.PI : c.h; CAM.yaw = angLerp(CAM.yaw, want, 1 - Math.exp(-(CK.on ? 12 : 7) * dt)); CAM.pitch = damp(CAM.pitch, 0.16, 2, dt); }
     camera.fov = damp(camera.fov, 64 + Math.min(20, sp * 0.3), 3, dt);
   } else {
     const indoor = !!interiorAt(P.x, P.y, P.z) || Math.abs(P.y - LV.pent) < 4 || (P.y < 6 && P.x > HOT.x0 && P.x < HOT.x1 && P.z > HOT.z0 && P.z < HOT.z1) || P.y < -2;
