@@ -1621,7 +1621,7 @@ function buildBuffet(y0) {
   }
   addMesh(mergeGeos(food), M.vcol, { noAuto: true });
   { const s = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), signMat('BUFFET', '#ff9a3c')); s.position.set(197, 3.6, -14.5); scene.add(s); }
-  INTER.push({ x: 197, y: y0, z: -12.6, r: 3.2, label: 'Eat at the buffet', fn: () => GAME.eat() });
+  INTER.push({ x: 197, y: y0, z: -12.6, r: 3.2, label: 'Eat at the buffet', fn: () => GAME.eat('buffet') });
 }
 function buildPool() {
   const p = POOL, top = 0.15;
@@ -3356,7 +3356,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -3925,6 +3925,7 @@ const SHOPTYPES = {
 const SHOPKEYS = Object.keys(SHOPTYPES);
 const nameUse = {};
 function shopName(t) { const n = SHOPTYPES[t].names; nameUse[t] = (nameUse[t] || 0) + 1; return n[(nameUse[t] - 1) % n.length]; }
+function foodOf(n) { n = (n || '').toLowerCase(); return n.includes('taco') ? 'taco' : n.includes('pizza') ? 'pizza' : n.includes('burger') ? 'burger' : n.includes('marina') ? 'fishtaco' : n.includes('grill') ? 'grill' : 'meal'; }
 function payFor(cost, ok) { if (MONEY.v < cost) { toast('You need $' + cost + '.', 2); return false; } addMoney(-cost, ok); return true; }
 
 // local frame of a ground-floor room: u along the front wall, v = depth from the front
@@ -3983,7 +3984,7 @@ function shopShell(x0, z0, x1, z1, side, type, name) {
     }
     B(1, D - 0.6, W - 1, D - 0.3, 1.4, 2.6, M.steel);
     B(W * 0.3, D - 0.62, W * 0.7, D - 0.58, 2.7, 3.5, M.screen);
-    IN(cu, cv - 1, type === 'cafe' ? 'Coffee and a pastry ($8)' : 'Order a meal ($20)', () => { if (payFor(type === 'cafe' ? 8 : 20, type === 'cafe' ? 'Coffee' : 'Meal')) GAME.eat(type === 'cafe' ? 'coffee' : 'meal'); });
+    IN(cu, cv - 1, type === 'cafe' ? 'Coffee and a pastry ($8)' : 'Order a meal ($20)', () => { if (payFor(type === 'cafe' ? 8 : 20, type === 'cafe' ? 'Coffee' : 'Meal')) GAME.eat(type === 'cafe' ? 'coffee' : foodOf(name)); });
   } else if (type === 'arcade') {
     for (let u = 1.5; u < W - 2; u += 2) for (const v of [D - 1.4, D * 0.5]) { B(u, v, u + 1.3, v + 1, F, 2.1, PC[(u | 0) % PC.length], true); B(u + 0.1, v - 0.02, u + 1.2, v, 1.15, 1.85, M.screen); }
     IN(m, D * 0.5 - 1.2, 'Play arcade games ($5 a game)', () => playAct('arcade', 0.8, null, () => openArcade(false)));
@@ -4051,7 +4052,7 @@ function buildMall(blk) {
     const counter = () => { box(m - 2.4, cz - 0.4, m + 2.4, cz + 0.4, F, 1.1, M.wood, true); box(m - 2.45, cz - 0.45, m + 2.45, cz + 0.45, 1.1, 1.17, M.marble); };
     let label = '', fn = null;
     if (type === 'shop') { counter(); for (const u of [ux0 + 1.5, ux1 - 2.5]) for (let s = 0; s < 3; s++) box(u, fz + dir * (2 + s * 1.6), u + 1, fz + dir * (2.3 + s * 1.6), 0.9, 1.8, PC[(i + s) % PC.length], true); label = 'Browse outfits'; fn = () => openShop(); }
-    else if (type === 'diner' || type === 'cafe') { counter(); box(ux0 + 1, cz + dir * 1.6, ux1 - 1, cz + dir * 1.9, 1.3, 2.6, M.steel); label = type === 'cafe' ? 'Coffee and a pastry ($8)' : 'Order food ($15)'; fn = () => { if (payFor(type === 'cafe' ? 8 : 15, 'Food')) GAME.eat('meal'); }; }
+    else if (type === 'diner' || type === 'cafe') { counter(); box(ux0 + 1, cz + dir * 1.6, ux1 - 1, cz + dir * 1.9, 1.3, 2.6, M.steel); label = type === 'cafe' ? 'Coffee and a pastry ($8)' : 'Order food ($15)'; fn = () => { if (payFor(type === 'cafe' ? 8 : 15, 'Food')) GAME.eat(type === 'cafe' ? 'coffee' : foodOf(name)); }; }
     else if (type === 'market') { counter(); for (const u of [ux0 + 1, ux1 - 2]) box(u, fz + dir * 1.5, u + 1, fz + dir * 6.5, F, 1.9, PC[(i * 2) % PC.length], true); label = 'Buy snacks ($10)'; fn = () => { if (payFor(10, 'Snacks')) GAME.eat('snack'); }; }
     else if (type === 'arcade') { for (let u = ux0 + 1; u < ux1 - 1.5; u += 1.8) { box(u, cz, u + 1.2, cz + dir * 1, F, 2.1, PC[(u | 0) % PC.length], true); box(u + 0.1, cz - dir * 0.02, u + 1.1, cz, 1.15, 1.85, M.screen); } label = 'Play arcade games ($5 a game)'; fn = () => playAct('arcade', 0.8, null, () => openArcade(false)); }
     else if (type === 'cinema') { box(ux0 + 0.6, cz + dir * 1.4, ux1 - 0.6, cz + dir * 1.5, 1, 4.6, M.screen); for (let r = 0; r < 2; r++) box(ux0 + 1, fz + dir * (2.4 + r * 1.4), ux1 - 1, fz + dir * (3 + r * 1.4), F, 0.6, PCOL['#ff5a7a'], true); label = 'Watch a short film ($12)'; fn = () => { if (payFor(12, 'Cinema')) playAct('sit', 2.5, 'cup', () => { fadeTo(1); setTimeout(() => { GAME.hour = (GAME.hour + 1.5) % 24; updateSky(true); fadeTo(0); toast('Great movie. Time flies.', 3); }, 900); }); }; }
@@ -5966,7 +5967,7 @@ function updateDetector(dt) {
 // ---------- quick contests (legal) ----------
 function startHotdog() {
   if (!payFor(10, 'Contest entry')) return;
-  startMeterGame({ title: 'Hot dog contest', hint: 'Press Space in the green to chomp. Eat 8 of 10 to win $150!', rounds: 10, speed: 1.35, zone: 0.2, act: 'eat', prop: 'burger', hitText: i => 'Chomp ' + (i + 1) + '!',
+  startMeterGame({ title: 'Hot dog contest', hint: 'Press Space in the green to chomp. Eat 8 of 10 to win $150!', rounds: 10, speed: 1.35, zone: 0.2, act: 'eat', prop: 'hotdog', hitText: i => 'Chomp ' + (i + 1) + '!',
     onEnd: h => { if (h >= 8) { addMoney(150, 'Contest prize'); toast('Champion! ' + h + ' hot dogs down.', 3); playAct('cheer', 1.2); } else toast(h + ' hot dogs. So close!', 3); } });
 }
 function startArmWrestle() {
@@ -8601,6 +8602,48 @@ function emoFrame(dt) {
   }
 }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); recFrame(dt); emoFrame(dt); }; }
+// ---------- food: the right thing in your hand and the right message ----------
+const FOOD = {
+  burger: { prop: 'burger', act: 'eat', msg: 'You wolf down a juicy Burger Bay cheeseburger.' },
+  taco: { prop: 'taco', act: 'eat', msg: 'You crunch through two Taco Wave tacos. Spicy!' },
+  fishtaco: { prop: 'taco', act: 'eat', msg: 'You eat the famous Marina Grill fish tacos.' },
+  pizza: { prop: 'pizza', act: 'eat', msg: 'You fold a hot slice of Pizza Sole pepperoni.' },
+  grill: { prop: 'skewer', act: 'eat', msg: 'You eat a smoky chicken skewer from the grill.' },
+  meal: { prop: 'plate', act: 'eat', msg: 'You eat a hot plate of grilled chicken and rice.' },
+  coffee: { prop: 'coffee', act: 'drink', msg: 'You sip a flat white and finish a warm croissant.' },
+  juice: { prop: 'juice', act: 'drink', msg: 'You drink an ice-cold mango juice.' },
+  snack: { prop: 'chips', act: 'eat', msg: 'You munch a bag of sea-salt chips.' },
+  buffet: { prop: 'plate', act: 'eat', msg: 'You grab a plate of grilled fish, rice and fruit from the buffet.' },
+  hotdog: { prop: 'hotdog', act: 'eat', msg: 'You eat a hot dog with mustard.' },
+  icecream: { prop: 'icecream', act: 'eat', msg: 'You lick a double scoop of mango and coconut ice cream.' },
+  smoothie: { prop: 'juice', act: 'drink', msg: 'You slurp a berry smoothie.' }
+};
+function foodProps() {
+  if (PROPS.taco || !PM || !PM.limbs) return;
+  const R = PM.limbs[-1].el, S = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.7 : r });
+  const mk = parts => { const g = new THREE.Group(); g.position.set(0, -0.34, 0.03); for (const [geo, mat, x, y, z, rx, ry, rz] of parts) { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); } g.visible = false; R.add(g); return g; };
+  const shell = new THREE.CylinderGeometry(0.075, 0.075, 0.035, 16, 1, true, 0, Math.PI); shell.rotateZ(Math.PI / 2);
+  PROPS.taco = mk([[shell, new THREE.MeshStandardMaterial({ color: 0xe8b04a, roughness: 0.8, side: THREE.DoubleSide }), 0, 0, 0.06], [new THREE.BoxGeometry(0.03, 0.03, 0.12), S(0x4caf50), 0, 0.03, 0.06], [new THREE.BoxGeometry(0.028, 0.02, 0.1), S(0x8a4b2a), 0, 0.012, 0.06], [new THREE.BoxGeometry(0.02, 0.02, 0.06), S(0xe53935), 0, 0.04, 0.07]]);
+  const slice = new THREE.CylinderGeometry(0.0, 0.08, 0.012, 3, 1); slice.scale(0.7, 1, 1.3);
+  PROPS.pizza = mk([[slice, S(0xf4c65d), 0, 0, 0.08, 0, Math.PI / 6], [new THREE.CylinderGeometry(0.014, 0.014, 0.005, 10), S(0xb71c1c), -0.01, 0.009, 0.09], [new THREE.CylinderGeometry(0.014, 0.014, 0.005, 10), S(0xb71c1c), 0.015, 0.009, 0.06], [new THREE.CylinderGeometry(0.012, 0.012, 0.005, 10), S(0xb71c1c), 0.0, 0.009, 0.12], [new THREE.BoxGeometry(0.11, 0.02, 0.025), S(0xc68a3a), 0, 0.004, 0.005]]);
+  PROPS.coffee = mk([[new THREE.CylinderGeometry(0.042, 0.032, 0.12, 14), S(0xf5f5f5), 0, 0, 0.05], [new THREE.CylinderGeometry(0.041, 0.036, 0.05, 14), S(0x8d6e63, 0.9), 0, -0.005, 0.05], [new THREE.CylinderGeometry(0.045, 0.045, 0.018, 14), S(0x222222, 0.4), 0, 0.068, 0.05]]);
+  PROPS.juice = mk([[new THREE.CylinderGeometry(0.045, 0.034, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0xffa726, roughness: 0.2, transparent: true, opacity: 0.9 }), 0, 0, 0.05], [new THREE.CylinderGeometry(0.004, 0.004, 0.12, 6), S(0xff5a7a), 0.012, 0.09, 0.05, 0, 0, 0.2]]);
+  PROPS.chips = mk([[new THREE.BoxGeometry(0.1, 0.13, 0.04), S(0x1e88e5, 0.4), 0, 0, 0.06], [new THREE.BoxGeometry(0.06, 0.04, 0.042), S(0xffd54f, 0.5), 0, 0.01, 0.06]]);
+  PROPS.plate = mk([[new THREE.CylinderGeometry(0.11, 0.09, 0.012, 20), S(0xffffff, 0.3), 0, 0, 0.1], [new THREE.SphereGeometry(0.045, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), S(0xfafafa, 0.9), -0.03, 0.006, 0.1], [new THREE.BoxGeometry(0.07, 0.02, 0.04), S(0xb86b2c), 0.04, 0.016, 0.1], [new THREE.SphereGeometry(0.018, 8, 6), S(0x66bb6a), 0.02, 0.015, 0.14]]);
+  PROPS.skewer = mk([[new THREE.CylinderGeometry(0.003, 0.003, 0.26, 5), S(0xd7b98e), 0, 0, 0.08, Math.PI / 2], ...[0, 1, 2, 3].map(k => [new THREE.BoxGeometry(0.03, 0.03, 0.03), S(k % 2 ? 0xb5651d : 0x8d3e12), 0, 0, 0.03 + k * 0.035])]);
+  PROPS.hotdog = mk([[new THREE.CapsuleGeometry(0.022, 0.12, 4, 10), S(0xe0a85a), 0, 0, 0.07, Math.PI / 2], [new THREE.CapsuleGeometry(0.014, 0.13, 4, 8), S(0xb5452c), 0, 0.016, 0.07, Math.PI / 2], [new THREE.BoxGeometry(0.006, 0.004, 0.12), S(0xfdd835), 0, 0.032, 0.07]]);
+  PROPS.icecream = mk([[new THREE.ConeGeometry(0.03, 0.1, 12).rotateX(Math.PI), S(0xd7a35b), 0, 0, 0.05], [new THREE.SphereGeometry(0.032, 12, 10), S(0xffb74d), 0, 0.065, 0.05], [new THREE.SphereGeometry(0.03, 12, 10), S(0xfff8e1), 0, 0.11, 0.05]]);
+}
+function foodEat(kind) {
+  foodProps();
+  const F = FOOD[kind] || FOOD.meal;
+  const done = () => { PLAYER.health = 100; try { AUDIO.ding(); } catch (e) {} toast(F.msg + ' Health restored.', 3); playAct('cheer', 0.6); };
+  if (!playAct(F.act, 2.6, F.prop, done)) done();
+}
+GAME.eat = foodEat;
+{ const _uj = updateJobs; updateJobs = function (dt) { if (GAME.eat !== foodEat) GAME.eat = foodEat; _uj(dt); }; }
+{ const _bj = buildJobs; buildJobs = function () { _bj(); try { if (PM && PM.limbs) foodProps(); } catch (e) {} }; }
+{ const _pa = playAct; playAct = function (type, dur, prop, done) { if (prop && !PROPS[prop]) { foodProps(); if (!PROPS[prop]) prop = null; } return _pa(type, dur, prop, done); }; }
 }
 </script>
 </body></html>
