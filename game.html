@@ -7839,7 +7839,7 @@ function flipKey() {
   const P = PLAYER;
   if (P.car || P.skate || P.ground || P.swim || P.chute || ACT.on || ANIM.on || MINI.on || PHONE.open || MOV.flipOn) return;
   if (P.y - groundAt(P.x, P.z, P.y, 6) < 0.6 && P.vy < 0) return;
-  MOV.flipOn = true; MOV.flip = 0; MOV.flips = 0; if (P.vy < 3) P.vy = Math.max(P.vy, 3);
+  MOV.flipOn = true; MOV.flip = 0; MOV.flips = 0; { const fx = Math.sin(P.h), fz = Math.cos(P.h); MOV.dir = ((P.vx * fx + P.vz * fz) < -1.0 || (SET.shiftlock !== false && (kd('KeyS') || kd('ArrowDown')) && !kd('KeyW'))) ? -1 : 1; } if (P.vy < 3) P.vy = Math.max(P.vy, 3);
   try { AUDIO.whoosh(); } catch (e) {}
 }
 function flipUpdate(dt) {
@@ -7850,11 +7850,11 @@ function flipUpdate(dt) {
     // landed: finish the rotation quickly; a landing near upside down is a stumble
     const a = MOV.flip % T;
     if (a > 1.2 && a < T - 1.0) { P.down = Math.max(P.down || 0, 1.1); P.vx *= 0.4; P.vz *= 0.4; toast('Sloppy landing!', 1.2); }
-    else if (MOV.flips > 0 || a >= T - 1.0) toast(MOV.flips + (a >= T - 1.0 ? 1 : 0) > 1 ? 'Double front flip!' : 'Front flip!', 1.1);
+    else if (MOV.flips > 0 || a >= T - 1.0) toast(MOV.flips + (a >= T - 1.0 ? 1 : 0) > 1 ? (MOV.dir < 0 ? 'Double backflip!' : 'Double front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1);
     MOV.flipOn = false; MOV.flip = 0; return;
   }
   MOV.flip += dt * T / 0.6;
-  if (MOV.flip >= T * (MOV.flips + 1)) { MOV.flips++; if (!keys.KeyF) { MOV.flipOn = false; MOV.flip = 0; toast(MOV.flips > 1 ? (MOV.flips === 2 ? 'Double' : MOV.flips === 3 ? 'Triple' : MOV.flips + 'x') + ' front flip!' : 'Front flip!', 1.1); } else { try { AUDIO.whoosh(); } catch (e) {} } }
+  if (MOV.flip >= T * (MOV.flips + 1)) { MOV.flips++; if (!keys.KeyF) { MOV.flipOn = false; MOV.flip = 0; toast(MOV.flips > 1 ? (MOV.flips === 2 ? 'Double' : MOV.flips === 3 ? 'Triple' : MOV.flips + 'x') + (MOV.dir < 0 ? ' backflip!' : ' front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1); } else { try { AUDIO.whoosh(); } catch (e) {} } }
 }
 function movePose(dt) {
   const P = PLAYER, B = PM.body, L = PM.limbs;
@@ -7864,7 +7864,7 @@ function movePose(dt) {
     const a = MOV.flip, c = 0.95;
     for (const s of [-1, 1]) { L[s].hip.rotation.x = -1.7; L[s].knee.rotation.x = 2.2; }
     arm(-1, -1.0, -0.25, -1.5); arm(1, -1.0, 0.25, -1.5);
-    B.rotation.x = a; B.position.z = -c * Math.sin(a); const off = c - c * Math.cos(a); B.position.y += off; MOV.off = off;
+    const d = MOV.dir || 1; B.rotation.x = a * d; B.position.z = -c * Math.sin(a) * d; const off = c - c * Math.cos(a); B.position.y += off; MOV.off = off;
   } else if (B.position.z !== 0 || MOV.wasFlip) { B.position.z = 0; B.rotation.x = 0; MOV.wasFlip = false; }
   if (MOV.flipOn) MOV.wasFlip = true;
   // punch
@@ -8379,9 +8379,12 @@ function wfxLoad(ctx, k) {
     ctx.decodeAudioData(u.buffer, b => { WFX.buf[k] = b; }, () => {}); } catch (e) {}
 }
 function wfxPlay(k) {
-  const ctx = AUDIO.ctx; if (!ctx || SET.vol === 0) return; wfxLoad(ctx, 'a'); wfxLoad(ctx, 'b');
-  const b = WFX.buf[k]; if (!b) return;
-  try { const s = WFX.rawSrc(ctx); s._wfx = true; s.buffer = b; const g = ctx.createGain(); g.gain.value = WFX.vol * (SET.vol == null ? 1 : Math.min(1, SET.vol * 1.2)); s.connect(g); g.connect(ctx.destination); s.start(); } catch (e) {}
+  // plain audio elements: no decoding step, so the clips always play (and loud)
+  try {
+    WFX.el = WFX.el || {}; if (!WFX.el[k]) { const a = new Audio(WFX[k]); a.preload = 'auto'; WFX.el[k] = a; }
+    const a = WFX.el[k]; a.pause(); a.currentTime = 0; a.volume = Math.min(1, 0.6 + 0.4 * (SET.vol == null ? 1 : Math.min(1, SET.vol * 1.5)));
+    const pr = a.play(); if (pr && pr.catch) pr.catch(() => {});
+  } catch (e) {}
 }
 function wfxPitch(on) {
   WFX.down = on; const ctx = AUDIO.ctx; if (!ctx) return; const t = ctx.currentTime;
@@ -8389,7 +8392,7 @@ function wfxPitch(on) {
 }
 { const _o = openWheel; openWheel = function () { const was = WHEEL.open; const r = _o.apply(this, arguments); if (!was && WHEEL.open) { wfxPlay('a'); wfxPitch(true); } return r; }; }
 { const _c = closeWheel; closeWheel = function () { const was = WHEEL.open; const r = _c.apply(this, arguments); if (was && !WHEEL.open) { wfxPlay('b'); wfxPitch(false); } return r; }; }
-addEventListener('pointerdown', () => { if (AUDIO.ctx) { wfxLoad(AUDIO.ctx, 'a'); wfxLoad(AUDIO.ctx, 'b'); } });
+addEventListener('pointerdown', () => { WFX.el = WFX.el || {}; for (const k of ['a', 'b']) if (!WFX.el[k]) { const a = new Audio(WFX[k]); a.preload = 'auto'; WFX.el[k] = a; } }, { once: true });
 }
 </script>
 </body></html>
