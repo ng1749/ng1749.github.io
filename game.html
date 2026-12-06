@@ -8072,9 +8072,9 @@ function plBuild() {
   PL.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.009, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }), 60); PL.dots.frustumCulled = false; PL.dots.visible = false; scene.add(PL.dots);
   PL.ghost = new THREE.Mesh(new THREE.RingGeometry(PL.R * 0.85, PL.R, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false })); PL.ghost.visible = false; scene.add(PL.ghost);
   const { cx, cz, hx, hz } = PL;
-  PL.pockets = [[cx - hx, cz - hz], [cx, cz - hz - 0.02], [cx + hx, cz - hz], [cx - hx, cz + hz], [cx, cz + hz + 0.02], [cx + hx, cz + hz]];
+  PL.pockets = [[cx - hx + 0.015, cz - hz + 0.015], [cx, cz - hz + 0.005], [cx + hx - 0.015, cz - hz + 0.015], [cx - hx + 0.015, cz + hz - 0.015], [cx, cz + hz - 0.005], [cx + hx - 0.015, cz + hz - 0.015]];
   const pm = new THREE.MeshBasicMaterial({ color: 0x050505 });
-  for (const [x, z] of PL.pockets) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.075, 18).rotateX(-Math.PI / 2), pm); m.position.set(x, LV.pent + 0.875, z); scene.add(m); }
+  for (const [x, z] of PL.pockets) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20).rotateX(-Math.PI / 2), pm); m.position.set(x, LV.pent + 0.934, z); scene.add(m); }
   plRack(); plPlace();
 }
 function plRack() {
@@ -8114,9 +8114,9 @@ function plStep(balls, h, spinState, onPot, onHit) {
       b.x += b.vx * h; b.z += b.vz * h;
     }
     // pockets
-    for (const [px, pz] of PL.pockets) if (Math.hypot(b.x - px, b.z - pz) < 0.068) { b.in = true; b.vx = b.vz = 0; onPot && onPot(b); break; }
+    for (const [px, pz] of PL.pockets) if (Math.hypot(b.x - px, b.z - pz) < 0.082) { b.in = true; b.vx = b.vz = 0; onPot && onPot(b); break; }
     if (b.in) continue;
-    const nearP = PL.pockets.some(([px, pz]) => Math.hypot(b.x - px, b.z - pz) < 0.12);
+    const nearP = PL.pockets.some(([px, pz]) => Math.hypot(b.x - px, b.z - pz) < 0.15);
     if (!nearP) {
       if (b.x < cx - hx + R) { b.x = cx - hx + R; b.vx = Math.abs(b.vx) * 0.78; onHit && onHit('rail', b); }
       if (b.x > cx + hx - R) { b.x = cx + hx - R; b.vx = -Math.abs(b.vx) * 0.78; onHit && onHit('rail', b); }
@@ -8161,7 +8161,7 @@ function plStick(dt) {
   let back = 0.03 + c * 0.28; if (PL.shotT > 0) { PL.shotT -= dt; back = -0.02; }
   const st = PL.stick; st.visible = PL.state === 'aim' || PL.shotT > 0;
   st.position.set(b.x - dx * back + PL.side * -dz * 0.012, y + 0.02, b.z - dz * back + PL.side * dx * 0.012); _plD.set(b.x + dx, y - 0.11, b.z + dz);
-  st.lookAt(_plD); st.rotateY(Math.PI);
+  st.lookAt(_plD);
   st.position.y += PL.spin * 0.012;
 }
 function plUpdate(dt) {
@@ -8196,6 +8196,18 @@ function plUpdate(dt) {
   }
   plStick(dt);
 }
+const _plUp = new THREE.Vector3(0, 0, -1), _plY = new THREE.Vector3(0, 1, 0), _plT = new THREE.Vector3();
+{ const _uc = updateCamera; updateCamera = function (dt) {
+  _uc(dt);
+  const k = PL.camK = damp(PL.camK || 0, PL.on ? 1 : 0, 6, dt);
+  if (k > 0.001) {
+    const ty = LV.pent + 0.87; _plT.set(PL.cx, ty + 2.05, PL.cz);
+    camera.position.lerp(_plT, k);
+    if (k > 0.98) { camera.up.copy(_plUp); camera.lookAt(PL.cx, ty, PL.cz); }
+    else { camera.up.copy(_plY); _plT.set(PL.cx, ty, PL.cz); const q0 = camera.quaternion.clone(); camera.lookAt(_plT); const q1 = camera.quaternion.clone(); camera.up.copy(_plUp); camera.lookAt(_plT); const q2 = camera.quaternion.clone(); camera.quaternion.copy(q0).slerp(q1.slerp(q2, k), k); }
+  } else camera.up.copy(_plY);
+  if (PM && PM.root) PM.root.visible = !(PL.on && k > 0.6);
+}; }
 {
   const _sm = sportMouse; sportMouse = function (down) {
     if (PL.on) { if (down) { if (PL.state === 'aim' && !SPORT.charging) { SPORT.charging = true; SPORT.charge = 0; SPORT.cdir = 1; } return true; } if (!SPORT.charging) return true; SPORT.charging = false; if (PL.state === 'aim') plShoot(SPORT.charge); return true; }
