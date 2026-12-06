@@ -280,7 +280,7 @@ body.scrhit #hud{animation:scrHit .45s cubic-bezier(.3,.7,.3,1)}
     <div class="controls">
       <div><span><span class="key">W A S D</span></span><span>Move / drive</span></div>
       <div><span><span class="key">Mouse</span></span><span>Look (click to lock)</span></div>
-      <div><span><span class="key">Shift</span></span><span>Sprint now (you also start running by yourself after walking 2 seconds)</span></div>
+      <div><span><span class="key">Shift</span></span><span>Sprint (you always run when moving)</span></div>
       <div><span><span class="key">Space</span></span><span>Jump / handbrake drift</span></div>
       <div><span><span class="key">C</span></span><span>Slide while running</span></div>
       <div><span><span class="key">E</span></span><span>Enter / exit a car</span></div>
@@ -1622,6 +1622,11 @@ function buildPool() {
   bucket(M.vcol, tint(boxGeo(p.x0, -1.6, p.z0, p.x1, -1.3, p.z1, 2), 0x7fd3e6));
   // walls of the basin
   for (const g of [boxGeo(p.x0, -1.6, p.z0 - 0.2, p.x1, top, p.z0), boxGeo(p.x0, -1.6, p.z1, p.x1, top, p.z1 + 0.2), boxGeo(p.x0 - 0.2, -1.6, p.z0, p.x0, top, p.z1), boxGeo(p.x1, -1.6, p.z0, p.x1 + 0.2, top, p.z1)]) bucket(M.vcol, tint(g, 0x5cc2da));
+  // concrete shell under the basin so from the garage it looks like a ceiling, not a pool
+  { const e = 0.24, y0 = -1.85;
+    bucket(M.concrete, boxGeo(p.x0 - e, y0, p.z0 - e, p.x1 + e, -1.6, p.z1 + e, 6));
+    for (const g of [boxGeo(p.x0 - e, y0, p.z0 - e, p.x1 + e, -0.25, p.z0 - 0.2), boxGeo(p.x0 - e, y0, p.z1 + 0.2, p.x1 + e, -0.25, p.z1 + e), boxGeo(p.x0 - e, y0, p.z0 - 0.2, p.x0 - 0.2, -0.25, p.z1 + 0.2), boxGeo(p.x1 + 0.2, y0, p.z0 - 0.2, p.x1 + e, -0.25, p.z1 + 0.2)]) bucket(M.concrete, g);
+    addBox(p.x0 - e, y0, p.z0 - e, p.x1 + e, -1.6, p.z1 + e); }
   // steps at both ends
   const steps = [[p.x0, p.x0 + 1.2, -0.1], [p.x0 + 1.2, p.x0 + 2.4, -0.5], [p.x0 + 2.4, p.x0 + 3.6, -0.95], [p.x1 - 1.2, p.x1, -0.1], [p.x1 - 2.4, p.x1 - 1.2, -0.5], [p.x1 - 3.6, p.x1 - 2.4, -0.95]];
   for (const [a, b, h] of steps) { addBox(a, -1.6, p.z0 + 4, b, h, p.z1 - 4); bucket(M.white, boxGeo(a, -1.6, p.z0 + 4, b, h, p.z1 - 4)); }
@@ -2920,7 +2925,7 @@ function updatePlayer(dt) {
     const shiftK = kd('ShiftLeft') || kd('ShiftRight');
     // auto sprint: after ~2 s of walking you start running on your own; Shift runs right away
     if (wl > 0 && !lock && !P.swim && !P.skate) P.walkT = (P.walkT || 0) + dt; else if (wl === 0 || lock) P.walkT = 0;
-    const sprint = shiftK || (P.walkT > 2 && !P.skate);
+    const sprint = shiftK || (wl > 0 && !P.skate);
     P.slideCd -= dt; P.coy = P.ground ? 0 : (P.coy || 0) + dt;
     if (!lock && tap('Space')) P.bufJ = 0.2; else P.bufJ = (P.bufJ || 0) - dt;
     if (!lock && tap('KeyC')) P.bufC = 0.2; else P.bufC = (P.bufC || 0) - dt;
@@ -8206,7 +8211,7 @@ const _plUp = new THREE.Vector3(0, 0, -1), _plY = new THREE.Vector3(0, 1, 0), _p
     if (k > 0.98) { camera.up.copy(_plUp); camera.lookAt(PL.cx, ty, PL.cz); }
     else { camera.up.copy(_plY); _plT.set(PL.cx, ty, PL.cz); const q0 = camera.quaternion.clone(); camera.lookAt(_plT); const q1 = camera.quaternion.clone(); camera.up.copy(_plUp); camera.lookAt(_plT); const q2 = camera.quaternion.clone(); camera.quaternion.copy(q0).slerp(q1.slerp(q2, k), k); }
   } else camera.up.copy(_plY);
-  if (PM && PM.root) PM.root.visible = !(PL.on && k > 0.6);
+  if (PM && PM.root) { const hide = PL.on && k > 0.6; if (hide) { PM.root.visible = false; PL.hid = true; } else if (PL.hid) { PL.hid = false; if (!PLAYER.car) PM.root.visible = true; } }
 }; }
 {
   const _sm = sportMouse; sportMouse = function (down) {
