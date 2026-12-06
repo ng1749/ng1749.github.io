@@ -61,7 +61,7 @@ select{font:600 14px Sora,system-ui,sans-serif;background:#141b2e;color:var(--in
 #health{width:120px;height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin:6px 0 0 auto;overflow:hidden}
 #health i{display:block;height:100%;background:#7dffb2;width:100%}
 #health{display:none}
-#hp{position:absolute;left:calc(max(18px,env(safe-area-inset-left,0px)) + 200px);bottom:max(22px,env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;background:var(--panel);padding:7px 12px 7px 10px;border-radius:12px;backdrop-filter:blur(6px)}
+#hp{position:absolute;left:max(18px,env(safe-area-inset-left,0px));top:max(16px,env(safe-area-inset-top,0px));display:flex;align-items:center;gap:8px;background:var(--panel);padding:7px 12px 7px 10px;border-radius:12px;backdrop-filter:blur(6px)}
 #hp svg{width:20px;height:20px;flex:none;fill:#ff4d6d;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 #hp .bar{position:relative;width:180px;height:14px;border-radius:7px;background:rgba(255,255,255,.14);overflow:hidden}
 #hp .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,#22c55e,#7dffb2);transition:width .3s ease}
@@ -69,7 +69,7 @@ select{font:600 14px Sora,system-ui,sans-serif;background:#141b2e;color:var(--in
 #hp span{font:700 17px/1 "Barlow Condensed",system-ui,sans-serif;min-width:30px;text-align:right;text-shadow:0 1px 3px #000}
 #hp.low svg{animation:hpb .6s ease-in-out infinite}#hp.low .bar i{background:linear-gradient(90deg,#e11d48,#ff5a7a)}#hp.mid .bar i{background:linear-gradient(90deg,#f59e0b,#ffd166)}
 @keyframes hpb{50%{transform:scale(1.25)}}
-@media (max-width:640px){#hp{left:calc(max(18px,env(safe-area-inset-left,0px)) + 144px)}#hp .bar{width:110px}}
+@media (max-width:640px){#hp .bar{width:110px}}
 #weap{font:600 13px Sora,system-ui,sans-serif;color:#e8ecf5;margin-top:4px;text-shadow:0 1px 4px #000}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
@@ -296,6 +296,7 @@ body.scrhit #hud{animation:scrHit .45s cubic-bezier(.3,.7,.3,1)}
       <div><span><span class="key">N</span></span><span>Remove waypoint</span></div>
       <div><span><span class="key">L</span></span><span>Toggle shift lock</span></div>
       <div><span><span class="key">R</span></span><span>Start a race / respray (in a car)</span></div>
+      <div><span><span class="key">C</span></span><span>Inside view (in a car)</span></div>
       <div><span><span class="key">C</span> then <span class="key">Space</span></span><span>Slide jump for a speed boost</span></div>
       <div><span><span class="key">H</span> <span class="key">L</span></span><span>Horn / headlights</span></div>
       <div><span><span class="key">Esc</span></span><span>Pause menu</span></div>
@@ -833,6 +834,11 @@ M.steel = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.45, met
 M.glass = new THREE.MeshStandardMaterial({ color: 0x9fd4e6, roughness: 0.04, metalness: 0.9, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.6 });
 M.water = new THREE.MeshStandardMaterial({ color: 0x0f6f86, roughness: 0.07, metalness: 0.15, normalMap: TX.waterN, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 1.2 });
 M.water.normalMap.repeat.set(90, 90);
+// the sea plane runs under the whole city: cut it out over the hotel garage so the ramp doesn't look flooded
+M.water.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaW;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaW;').replace('void main() {', 'void main() {\n  if (vSeaW.x > 150.0 && vSeaW.x < 234.0 && vSeaW.z > -42.0 && vSeaW.z < 42.0) discard;');
+};
 M.pool = new THREE.MeshStandardMaterial({ color: 0x29c4d8, roughness: 0.05, metalness: 0.1, normalMap: TX.waterN, emissive: 0x0b5560, emissiveIntensity: 0.6 });
 M.leaf = new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.7, side: THREE.DoubleSide, vertexColors: true });
 M.trunk = new THREE.MeshStandardMaterial({ color: 0x8a6c4a, roughness: 0.95 });
@@ -2985,7 +2991,7 @@ function updatePlayer(dt) {
   if (P.vy > 0 || P.y > g + 0.02) {
     P.vy -= 19 * dt; if (P.chute) P.vy = Math.max(P.vy, -3.4); P.y += P.vy * dt;
     if (P.y <= g && onTramp(P.x, P.z, g) && P.vy < -2) { P.y = g + 0.01; P.vy = clamp(-P.vy * 0.93 + 1.5, 8, 21); P.ground = false; AUDIO.whoosh(); if (P.vy > 15) toast('Huge bounce!', 1.2); }
-    else if (P.y <= g) { if (P.vy < -15 && !P.chute) { if (P.vy < -21) { P.health = 0; P.down = 8; GAME.shake = 0.9; SND.slam(); bloodFX && SET.blood !== false && bloodFX(P.x, P.y + 0.3, P.z, 0, 0, 6, true); toast('You forgot your parachute!', 3); } else { P.health -= (-P.vy - 15) * 9; GAME.shake = 0.3; } } if (P.vy < -5 && P.vy >= -21 && !P.skate) GAME.shake = Math.max(GAME.shake, Math.min(0.05, 0.018 + (-P.vy - 5) * 0.0025)); if (P.chute) { P.chute = false; toast('Nice landing.', 1.5); } P.y = g; P.vy = 0; P.ground = true; P.slideJump = false; }
+    else if (P.y <= g) { if (P.vy < -15 && !P.chute) { if (P.vy < -21) { P.health = 0; P.down = 8; GAME.shake = 0.9; SND.slam(); bloodFX && SET.blood !== false && bloodFX(P.x, P.y + 0.3, P.z, 0, 0, 6, true); toast('You forgot your parachute!', 3); } else { P.health -= (-P.vy - 15) * 9; GAME.shake = 0.3; } } if (P.vy < -2.5 && P.vy >= -21 && !P.skate) GAME.shake = Math.max(GAME.shake, Math.min(0.05, 0.016 + Math.max(0, -P.vy - 5) * 0.0025)); if (P.chute) { P.chute = false; toast('Nice landing.', 1.5); } P.y = g; P.vy = 0; P.ground = true; P.slideJump = false; }
     else P.ground = P.y - g < 0.05;
     if (P.y < g + 0.3 && P.vy <= 0 && P.y - g < 0.25 && P.ground === false && P.vy > -2) { }
   } else { P.y = g; P.ground = true; }
@@ -3349,7 +3355,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { scene, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -7929,6 +7935,24 @@ function doEmote(em) {
   else if (A === 'salute') { legs(0, 0.02); const r = Math.min(1, t / 0.25); arm(-1, -1.55 * r, -0.95 * r, -2.35 * r); arm(1, 0, 0.06, -0.05); }
   else if (A === 'flex') { legs(-0.05, 0.15); const r = Math.min(1, t / 0.3), p = Math.sin(t * 5) * 0.12; arm(-1, -0.15, -1.45 * r, (-1.7 - p) * r); arm(1, -0.15, 1.45 * r, (-1.7 - p) * r); H.body.position.y = -0.03 * r; }
 }; }
+
+// ---------- wasted: flop face first with an impact shake ----------
+const FLOP = { on: false, t: 0, hit: false };
+{ const _w = GAME.wasted; GAME.wasted = function () {
+  if (!GAME.ending && !PLAYER.car && !ANIM.on) { FLOP.on = true; FLOP.t = 0; FLOP.hit = false; PLAYER.down = Math.max(PLAYER.down || 0, 3); PLAYER.vx *= 0.3; PLAYER.vz *= 0.3; if (ACT.on) stopAct(); MOV.flipOn = false; }
+  return _w.apply(this, arguments);
+}; }
+function flopPose(dt) {
+  if (!FLOP.on) return;
+  if (!GAME.ending && FLOP.t > 0.5) { FLOP.on = false; PM.body.rotation.x = 0; PM.body.position.y = 0; return; }
+  FLOP.t += dt; const P = PLAYER; P.down = Math.max(P.down, 1);
+  const k = Math.min(1, FLOP.t / 0.38), e = k * k * k, B = PM.body, L = PM.limbs;
+  B.rotation.x = 1.5 * e; B.position.y = 0.16 * e;
+  if (k >= 1) { const b = Math.max(0, 0.12 - (FLOP.t - 0.38)) * 0.6; B.position.y += Math.sin((FLOP.t - 0.38) * 30) * b * 0.4; }
+  for (const s of [-1, 1]) { L[s].sh.rotation.x = -0.6 - 1.6 * e; L[s].sh.rotation.z = s * 0.5 * e; L[s].el.rotation.x = -0.3 * e; L[s].hip.rotation.x = 0.1 * e; L[s].knee.rotation.x = 0.25 * (1 - e) + 0.05; }
+  if (k >= 1 && !FLOP.hit) { FLOP.hit = true; GAME.shake = Math.max(GAME.shake, 0.38); GAME.sshake = 0.45; try { SND.slam(); } catch (e) { try { sfxNoise(0.3, 220, 'lowpass', 0.5, 60); } catch (e2) {} } }
+}
+{ const _ap3 = animatePlayer; animatePlayer = function (dt) { _ap3(dt); flopPose(dt); }; }
 // ---------- more reels, some rendered in real 3D ----------
 const R3D = { r: null, cv: null, scenes: {} };
 function r3dInit() {
@@ -8225,6 +8249,124 @@ const _plUp = new THREE.Vector3(0, 0, -1), _plY = new THREE.Vector3(0, 1, 0), _p
   const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); plUpdate(dt); };
   const _bj = buildJobs; buildJobs = function () { _bj(); plBuild(); };
 }
+// ---------- C in a car: first-person view from the driver's seat ----------
+const CK = { on: false, g: null, key: '', wheel: null, gauge: null, gctx: null, screen: null, sctx: null, arms: [], eye: new THREE.Vector3(), k: 0, t: 0, mirror: null };
+const _ckM = new THREE.Matrix4(), _ckQ = new THREE.Quaternion(), _ckE = new THREE.Euler(0, 0, 0, 'YXZ'), _ckV = new THREE.Vector3(), _ckV2 = new THREE.Vector3(), _ckUp = new THREE.Vector3(0, 1, 0);
+function ckBuild(c) {
+  if (CK.g) { scene.remove(CK.g); CK.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const md = c.md, W = md.W, bo = flatOutline(md.body), co = flatOutline(md.cab);
+  const belt = outlineAt(bo, 0.35, true), roofT = isFinite(outlineAt(co, -0.25, true)) ? outlineAt(co, -0.25, true) : belt + 0.45;
+  const sx = 0.38, eyeY = Math.max(belt + 0.3, roofT - 0.2), eyeZ = -0.35;
+  CK.eye.set(sx, eyeY, eyeZ); CK.key = c.key + c.id;
+  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.75 }), trim = new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.45, metalness: 0.3 }), chrome = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, roughness: 0.25, metalness: 0.9 });
+  const paint = new THREE.MeshStandardMaterial({ color: c.color || '#888', roughness: 0.4, metalness: 0.4 });
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o; };
+  const dz = 0.62, dy = Math.min(belt + 0.06, eyeY - 0.3);
+  // dashboard: a long top pad, a lower face and a hood strip you can see through the windscreen
+  add(boxGeo(-W / 2 + 0.12, dy - 0.22, dz - 0.05, W / 2 - 0.12, dy, dz + 0.45), dark);
+  add(boxGeo(-W / 2 + 0.12, dy - 0.5, dz - 0.12, W / 2 - 0.12, dy - 0.22, dz + 0.1), trim);
+  add(boxGeo(-W / 2 + 0.14, dy - 0.07, dz + 0.45, W / 2 - 0.14, dy - 0.04, dz + 1.6), paint);
+  // gauge hood + cluster
+  add(boxGeo(sx - 0.2, dy - 0.02, dz - 0.08, sx + 0.2, dy + 0.06, dz + 0.12), dark);
+  { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; CK.gctx = cv.getContext('2d'); CK.gauge = new THREE.CanvasTexture(cv); CK.gauge.colorSpace = THREE.SRGBColorSpace;
+    const m = add(new THREE.PlaneGeometry(0.36, 0.135), new THREE.MeshBasicMaterial({ map: CK.gauge }), sx, dy - 0.09, dz - 0.045); m.rotation.set(-0.25, Math.PI, 0); }
+  // centre screen + console + vents
+  { const cv = document.createElement('canvas'); cv.width = 192; cv.height = 128; CK.sctx = cv.getContext('2d'); CK.screen = new THREE.CanvasTexture(cv); CK.screen.colorSpace = THREE.SRGBColorSpace;
+    const m = add(new THREE.PlaneGeometry(0.24, 0.16), new THREE.MeshBasicMaterial({ map: CK.screen }), -0.02, dy - 0.17, dz - 0.125); m.rotation.set(-0.15, Math.PI, 0); }
+  add(boxGeo(-0.17, dy - 0.75, dz - 0.6, 0.13, dy - 0.45, dz - 0.05), trim);
+  add(boxGeo(-0.05, dy - 0.47, dz - 0.5, 0.01, dy - 0.33, dz - 0.44), chrome); // gear lever
+  const ventG = new THREE.TorusGeometry(0.035, 0.012, 8, 18);
+  for (const x of [sx + 0.27, -0.12, 0.08, -W / 2 + 0.3]) { const v = add(ventG, chrome, x, dy - 0.07, dz - 0.07); v.rotation.y = Math.PI; add(new THREE.CircleGeometry(0.034, 14), dark, x, dy - 0.07, dz - 0.068).rotation.y = Math.PI; }
+  // door panels, pillars and roof liner
+  for (const s of [-1, 1]) { const x = s * (W / 2 - 0.12); add(boxGeo(x - 0.05, 0.3, -1.1, x + 0.05, dy + 0.02, dz + 0.1), trim); add(boxGeo(x - (s > 0 ? 0.04 : -0.0) - 0.02, dy + 0.02, -1.0, x + 0.02, dy + 0.06, dz + 0.1), dark); }
+  if (!md.open) {
+    for (const s of [-1, 1]) { const p = add(new THREE.BoxGeometry(0.07, 0.75, 0.07), dark, s * (W / 2 - 0.2), (dy + roofT) / 2, dz + 0.32); p.rotation.x = -0.75; p.rotation.z = s * 0.1; }
+    add(boxGeo(-W / 2 + 0.15, roofT - 0.04, -1.2, W / 2 - 0.15, roofT - 0.02, dz + 0.0), new THREE.MeshStandardMaterial({ color: 0x3a3d44, roughness: 0.95 }));
+    // rear-view mirror
+    add(boxGeo(-0.13, roofT - 0.17, dz - 0.14, 0.13, roofT - 0.09, dz - 0.12), dark); add(boxGeo(-0.12, roofT - 0.165, dz - 0.145, 0.12, roofT - 0.095, dz - 0.14), new THREE.MeshStandardMaterial({ color: 0x9fb2c8, roughness: 0.05, metalness: 1 }));
+    add(boxGeo(-0.01, roofT - 0.09, dz - 0.14, 0.01, roofT - 0.03, dz - 0.12), dark);
+  }
+  // side mirror (driver side)
+  add(boxGeo(W / 2 - 0.02, dy + 0.02, dz + 0.15, W / 2 + 0.2, dy + 0.15, dz + 0.22), paint); add(boxGeo(W / 2 + 0.02, dy + 0.03, dz + 0.145, W / 2 + 0.19, dy + 0.14, dz + 0.15), new THREE.MeshStandardMaterial({ color: 0x9fb2c8, roughness: 0.05, metalness: 1 }));
+  // steering wheel on its column
+  const col = add(new THREE.CylinderGeometry(0.035, 0.045, 0.35, 10), dark, sx, eyeY - 0.4, eyeZ + 0.7); col.rotation.x = Math.PI / 2 - 0.5;
+  const wheel = new THREE.Group(); wheel.position.set(sx, eyeY - 0.34, eyeZ + 0.52); wheel.rotation.x = -0.5; g.add(wheel);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.022, 10, 36), dark); wheel.add(rim);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.05, 16).rotateX(Math.PI / 2), trim); wheel.add(hub);
+  for (const a of [Math.PI / 2 + 0.35, -Math.PI / 2 - 0.35 + Math.PI * 2, -Math.PI / 2]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.018), trim); sp.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0); sp.rotation.z = a; wheel.add(sp); }
+  const logo = new THREE.Mesh(new THREE.CircleGeometry(0.022, 16), chrome); logo.position.z = -0.027; logo.rotation.y = Math.PI; wheel.add(logo);
+  CK.wheel = wheel;
+  // hands that hold the rim (they turn with it) + forearms back to the shoulders
+  CK.arms = [];
+  for (const s of [-1, 1]) {
+    const hand = new THREE.Group(); hand.position.set(Math.cos(s > 0 ? 0.25 : Math.PI - 0.25) * 0.175, Math.sin(0.25) * 0.175, -0.01); wheel.add(hand);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), PM.mats.skin); palm.scale.set(0.8, 1.15, 0.85); hand.add(palm);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.03, 4, 8), PM.mats.skin); thumb.position.set(-s * 0.025, 0.035, 0.02); thumb.rotation.z = s * 0.6; hand.add(thumb);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1, 10), PM.mats.skin); g.add(fore);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.066, 1, 10), PM.mats.shirt); g.add(sleeve);
+    CK.arms.push({ s, hand, fore, sleeve, sh: new THREE.Vector3(sx + s * 0.21, eyeY - 0.38, eyeZ - 0.05) });
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
+  g.visible = false; scene.add(g); CK.g = g;
+}
+function ckOrient(m, a, b) { _ckV.subVectors(b, a); const L = _ckV.length(); m.position.copy(a).addScaledVector(_ckV, 0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(_ckUp, _ckV.normalize()); }
+function ckGauges(c, dt) {
+  CK.t += dt; if (CK.t < 0.05) return; CK.t = 0;
+  const g = CK.gctx, kmh = Math.abs(c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h)) * 3.6, rpm = clamp(0.12 + (kmh % 60) / 60 * 0.75 + Math.abs(c.thr || 0) * 0.1, 0, 1);
+  g.fillStyle = '#050608'; g.fillRect(0, 0, 256, 96);
+  const dial = (cx, val, max, lab, txt) => {
+    g.strokeStyle = '#2b3340'; g.lineWidth = 5; g.beginPath(); g.arc(cx, 52, 38, Math.PI * 0.8, Math.PI * 2.2); g.stroke();
+    g.strokeStyle = '#ff5a7a'; g.beginPath(); g.arc(cx, 52, 38, Math.PI * 0.8, Math.PI * 0.8 + Math.PI * 1.4 * clamp(val / max, 0, 1)); g.stroke();
+    const a = Math.PI * 0.8 + Math.PI * 1.4 * clamp(val / max, 0, 1); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx, 52); g.lineTo(cx + Math.cos(a) * 33, 52 + Math.sin(a) * 33); g.stroke();
+    g.fillStyle = '#fff'; g.font = '700 17px Sora, sans-serif'; g.textAlign = 'center'; g.fillText(txt, cx, 70); g.fillStyle = '#8b95a7'; g.font = '600 9px Sora, sans-serif'; g.fillText(lab, cx, 84);
+  };
+  dial(58, kmh, Math.max(200, c.md.top * 3.6), 'km/h', String(Math.round(kmh))); dial(198, rpm * 8, 8, 'x1000 rpm', (rpm * 8).toFixed(1));
+  g.fillStyle = '#36e0d6'; g.font = '700 12px Sora, sans-serif'; g.textAlign = 'center'; g.fillText(kmh > 1 && (c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h)) < -0.5 ? 'R' : 'D', 128, 40);
+  const hh = Math.floor(GAME.hour), mm = Math.floor((GAME.hour - hh) * 60); g.fillStyle = '#cbd5e1'; g.font = '600 11px Sora, sans-serif'; g.fillText((hh % 12 || 12) + ':' + String(mm).padStart(2, '0'), 128, 62);
+  CK.gauge.needsUpdate = true;
+  const s = CK.sctx; s.fillStyle = '#0b1220'; s.fillRect(0, 0, 192, 128); s.fillStyle = '#1e293b'; for (let i = 0; i < 6; i++) s.fillRect(i * 34 - ((c.x * 3) % 34), 0, 3, 128); for (let i = 0; i < 5; i++) s.fillRect(0, i * 30 - ((c.z * 3) % 30), 192, 3);
+  s.fillStyle = '#ff5a7a'; s.beginPath(); s.moveTo(96, 50); s.lineTo(88, 72); s.lineTo(104, 72); s.fill();
+  s.fillStyle = 'rgba(0,0,0,.6)'; s.fillRect(0, 100, 192, 28); s.fillStyle = '#fff'; s.font = '700 13px Sora, sans-serif'; s.textAlign = 'left'; s.fillText('♪ Coralina FM', 8, 118); s.textAlign = 'right'; s.fillText(c.md.name, 186, 118);
+  CK.screen.needsUpdate = true;
+}
+function ckShowCar(c) { for (const o of c.mesh.children) { o.visible = o.userData.ckv !== false; } }
+function ckToggle() {
+  const c = PLAYER.car; if (!c) return;
+  CK.on = !CK.on; if (CK.on && CK.key !== c.key + c.id) ckBuild(c);
+  toast(CK.on ? 'Inside view (C to switch back)' : 'Outside view', 1.2);
+}
+addEventListener('keydown', e => { if (e.code === 'KeyC' && !e.repeat && GAME.running && PLAYER.car && !ANIM.on && !PHONE.open && !CHAT.open && !MAP.open && !isTyping()) ckToggle(); });
+{ const _uc = updateCamera; updateCamera = function (dt) {
+  _uc(dt);
+  const c = PLAYER.car;
+  if (!c || ANIM.on) { if (CK.g) CK.g.visible = false; if (CK.hidCar) { ckShowCar(CK.hidCar); CK.hidCar = null; } return; }
+  if (!CK.on) { if (CK.g) CK.g.visible = false; if (CK.hidCar) { ckShowCar(CK.hidCar); CK.hidCar = null; } return; }
+  if (CK.key !== c.key + c.id) ckBuild(c);
+  // place the cockpit with the car's current transform
+  _ckE.set(c.pitch || 0, c.h, c.roll || 0, 'YXZ'); _ckQ.setFromEuler(_ckE);
+  CK.g.position.set(c.x, c.y, c.z); CK.g.quaternion.copy(_ckQ); CK.g.visible = true;
+  if (CK.hidCar !== c) { if (CK.hidCar) ckShowCar(CK.hidCar); CK.hidCar = c; for (const o of c.mesh.children) { o.userData.ckv = o.visible; o.visible = false; } }
+  // wheel turns with the steering; hands follow it
+  const st = c.steer || 0; CK.wheel.rotation.z = st * 2.2;
+  CK.g.updateMatrixWorld(true);
+  for (const a of CK.arms) {
+    a.hand.getWorldPosition(_ckV2); CK.g.worldToLocal(_ckV2);
+    const elbow = _ckV2.clone().lerp(a.sh, 0.55); elbow.y -= 0.06; elbow.x += a.s * 0.05;
+    ckOrient(a.fore, _ckV2, elbow); ckOrient(a.sleeve, elbow, a.sh);
+  }
+  // camera at the driver's eyes; look follows the car with a bit of free look
+  const rel = clamp(((((CAM.yaw - c.h) % 6.2832) + 9.4248) % 6.2832) - 3.1416, -1.4, 1.4), pit = clamp(CAM.pitch - 0.16 + 0.1, -0.5, 0.55);
+  _ckV.copy(CK.eye); if (GAME.shake > 0) { _ckV.x += (Math.random() - 0.5) * GAME.shake * 0.25; _ckV.y += (Math.random() - 0.5) * GAME.shake * 0.25; }
+  CK.g.localToWorld(_ckV); camera.position.copy(_ckV);
+  _ckE.set(-pit + (c.pitch || 0) * 0, c.h + Math.PI + rel, 0, 'YXZ'); camera.quaternion.setFromEuler(_ckE);
+  _ckQ.setFromEuler(_ckE.set(c.pitch || 0, 0, c.roll || 0, 'YXZ'));
+  if (camera.near !== 0.03) { camera.near = 0.03; }
+  camera.fov = 72; camera.updateProjectionMatrix();
+  if (PM && PM.root) PM.root.visible = false;
+  ckGauges(c, dt);
+  sky.position.copy(camera.position);
+}; }
+{ const _ex = exitCarNow; exitCarNow = function () { if (CK.g) CK.g.visible = false; const r = _ex.apply(this, arguments); if (camera.near === 0.03) { camera.near = 0.3; camera.updateProjectionMatrix(); } return r; }; }
 }
 </script>
 </body></html>
