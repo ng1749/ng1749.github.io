@@ -8256,7 +8256,7 @@ function ckBuild(c) {
   if (CK.g) { scene.remove(CK.g); CK.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   const md = c.md, W = md.W, bo = flatOutline(md.body), co = flatOutline(md.cab);
   const belt = outlineAt(bo, 0.35, true), roofT = isFinite(outlineAt(co, -0.25, true)) ? outlineAt(co, -0.25, true) : belt + 0.45;
-  const sx = 0.38, eyeY = Math.max(belt + 0.3, roofT - 0.2), eyeZ = -0.35;
+  const sx = 0.38, eyeY = Math.min(roofT - 0.12, Math.max(belt + 0.3, roofT - 0.2)), eyeZ = -0.35;
   CK.eye.set(sx, eyeY, eyeZ); CK.key = c.key + c.id;
   const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.75 }), trim = new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.45, metalness: 0.3 }), chrome = new THREE.MeshStandardMaterial({ color: 0xc8ccd4, roughness: 0.25, metalness: 0.9 });
   const paint = new THREE.MeshStandardMaterial({ color: c.color || '#888', roughness: 0.4, metalness: 0.4 });
@@ -8382,7 +8382,7 @@ function wfxPlay(k) {
   // plain audio elements: no decoding step, so the clips always play (and loud)
   try {
     WFX.el = WFX.el || {}; if (!WFX.el[k]) { const a = new Audio(WFX[k]); a.preload = 'auto'; WFX.el[k] = a; }
-    const a = WFX.el[k]; a.pause(); a.currentTime = 0; a.volume = Math.min(1, 0.6 + 0.4 * (SET.vol == null ? 1 : Math.min(1, SET.vol * 1.5)));
+    const a = WFX.el[k]; a.pause(); a.currentTime = 0; a.volume = Math.min(1, 0.45 * (SET.vol == null ? 1 : Math.min(1.4, SET.vol * 1.5)));
     const pr = a.play(); if (pr && pr.catch) pr.catch(() => {});
   } catch (e) {}
 }
@@ -8393,6 +8393,9 @@ function wfxPitch(on) {
 { const _o = openWheel; openWheel = function () { const was = WHEEL.open; const r = _o.apply(this, arguments); if (!was && WHEEL.open) { wfxPlay('a'); wfxPitch(true); } return r; }; }
 { const _c = closeWheel; closeWheel = function () { const was = WHEEL.open; const r = _c.apply(this, arguments); if (was && !WHEEL.open) { wfxPlay('b'); wfxPitch(false); } return r; }; }
 addEventListener('pointerdown', () => { WFX.el = WFX.el || {}; for (const k of ['a', 'b']) if (!WFX.el[k]) { const a = new Audio(WFX[k]); a.preload = 'auto'; WFX.el[k] = a; } }, { once: true });
+
+// shooting (or anything else) inside your own penthouse doesn't call the cops
+{ const _cr = crime; crime = function () { const P = PLAYER; if (!P.car && Math.abs(P.y - LV.pent) < 4 && P.x > 170 && P.x < 226 && Math.abs(P.z) < 20) return; return _cr.apply(this, arguments); }; }
 }
 </script>
 </body></html>
