@@ -208,6 +208,7 @@ body.scrhit #hud{animation:scrHit .45s cubic-bezier(.3,.7,.3,1)}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 [hidden]{display:none!important}
 @media (max-width:640px){#mapwrap,#minimap{width:132px;height:132px}#speedo{transform:scale(.8);transform-origin:right bottom}#stars svg{width:24px;height:24px}}
+body.photo #hud,body.photo #toast{display:none!important}
 </style>
 
 <canvas id="c" tabindex="0"></canvas>
@@ -3356,7 +3357,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { MORE, eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -8644,6 +8645,101 @@ GAME.eat = foodEat;
 { const _uj = updateJobs; updateJobs = function (dt) { if (GAME.eat !== foodEat) GAME.eat = foodEat; _uj(dt); }; }
 { const _bj = buildJobs; buildJobs = function () { _bj(); try { if (PM && PM.limbs) foodProps(); } catch (e) {} }; }
 { const _pa = playAct; playAct = function (type, dur, prop, done) { if (prop && !PROPS[prop]) { foodProps(); if (!PROPS[prop]) prop = null; } return _pa(type, dur, prop, done); }; }
+// ================= content drop: snack row, scratch cards, Muscle Beach, seashell hunt, rain, seagulls, photo mode =================
+const MORE = { built: false, shells: [], found: new Set(store.get('shells', [])), rain: { on: false, t: 300 + Math.random() * 300, dur: 0, mesh: null, k: 0, snd: null }, gulls: [] };
+function gy(x, z) { try { return groundAt(x, z, 8, 20); } catch (e) { return 0.15; } }
+function moreCart(x, z, col, roofCol, sign, items) {
+  const y = gy(x, z), M2 = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+  wallBox(M2, x - 1.2, y, z - 0.7, x + 1.2, y + 1.05, z + 0.7);
+  bucket(M.steel, boxGeo(x - 1.15, y + 1.05, z - 0.65, x - 1.05, y + 2.35, z - 0.55)); bucket(M.steel, boxGeo(x + 1.05, y + 1.05, z - 0.65, x + 1.15, y + 2.35, z - 0.55));
+  bucket(M.steel, boxGeo(x - 1.15, y + 1.05, z + 0.55, x - 1.05, y + 2.35, z + 0.65)); bucket(M.steel, boxGeo(x + 1.05, y + 1.05, z + 0.55, x + 1.15, y + 2.35, z + 0.65));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.7, 4, 1), new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.6 })); roof.rotation.y = Math.PI / 4; roof.position.set(x, y + 2.7, z); scene.add(roof);
+  bucket(M.white, boxGeo(x - 1.25, y + 1.03, z - 0.75, x + 1.25, y + 1.1, z + 0.75));
+  addSign(sign, '#' + new THREE.Color(roofCol).getHexString(), x - 1.26, y + 1.7, z, 2.2, -Math.PI / 2);
+  for (const it of items) INTER.push({ x: x - 1.8, y, z: z + (it.dz || 0), r: 1.7, label: it.label, fn: it.fn });
+}
+function scratchCard() {
+  if (!payFor(5, 'Scratch card')) return;
+  const r = Math.random(), win = r < 0.004 ? 1000 : r < 0.03 ? 100 : r < 0.12 ? 25 : r < 0.3 ? 10 : r < 0.48 ? 5 : 0;
+  playAct('browse', 1.4, null, () => {
+    if (win) { addMoney(win, 'Scratch card'); try { AUDIO.ding(); } catch (e) {} toast(win >= 100 ? 'JACKPOT! You scratched $' + win + '!' : 'Winner! $' + win + '.', 3); if (win >= 100) playAct('cheer', 1.5); }
+    else toast(pick(['No luck this time.', 'So close... two cherries out of three.', 'Nothing. Maybe next time.']), 2);
+  });
+}
+function moreBuild() {
+  if (MORE.built) return; MORE.built = true;
+  // --- snack row on the beach walk ---
+  moreCart(263, -94, 0xffe4ef, 0xff5a7a, 'GELATO', [{ label: 'Ice cream ($4)', fn: () => { if (payFor(4, 'Ice cream')) GAME.eat('icecream'); } }]);
+  moreCart(263, -102, 0xe0fff4, 0x22c55e, 'SMOOTHIES', [{ label: 'Berry smoothie ($6)', fn: () => { if (payFor(6, 'Smoothie')) GAME.eat('smoothie'); } }]);
+  moreCart(263, -110, 0xfff3d6, 0xf59e0b, 'HOT DOGS', [{ label: 'Hot dog ($5)', fn: () => { if (payFor(5, 'Hot dog')) GAME.eat('hotdog'); } }]);
+  moreCart(263, -118, 0xede9fe, 0x7c3aed, 'LUCKY 7', [{ label: 'Lucky scratch card ($5)', fn: scratchCard }]);
+  WORLD.pois.push({ name: 'Snack row', type: 'snacks', x: 263, z: -106 });
+  // --- Muscle Beach outdoor gym ---
+  { const x = 300, z = 136, y = gy(x, z);
+    for (const dz of [-1.2, 1.2]) bucket(M.steel, boxGeo(x - 0.06, y, z + dz - 0.06, x + 0.06, y + 2.5, z + dz + 0.06));
+    bucket(M.metal, new THREE.CylinderGeometry(0.03, 0.03, 2.4, 8).rotateX(Math.PI / 2).translate(x, y + 2.45, z));
+    bucket(new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 }), boxGeo(x - 4.5, y, z - 1.4, x - 2.0, y + 0.05, z + 1.4));
+    for (const dx of [5, 6.6]) { bucket(M.steel, boxGeo(x + dx - 0.05, y, z - 0.9, x + dx + 0.05, y + 1.1, z - 0.8)); bucket(M.steel, boxGeo(x + dx - 0.05, y, z + 0.8, x + dx + 0.05, y + 1.1, z + 0.9)); }
+    bucket(M.metal, new THREE.CylinderGeometry(0.025, 0.025, 1.8, 8).rotateX(Math.PI / 2).translate(x + 5.8, y + 1.1, z));
+    addSign('MUSCLE BEACH', '#ffd166', x, y + 3.4, z - 2.0, 5, Math.PI);
+    INTER.push({ x: x - 0.9, y, z, r: 1.6, label: 'Do pull-ups', fn: () => startMeterGame({ title: 'Pull-ups', hint: 'Press Space in the green to pull up. 6 of 8 makes you stronger.', rounds: 8, speed: 1.15, zone: 0.2, act: 'stretch', hitText: i => 'Pull-up ' + (i + 1) + '!', onEnd: h => { if (h >= 6 && STATS.str < 10) { STATS.str++; saveStats(); toast('Strength ' + STATS.str + '/10!', 3); } else toast(h + ' pull-ups.', 2); playAct('cheer', 1); } }) });
+    INTER.push({ x: x - 3.2, y, z, r: 1.6, label: 'Do push-ups', fn: () => startArrows({ title: 'Push-up burnout', hint: 'Hit the arrows as they appear. 10 in a row for a strength boost!', rounds: 14, act: 'pet', onEnd: h => { if (h >= 10 && STATS.str < 10) { STATS.str++; saveStats(); toast('Strength ' + STATS.str + '/10!', 3); } else toast(h + ' push-ups. Keep at it.', 2); } }) });
+    INTER.push({ x: x + 5.8, y, z: z + 1.4, r: 1.6, label: 'Dips for cash (beat 7)', fn: () => startMeterGame({ title: 'Dip-off', hint: 'Space in the green. Beat 7 dips to win $40 from the locals.', rounds: 10, speed: 1.4, zone: 0.16, act: 'curl', hitText: i => 'Dip ' + (i + 1), onEnd: h => { if (h > 7) { addMoney(40, 'Dip-off'); toast('You won the dip-off! +$40', 3); playAct('cheer', 1); } else toast(h + ' dips. The locals laugh.', 2.5); } }) });
+    WORLD.pois.push({ name: 'Muscle Beach', type: 'muscle', x, z });
+  }
+  Object.assign(POICOL, { snacks: '#ff9a3c', muscle: '#ffd166' }); Object.assign(POILET, { snacks: 'S', muscle: 'M' });
+  // --- 25 hidden seashells around the city ---
+  { let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let tries = 0;
+    const shellG = new THREE.ConeGeometry(0.16, 0.34, 10, 1); shellG.rotateZ(Math.PI / 2.4); const shellM = new THREE.MeshStandardMaterial({ color: 0xffb3c7, roughness: 0.3, emissive: 0xff5a7a, emissiveIntensity: 0.6 });
+    const glowM = new THREE.MeshBasicMaterial({ map: TX.glow, color: 0xff8fb0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    while (MORE.shells.length < 25 && tries++ < 4000) {
+      const x = -270 + rand() * 590, z = -260 + rand() * 520;
+      if (WORLD.buildings.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+      if (x > 150 && x < 234 && Math.abs(z) < 42) continue;
+      const y = gy(x, z); if (!(y > -0.3 && y < 3)) continue;
+      if (MORE.shells.some(s => Math.hypot(s.x - x, s.z - z) < 40)) continue;
+      const id = MORE.shells.length, m = new THREE.Mesh(shellG, shellM); m.position.set(x, y + 0.45, z);
+      const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: TX.glow, color: 0xff8fb0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(1.6, 1.6, 1); m.add(gl); void glowM;
+      m.visible = !MORE.found.has(id); scene.add(m); MORE.shells.push({ id, x, y, z, m });
+    }
+  }
+  // --- rain ---
+  { const N = 1600, pos = new Float32Array(N * 6); for (let i = 0; i < N; i++) { const x = (Math.random() - 0.5) * 60, y = Math.random() * 30, z = (Math.random() - 0.5) * 60; pos.set([x, y, z, x - 0.05, y - 0.6, z], i * 6); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    MORE.rain.mesh = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xbfd7ea, transparent: true, opacity: 0 })); MORE.rain.mesh.frustumCulled = false; MORE.rain.mesh.visible = false; scene.add(MORE.rain.mesh); }
+  // --- seagulls over the beach ---
+  { const wingG = new THREE.BufferGeometry(); wingG.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0, 0, 0.12, 0, 0, -0.08, 0.5, 0, 0, 0, 0, 0.12, 0, 0, -0.08], 3)); wingG.computeVertexNormals();
+    const wm = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(wingG.clone(), wm); scene.add(m); MORE.gulls.push({ m, cx: 290 + (Math.random() - 0.5) * 40, cz: (Math.random() - 0.5) * 300, r: 8 + Math.random() * 14, y: 12 + Math.random() * 10, sp: 0.2 + Math.random() * 0.25, a: Math.random() * 6.3 }); }
+  }
+}
+function moreFrame(dt) {
+  if (!MORE.built) return; const P = PLAYER, T = GAME.t;
+  // shells
+  for (const s of MORE.shells) {
+    if (MORE.found.has(s.id)) continue; const d = Math.abs(s.x - P.x) + Math.abs(s.z - P.z); if (d > 120) continue;
+    s.m.rotation.y += dt * 1.5; s.m.position.y = s.y + 0.45 + Math.sin(T * 2 + s.id) * 0.1;
+    if (!P.car && Math.hypot(s.x - P.x, s.z - P.z) < 1.4 && Math.abs(P.y - s.y) < 2) {
+      MORE.found.add(s.id); s.m.visible = false; store.set('shells', [...MORE.found]); const n = MORE.found.size;
+      addMoney(n === 25 ? 2500 : 50, 'Seashell'); try { sfxTone(880, 0.12, 'triangle', 0.12, 1320); sfxTone(1320, 0.18, 'triangle', 0.1, 1760, 0.1); } catch (e) {}
+      toast(n === 25 ? 'ALL 25 SEASHELLS FOUND! +$2,500' : 'Seashell ' + n + '/25 found! +$50', 3);
+    }
+  }
+  // rain events
+  const R = MORE.rain; R.t -= dt;
+  if (!R.on && R.t <= 0) { if (Math.random() < 0.45) { R.on = true; R.dur = 90 + Math.random() * 120; toast(pick(['It’s starting to rain.', 'Rain rolling in off the ocean.', 'Here comes a summer shower.']), 2.5); } else R.t = 200 + Math.random() * 300; }
+  if (R.on) { R.dur -= dt; if (R.dur <= 0) { R.on = false; R.t = 300 + Math.random() * 400; toast('The rain clears up.', 2); } }
+  R.k = damp(R.k, R.on ? 1 : 0, 0.6, dt); const m = R.mesh; m.visible = R.k > 0.02; m.material.opacity = 0.42 * R.k;
+  if (m.visible) { const cp = camera.position; m.position.set(cp.x, cp.y - 12 + ((-T * 22) % 30 + 30) % 30 - 15, cp.z); if (m.position.y < cp.y - 15) m.position.y += 30; }
+  if (R.k > 0.05) { if (!R.snd && AUDIO.ctx) { try { if (sfxOK()) R.snd = sfxLoop(2500, 'highpass', 0.4); } catch (e) {} } if (R.snd) R.snd.gain.value = 0.07 * R.k; }
+  else if (R.snd) R.snd.gain.value = 0;
+  // gulls
+  for (const g of MORE.gulls) { g.a += dt * g.sp; const x = g.cx + Math.cos(g.a) * g.r, z = g.cz + Math.sin(g.a) * g.r; g.m.position.set(x, g.y + Math.sin(T * 0.7 + g.r) * 0.6, z); g.m.rotation.set(0, -g.a, 0); const f = Math.sin(T * 9 + g.r) * 0.6; const p = g.m.geometry.attributes.position; p.setY(0, f * 0.5); p.setY(3, f * 0.5); p.needsUpdate = true; }
+}
+{ const _bj = buildJobs; buildJobs = function () { _bj(); moreBuild(); }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); moreFrame(dt); }; }
+// photo mode: O hides the HUD
+addEventListener('keydown', e => { if (e.code === 'KeyO' && GAME.running && !e.repeat && !isTyping() && !PHONE.open && !CHAT.open) { document.body.classList.toggle('photo'); toast(document.body.classList.contains('photo') ? '' : 'Photo mode off', 1); } });
 }
 </script>
 </body></html>
