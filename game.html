@@ -280,7 +280,7 @@ body.scrhit #hud{animation:scrHit .45s cubic-bezier(.3,.7,.3,1)}
     <div class="controls">
       <div><span><span class="key">W A S D</span></span><span>Move / drive</span></div>
       <div><span><span class="key">Mouse</span></span><span>Look (click to lock)</span></div>
-      <div><span><span class="key">Shift</span></span><span>Sprint</span></div>
+      <div><span><span class="key">Shift</span></span><span>Sprint now (you also start running by yourself after walking 2 seconds)</span></div>
       <div><span><span class="key">Space</span></span><span>Jump / handbrake drift</span></div>
       <div><span><span class="key">C</span></span><span>Slide while running</span></div>
       <div><span><span class="key">E</span></span><span>Enter / exit a car</span></div>
@@ -2917,7 +2917,10 @@ function updatePlayer(dt) {
     P.swim = inPool;
     const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw), rx = -fz, rz = fx;
     let wx = fx * my + rx * mx, wz = fz * my + rz * mx; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
-    const sprint = kd('ShiftLeft') || kd('ShiftRight');
+    const shiftK = kd('ShiftLeft') || kd('ShiftRight');
+    // auto sprint: after ~2 s of walking you start running on your own; Shift runs right away
+    if (wl > 0 && !lock && !P.swim && !P.skate) P.walkT = (P.walkT || 0) + dt; else if (wl === 0 || lock) P.walkT = 0;
+    const sprint = shiftK || (P.walkT > 2 && !P.skate);
     P.slideCd -= dt; P.coy = P.ground ? 0 : (P.coy || 0) + dt;
     if (!lock && tap('Space')) P.bufJ = 0.2; else P.bufJ = (P.bufJ || 0) - dt;
     if (!lock && tap('KeyC')) P.bufC = 0.2; else P.bufC = (P.bufC || 0) - dt;
@@ -2932,7 +2935,7 @@ function updatePlayer(dt) {
       const sx = wx * P.slideDz - wz * P.slideDx; if (wl > 0) { const a = -sx * dt * 1.4, ca = Math.cos(a), sa = Math.sin(a), dx = P.slideDx * ca - P.slideDz * sa, dz = P.slideDx * sa + P.slideDz * ca; P.slideDx = dx; P.slideDz = dz; }
       P.vx = P.slideDx * P.slideV; P.vz = P.slideDz * P.slideV;
       if (P.slide <= 0) P.slideCd = 0.15;
-    } else if (P.skate) { skateMove(dt, mx, my, lock, sprint);
+    } else if (P.skate) { skateMove(dt, mx, my, lock, shiftK);
     } else if (P.chute) {
       const gx = fx * (7 + my * 3) + rx * mx * 4, gz = fz * (7 + my * 3) + rz * mx * 4;
       P.vx = damp(P.vx, gx, 1.6, dt); P.vz = damp(P.vz, gz, 1.6, dt);
