@@ -1442,7 +1442,8 @@ function buildHotel() {
   // penthouse interactables
   INTER.push({ x: 190.1, y: P, z: 10, r: 2.4, label: 'Sleep', fn: () => GAME.sleep() });
   INTER.push({ x: 187.6, y: P, z: -13.2, r: 2.2, label: 'Change outfit', fn: () => GAME.outfit() });
-  INTER.push({ x: 205, y: P, z: -12.6, r: 2.0, label: 'Change channel', fn: () => { tv.material.map = signTex(pick(['SURF REPORT', 'CITY NEWS', 'RETRO HITS', 'MATCH DAY', 'NATURE']), pick(['#36e0d6', '#ff5a7a', '#ffd166', '#a65bff']), null, 512, 144); } });
+  WORLD.tv = tv;
+  INTER.push({ x: 205, y: P, z: -12.6, r: 2.0, label: 'Change channel', fn: () => tvNext() });
   // elevator call points
   ELEV.levels.forEach((y, li) => INTER.push({ x: 181.4, y, z: 0, r: 2.3, label: 'Call elevator', cond: () => ELEV.atLevel() !== li || ELEV.state !== 'idle', fn: () => ELEV.call(li) }));
 
@@ -3355,7 +3356,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -8396,6 +8397,210 @@ addEventListener('pointerdown', () => { WFX.el = WFX.el || {}; for (const k of [
 
 // shooting (or anything else) inside your own penthouse doesn't call the cops
 { const _cr = crime; crime = function () { const P = PLAYER; if (!P.car && Math.abs(P.y - LV.pent) < 4 && P.x > 170 && P.x < 226 && Math.abs(P.z) < 20) return; return _cr.apply(this, arguments); }; }
+// ---------- penthouse TV: real animated channels ----------
+const TV = { cv: null, g: null, tex: null, ch: 0, t: 0, acc: 0, flash: 0, W: 1024, H: 284, st: {} };
+const TVCH = ['MATCH DAY', 'CITY NEWS', 'SURF REPORT', 'NATURE', 'RACE NIGHT', 'RETRO HITS', 'CARTOONS'];
+function tvInit() {
+  if (TV.cv || !WORLD.tv) return !!TV.cv;
+  TV.cv = document.createElement('canvas'); TV.cv.width = TV.W; TV.cv.height = TV.H; TV.g = TV.cv.getContext('2d');
+  TV.tex = new THREE.CanvasTexture(TV.cv); TV.tex.colorSpace = THREE.SRGBColorSpace; WORLD.tv.material.map = TV.tex; WORLD.tv.material.needsUpdate = true; return true;
+}
+function tvNext() { tvInit(); TV.ch = (TV.ch + 1) % TVCH.length; TV.flash = 0.35; TV.t = 0; try { sfxNoise(0.25, 3000, 'highpass', 0.08); } catch (e) {} toast('Channel: ' + TVCH[TV.ch], 1.2); }
+const tvTxt = (g, t, x, y, c, f, al) => { g.fillStyle = c; g.font = f; g.textAlign = al || 'left'; g.fillText(t, x, y); g.textAlign = 'left'; };
+const TVDRAW = [
+  // MATCH DAY: a football match seen from the stands
+  (g, t, W, H) => {
+    const S = TV.st.m || (TV.st.m = { p: Array.from({ length: 14 }, (_, i) => ({ x: 120 + (i % 7) * 120, y: 70 + (i * 53 % 170), tx: 0, ty: 0, team: i < 7 ? 0 : 1 })), bx: 512, by: 150, vx: 90, vy: 30, sa: 0, sb: 0, goalT: 0 });
+    g.fillStyle = '#1b6b2f'; g.fillRect(0, 0, W, H); for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#1f7a35' : '#1b6b2f'; g.fillRect(i * W / 10, 30, W / 10, H - 30); }
+    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 3; g.strokeRect(30, 40, W - 60, H - 55); g.beginPath(); g.moveTo(W / 2, 40); g.lineTo(W / 2, H - 15); g.stroke(); g.beginPath(); g.arc(W / 2, (H + 25) / 2, 40, 0, 7); g.stroke();
+    g.strokeRect(30, 95, 70, 110); g.strokeRect(W - 100, 95, 70, 110); g.fillStyle = '#ddd'; g.fillRect(22, 125, 8, 50); g.fillRect(W - 30, 125, 8, 50);
+    const dt = 1 / 20; S.bx += S.vx * dt; S.by += S.vy * dt; S.vx *= 0.985; S.vy *= 0.985;
+    if (S.by < 50 || S.by > H - 25) S.vy *= -1; S.by = clamp(S.by, 50, H - 25);
+    if (S.bx < 32 || S.bx > W - 32) { if (S.by > 125 && S.by < 175 && S.goalT <= 0) { if (S.bx < 32) S.sb++; else S.sa++; S.goalT = 2.2; } S.vx *= -1; S.bx = clamp(S.bx, 32, W - 32); }
+    if (S.goalT > 0) { S.goalT -= dt; if (S.goalT <= 0) { S.bx = W / 2; S.by = 150; S.vx = (Math.random() - 0.5) * 300; S.vy = (Math.random() - 0.5) * 120; } }
+    let near = null, nd = 1e9;
+    for (const p of S.p) { const d = Math.hypot(p.x - S.bx, p.y - S.by); if (d < nd) { nd = d; near = p; } }
+    for (const p of S.p) { const chase = p === near || Math.hypot(p.x - S.bx, p.y - S.by) < 140; const tx = chase ? S.bx : p.x + Math.sin(t + p.y) * 20, ty = chase ? S.by : p.y + Math.cos(t * 0.7 + p.x) * 15; const a = Math.atan2(ty - p.y, tx - p.x), sp = chase ? 110 : 30; p.x += Math.cos(a) * sp * dt; p.y += Math.sin(a) * sp * dt; p.x = clamp(p.x, 40, W - 40); p.y = clamp(p.y, 50, H - 25);
+      if (Math.hypot(p.x - S.bx, p.y - S.by) < 12) { const goal = p.team === 0 ? W - 30 : 30; const a2 = Math.atan2(150 - S.by + (Math.random() - 0.5) * 120, goal - S.bx); const k = 260 + Math.random() * 200; S.vx = Math.cos(a2) * k; S.vy = Math.sin(a2) * k; } }
+    for (const p of S.p) { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(p.x + 3, p.y + 9, 9, 4, 0, 0, 7); g.fill(); g.fillStyle = p.team ? '#3b82f6' : '#ef4444'; g.beginPath(); g.arc(p.x, p.y, 8, 0, 7); g.fill(); g.fillStyle = '#f1c27d'; g.beginPath(); g.arc(p.x, p.y - 3, 4, 0, 7); g.fill(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(S.bx, S.by, 5, 0, 7); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1; g.stroke();
+    g.fillStyle = 'rgba(8,12,24,.85)'; g.fillRect(0, 0, W, 30); tvTxt(g, 'CORALINA FC  ' + S.sa + ' - ' + S.sb + '  HARBOR UTD', 20, 22, '#fff', '700 20px Sora, sans-serif'); tvTxt(g, Math.floor(t / 2 % 90) + "'", W - 20, 22, '#ffd166', '700 20px Sora, sans-serif', 'right');
+    if (S.goalT > 0) tvTxt(g, 'GOAL!', W / 2, H / 2 + 30, '#ffd166', '900 90px Sora, sans-serif', 'center');
+  },
+  // CITY NEWS: anchor at a desk with a skyline, breaking ticker
+  (g, t, W, H) => {
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0b2a5b'); sky.addColorStop(1, '#16407a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 22; i++) { const x = i * 48, h = 60 + (i * 67 % 120); g.fillStyle = '#0d1d3a'; g.fillRect(x, H - 50 - h, 42, h); g.fillStyle = 'rgba(255,209,102,.5)'; for (let w = 0; w < h / 16; w++) if ((i + w) % 3) g.fillRect(x + 8, H - 44 - h + w * 16, 6, 6), g.fillRect(x + 26, H - 44 - h + w * 16, 6, 6); }
+    const cx = 330, talk = Math.abs(Math.sin(t * 9)) * (Math.sin(t * 1.3) > -0.3 ? 1 : 0);
+    g.fillStyle = '#1e293b'; g.beginPath(); g.moveTo(cx - 90, H - 40); g.quadraticCurveTo(cx, 120, cx + 90, H - 40); g.fill(); // suit
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - 18, 150); g.lineTo(cx, 200); g.lineTo(cx + 18, 150); g.fill(); g.fillStyle = '#b91c1c'; g.fillRect(cx - 5, 155, 10, 40);
+    g.fillStyle = '#c68e5b'; g.fillRect(cx - 12, 128, 24, 24); g.beginPath(); g.ellipse(cx, 105, 34, 40, 0, 0, 7); g.fill();
+    g.fillStyle = '#2b1a10'; g.beginPath(); g.ellipse(cx, 80, 36, 22, 0, Math.PI, 0); g.fill();
+    const bl = (t % 4) < 0.12 ? 1 : 4; g.fillStyle = '#111'; g.fillRect(cx - 16, 100, 8, bl); g.fillRect(cx + 8, 100, 8, bl);
+    g.fillStyle = '#6b2a1a'; g.beginPath(); g.ellipse(cx, 125, 10, 2 + talk * 6, 0, 0, 7); g.fill();
+    g.fillStyle = '#0f3b75'; g.fillRect(cx - 170, H - 70, 340, 70); g.fillStyle = '#36e0d6'; g.fillRect(cx - 170, H - 70, 340, 5);
+    g.fillStyle = '#111827'; g.fillRect(560, 50, 400, 160); g.strokeStyle = '#36e0d6'; g.lineWidth = 3; g.strokeRect(560, 50, 400, 160);
+    const storyI = Math.floor(t / 7) % 4;
+    [() => { g.fillStyle = '#ffd166'; for (let k = 0; k < 6; k++) { const h = 30 + Math.abs(Math.sin(k * 1.7 + t)) * 90; g.fillRect(590 + k * 60, 190 - h, 40, h); } tvTxt(g, 'MARKETS UP', 760, 80, '#fff', '800 24px Sora, sans-serif', 'center'); },
+     () => { g.fillStyle = '#7dd3fc'; g.fillRect(560, 140, 400, 70); for (let k = 0; k < 5; k++) { g.fillStyle = '#0284c7'; g.beginPath(); g.moveTo(560, 160 + k * 10); for (let x = 0; x <= 400; x += 20) g.lineTo(560 + x, 158 + k * 10 + Math.sin(x * 0.05 + t * 3 + k) * 5); g.lineTo(960, 210); g.lineTo(560, 210); g.fill(); } g.fillStyle = '#ffd166'; g.beginPath(); g.arc(860, 100, 30, 0, 7); g.fill(); tvTxt(g, 'SUNNY WEEKEND', 700, 100, '#fff', '800 24px Sora, sans-serif', 'center'); },
+     () => { const x = 560 + ((t * 80) % 460) - 40; g.fillStyle = '#e11d48'; g.fillRect(x, 160, 70, 22); g.fillStyle = '#111'; g.beginPath(); g.arc(x + 15, 184, 8, 0, 7); g.arc(x + 55, 184, 8, 0, 7); g.fill(); tvTxt(g, 'NEW ROAD OPENS', 760, 90, '#fff', '800 24px Sora, sans-serif', 'center'); },
+     () => { for (let k = 0; k < 8; k++) { const a = t * 2 + k; g.fillStyle = ['#ff5a7a', '#ffd166', '#36e0d6'][k % 3]; g.beginPath(); g.arc(760 + Math.cos(a) * (40 + k * 6), 130 + Math.sin(a * 1.3) * 40, 10, 0, 7); g.fill(); } tvTxt(g, 'FESTIVAL TONIGHT', 760, 80, '#fff', '800 24px Sora, sans-serif', 'center'); }][storyI]();
+    g.fillStyle = '#b91c1c'; g.fillRect(0, H - 34, 170, 34); tvTxt(g, 'BREAKING', 16, H - 10, '#fff', '900 20px Sora, sans-serif');
+    g.fillStyle = '#f8fafc'; g.fillRect(170, H - 34, W - 170, 34);
+    const tick = 'Coralina beaches packed all week  •  Cosmic Bowl reports record strikes  •  Skate park crowds grow  •  Traffic calm downtown  •  Ferris wheel open late  •  ';
+    g.save(); g.beginPath(); g.rect(170, H - 34, W - 170, 34); g.clip(); tvTxt(g, tick + tick, 180 - (t * 90) % 1600, H - 10, '#0f172a', '700 18px Sora, sans-serif'); g.restore();
+    tvTxt(g, 'CNC 24', W - 20, 34, '#fff', '900 22px Sora, sans-serif', 'right');
+  },
+  // SURF REPORT: rolling waves with a surfer riding them
+  (g, t, W, H) => {
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.5); sky.addColorStop(0, '#38bdf8'); sky.addColorStop(1, '#bae6fd'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff'; for (let k = 0; k < 4; k++) { const x = (k * 300 + t * 15) % (W + 200) - 100; g.beginPath(); g.ellipse(x, 40 + k * 12, 60, 14, 0, 0, 7); g.ellipse(x + 40, 34 + k * 12, 40, 12, 0, 0, 7); g.fill(); }
+    for (let k = 0; k < 5; k++) { g.fillStyle = ['#0369a1', '#0284c7', '#0ea5e9', '#38bdf8', '#7dd3fc'][k]; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 16) g.lineTo(x, 110 + k * 32 + Math.sin(x * 0.012 - t * 2 + k) * (14 - k * 2)); g.lineTo(W, H); g.fill(); }
+    const sx = (t * 120) % (W + 200) - 100, sy = 140 + Math.sin(sx * 0.012 - t * 2 + 1) * 12;
+    g.save(); g.translate(sx, sy); g.rotate(Math.sin(t * 2) * 0.15); g.fillStyle = '#facc15'; g.beginPath(); g.ellipse(0, 0, 40, 7, 0, 0, 7); g.fill();
+    g.strokeStyle = '#111'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, -4); g.lineTo(-4, -28); g.lineTo(8, -4); g.moveTo(-4, -28); g.lineTo(-2, -50); g.moveTo(-2, -44); g.lineTo(-24, -36); g.moveTo(-2, -44); g.lineTo(22, -48); g.stroke(); g.fillStyle = '#c68e5b'; g.beginPath(); g.arc(-1, -58, 8, 0, 7); g.fill(); g.restore();
+    g.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 30; k++) { const x = (sx - 40 - k * 6), y = sy + 4 + Math.sin(k + t * 8) * 3; g.fillRect(x, y, 3, 3); }
+    g.fillStyle = 'rgba(15,23,42,.8)'; g.fillRect(W - 300, 20, 280, 90); tvTxt(g, 'SURF REPORT', W - 160, 52, '#36e0d6', '900 24px Sora, sans-serif', 'center'); tvTxt(g, 'Waves 1.8 m · Wind 12 km/h · 26°C', W - 160, 85, '#fff', '600 15px Sora, sans-serif', 'center');
+  },
+  // NATURE: coral reef with fish and a turtle
+  (g, t, W, H) => {
+    const sea = g.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#0e7490'); sea.addColorStop(1, '#083344'); g.fillStyle = sea; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.06)'; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(k * 160 + Math.sin(t + k) * 30, 0); g.lineTo(k * 160 + 60 + Math.sin(t + k) * 30, 0); g.lineTo(k * 160 - 40, H); g.lineTo(k * 160 - 100, H); g.fill(); }
+    g.fillStyle = '#e9d5a1'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 20) g.lineTo(x, H - 30 - Math.sin(x * 0.01) * 10); g.lineTo(W, H); g.fill();
+    for (let k = 0; k < 9; k++) { const x = 60 + k * 115; g.strokeStyle = ['#f472b6', '#fb923c', '#a78bfa'][k % 3]; g.lineWidth = 7; g.lineCap = 'round'; for (let b = -2; b <= 2; b++) { g.beginPath(); g.moveTo(x, H - 30); g.quadraticCurveTo(x + b * 12 + Math.sin(t * 1.5 + k + b) * 6, H - 70, x + b * 20, H - 95 - Math.abs(b) * -8); g.stroke(); } }
+    for (let k = 0; k < 12; k++) { const dir = k % 2 ? 1 : -1, sp = 40 + (k * 13 % 50), x = dir > 0 ? (t * sp + k * 97) % (W + 80) - 40 : W - ((t * sp + k * 97) % (W + 80)) + 40, y = 40 + (k * 37 % 150) + Math.sin(t * 2 + k) * 8; g.save(); g.translate(x, y); g.scale(dir, 1); g.fillStyle = ['#facc15', '#f97316', '#38bdf8', '#f472b6'][k % 4]; g.beginPath(); g.ellipse(0, 0, 16, 9, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-14, 0); g.lineTo(-26, -9 + Math.sin(t * 12 + k) * 3); g.lineTo(-26, 9 + Math.sin(t * 12 + k) * 3); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(8, -2, 2, 0, 7); g.fill(); g.restore(); }
+    { const x = (t * 25) % (W + 200) - 100, y = 90 + Math.sin(t * 0.6) * 20; g.fillStyle = '#65a30d'; for (const [ox, oy, a] of [[18, -18, -0.6], [18, 18, 0.6], [-20, -14, -0.4], [-20, 14, 0.4]]) { g.save(); g.translate(x + ox, y + oy); g.rotate(a + Math.sin(t * 3) * 0.4 * Math.sign(oy)); g.beginPath(); g.ellipse(0, 0, 16, 6, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = '#4d7c0f'; g.beginPath(); g.ellipse(x, y, 34, 26, 0, 0, 7); g.fill(); g.fillStyle = '#84cc16'; g.beginPath(); g.ellipse(x + 40, y, 11, 9, 0, 0, 7); g.fill(); }
+    for (let k = 0; k < 14; k++) { const y = H - ((t * 40 + k * 41) % H), x = 200 + k * 50 + Math.sin(t * 3 + k) * 6; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 3 + k % 3, 0, 7); g.stroke(); }
+    tvTxt(g, 'OCEAN LIFE', 24, 40, 'rgba(255,255,255,.85)', '800 22px Sora, sans-serif');
+  },
+  // RACE NIGHT: chase cam of a race on a neon circuit
+  (g, t, W, H) => {
+    g.fillStyle = '#05060f'; g.fillRect(0, 0, W, H); const hz = 105;
+    g.fillStyle = '#1a1033'; for (let i = 0; i < 26; i++) { const x = i * 40, h = 20 + (i * 31 % 50); g.fillRect(x, hz - h, 36, h); }
+    for (let r = 0; r < 26; r++) { const z = r / 26, z2 = (r + 1) / 26, y1 = hz + (H - hz) * z * z, y2 = hz + (H - hz) * z2 * z2, curve = Math.sin(t * 0.5) * 220 * (1 - z) * (1 - z), w1 = 40 + 560 * z * z, w2 = 40 + 560 * z2 * z2, cx1 = W / 2 + curve, cx2 = W / 2 + Math.sin(t * 0.5) * 220 * (1 - z2) * (1 - z2);
+      const stripe = Math.floor(r - t * 14) % 2 === 0;
+      g.fillStyle = stripe ? '#1f2937' : '#273244'; g.beginPath(); g.moveTo(cx1 - w1, y1); g.lineTo(cx1 + w1, y1); g.lineTo(cx2 + w2, y2); g.lineTo(cx2 - w2, y2); g.fill();
+      g.fillStyle = stripe ? '#ff3d8b' : '#36e0d6'; g.fillRect(cx1 - w1 - w1 * 0.08, y1, w1 * 0.08, y2 - y1 + 1); g.fillRect(cx1 + w1, y1, w1 * 0.08, y2 - y1 + 1);
+      if (stripe) { g.fillStyle = '#e5e7eb'; g.fillRect(cx1 - w1 * 0.015, y1, w1 * 0.03, y2 - y1 + 1); } }
+    const car = (x, y, s, c) => { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x - 60 * s, y + 4 * s, 120 * s, 10 * s); g.fillStyle = c; g.beginPath(); g.roundRect(x - 55 * s, y - 30 * s, 110 * s, 34 * s, 8 * s); g.fill(); g.fillStyle = '#0b1220'; g.fillRect(x - 35 * s, y - 46 * s, 70 * s, 18 * s); g.fillStyle = '#ff2030'; g.fillRect(x - 50 * s, y - 22 * s, 22 * s, 7 * s); g.fillRect(x + 28 * s, y - 22 * s, 22 * s, 7 * s); g.fillStyle = '#111'; g.fillRect(x - 58 * s, y - 4 * s, 18 * s, 14 * s); g.fillRect(x + 40 * s, y - 4 * s, 18 * s, 14 * s); };
+    car(W / 2 + Math.sin(t * 0.9) * 120 + 140, hz + 70 + Math.sin(t * 0.7) * 10, 0.6, '#3b82f6');
+    car(W / 2 + Math.sin(t * 0.5 + 1) * 40, H - 40, 1.1, '#e11d48');
+    tvTxt(g, 'RACE NIGHT · LAP ' + (1 + Math.floor(t / 12) % 5) + '/5', 20, 30, '#fff', '800 20px Sora, sans-serif'); tvTxt(g, 'P1  #7 CORAL RED', W - 20, 30, '#ffd166', '800 20px Sora, sans-serif', 'right');
+  },
+  // RETRO HITS: music video with an equalizer and a band
+  (g, t, W, H) => {
+    const hue = (t * 30) % 360; const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, 'hsl(' + hue + ',70%,25%)'); bg.addColorStop(1, 'hsl(' + ((hue + 120) % 360) + ',70%,18%)'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(255,61,139,.6)'; g.lineWidth = 2; for (let i = 0; i < 12; i++) { const y = 160 + i * i * 1.2 + ((t * 30) % 12); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } for (let i = -10; i <= 10; i++) { g.beginPath(); g.moveTo(W / 2 + i * 20, 160); g.lineTo(W / 2 + i * 120, H); g.stroke(); }
+    g.fillStyle = '#ffd166'; g.beginPath(); g.arc(W / 2, 150, 70, Math.PI, 0); g.fill(); g.fillStyle = 'hsl(' + hue + ',70%,25%)'; for (let k = 0; k < 4; k++) g.fillRect(W / 2 - 70, 100 + k * 13, 140, 4);
+    const beat = Math.abs(Math.sin(t * Math.PI * 2)); for (let k = 0; k < 3; k++) { const x = 300 + k * 210, j = (k === 1 ? beat : Math.abs(Math.sin(t * Math.PI * 2 + k))) * 12; g.fillStyle = '#0b0b12'; g.beginPath(); g.arc(x, 112 - j, 16, 0, 7); g.fill(); g.fillRect(x - 18, 128 - j, 36, 60); g.fillRect(x - 16, 188 - j, 12, 50); g.fillRect(x + 4, 188 - j, 12, 50); g.save(); g.translate(x, 140 - j); g.rotate(-0.8 + Math.sin(t * 8 + k) * 0.5); g.fillRect(0, -5, 40, 10); g.restore(); if (k !== 1) { g.fillStyle = '#7c3aed'; g.save(); g.translate(x + 10, 165 - j); g.rotate(-0.5); g.fillRect(-30, -8, 60, 16); g.restore(); } }
+    for (let k = 0; k < 32; k++) { const h = 8 + Math.abs(Math.sin(t * 5 + k * 0.7) * Math.cos(t * 3 + k)) * 60; g.fillStyle = 'hsl(' + ((hue + k * 8) % 360) + ',90%,60%)'; g.fillRect(k * 32 + 4, H - h, 24, h); }
+    tvTxt(g, 'RETRO HITS', 24, 40, '#fff', '900 26px Sora, sans-serif'); tvTxt(g, '♪ Neon Coast - The Palms', W - 24, 40, '#fff', '600 18px Sora, sans-serif', 'right');
+  },
+  // CARTOONS: a cat chasing a mouse across the screen
+  (g, t, W, H) => {
+    g.fillStyle = '#fef08a'; g.fillRect(0, 0, W, H); g.fillStyle = '#86efac'; g.fillRect(0, H - 60, W, 60);
+    g.fillStyle = '#fca5a5'; for (let k = 0; k < 6; k++) { const x = (k * 220 - t * 60) % (W + 220); g.fillRect((x + W + 220) % (W + 220) - 110, 60, 80, 110); g.fillStyle = '#fde68a'; g.fillRect((x + W + 220) % (W + 220) - 95, 80, 22, 22); g.fillRect((x + W + 220) % (W + 220) - 63, 80, 22, 22); g.fillStyle = '#fca5a5'; }
+    const ph = t % 8, mx = ph < 4 ? 100 + ph / 4 * (W - 200) : W - 100 - (ph - 4) / 4 * (W - 200), dir = ph < 4 ? 1 : -1, cx = mx - dir * (150 + Math.sin(t * 3) * 30), hop = Math.abs(Math.sin(t * 12)) * 10, chop = Math.abs(Math.sin(t * 9)) * 16;
+    g.save(); g.translate(mx, H - 70 - hop); g.scale(dir, 1); g.fillStyle = '#9ca3af'; g.beginPath(); g.ellipse(0, 0, 22, 14, 0, 0, 7); g.fill(); g.beginPath(); g.arc(18, -8, 10, 0, 7); g.fill(); g.fillStyle = '#f9a8d4'; g.beginPath(); g.arc(14, -20, 7, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(22, -10, 2, 0, 7); g.fill(); g.strokeStyle = '#9ca3af'; g.lineWidth = 3; g.beginPath(); g.moveTo(-20, 0); g.quadraticCurveTo(-40, -20, -50, 0); g.stroke(); g.restore();
+    g.save(); g.translate(cx, H - 90 - chop); g.scale(dir, 1); g.fillStyle = '#f97316'; g.beginPath(); g.ellipse(0, 0, 48, 26, 0, 0, 7); g.fill(); g.beginPath(); g.arc(44, -22, 24, 0, 7); g.fill(); g.beginPath(); g.moveTo(28, -40); g.lineTo(34, -62); g.lineTo(44, -44); g.moveTo(46, -44); g.lineTo(58, -62); g.lineTo(62, -38); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(40, -26, 7, 0, 7); g.arc(56, -26, 7, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(42, -26, 3, 0, 7); g.arc(58, -26, 3, 0, 7); g.fill(); g.strokeStyle = '#f97316'; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(-44, -6); g.quadraticCurveTo(-80, -40 + Math.sin(t * 10) * 10, -70, -70); g.stroke();
+    for (const lx of [-30, -10, 14, 32]) { g.beginPath(); g.moveTo(lx, 18); g.lineTo(lx + Math.sin(t * 18 + lx) * 10, 40 + chop * 0.5); g.stroke(); } g.restore();
+    for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.arc(cx - dir * (60 + k * 18), H - 50 + Math.sin(k) * 4, 10 - k * 1.5, 0, 7); g.fill(); }
+    tvTxt(g, 'TOON TIME', 24, 40, '#7c2d12', '900 26px Sora, sans-serif');
+  }
+];
+function tvUpdate(dt) {
+  const P = PLAYER; if (!WORLD.tv || Math.abs(P.y - LV.pent) > 6 || P.x < 170 || P.x > 226 || P.car) return;
+  if (!tvInit()) return;
+  TV.t += dt; TV.acc += dt; if (TV.acc < 1 / 20) return; TV.acc = 0;
+  const g = TV.g, W = TV.W, H = TV.H;
+  try { TVDRAW[TV.ch](g, TV.t, W, H); } catch (e) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }
+  if (TV.flash > 0) { TV.flash -= 1 / 20; for (let k = 0; k < 600; k++) { g.fillStyle = Math.random() < 0.5 ? '#fff' : '#333'; g.fillRect(Math.random() * W, Math.random() * H, 6, 3); } }
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(W - 130, H - 40 - (TV.ch === 1 ? 36 : 0), 116, 28); tvTxt(g, 'CH ' + (TV.ch + 1), W - 72, H - 20 - (TV.ch === 1 ? 36 : 0), '#fff', '800 18px Sora, sans-serif', 'center');
+  TV.tex.needsUpdate = true;
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); tvUpdate(dt); }; }
+// ---------- your criminal record (for the TV) + people reacting to emotes ----------
+const REC = Object.assign({ crimes: {}, maxStars: 0, escapes: 0, busted: 0, wasted: 0, money: 0 }, store.get('record', {}));
+REC.crimes = REC.crimes || {}; const _recT = {}; let _recPrev = 0, _recJail = false, _recSave = 0;
+function recSave() { store.set('record', REC); }
+{ const _cr = crime; crime = function (kind) {
+  const before = WANT.stars; const r = _cr.apply(this, arguments);
+  if (WANT.stars !== before || WANT.lastCrime === GAME.t) { if (!_recT[kind] || GAME.t - _recT[kind] > 2) { _recT[kind] = GAME.t; REC.crimes[kind] = (REC.crimes[kind] || 0) + 1; _recSave = 1; } }
+  if (WANT.stars > REC.maxStars) { REC.maxStars = WANT.stars; _recSave = 1; }
+  return r;
+}; }
+{ const _w = GAME.wasted; GAME.wasted = function () { if (!GAME.ending) { REC.wasted++; recSave(); } return _w.apply(this, arguments); }; }
+function recFrame(dt) {
+  if (_recPrev > 0 && WANT.stars === 0 && !JAIL.active) { REC.escapes++; _recSave = 1; }
+  if (JAIL.active && !_recJail) { REC.busted++; _recSave = 1; }
+  _recPrev = WANT.stars; _recJail = JAIL.active;
+  if (_recSave && (( _recSave += dt) > 3)) { _recSave = 0; recSave(); }
+}
+const RECN = { shots: 'shots fired', shoot: 'people shot', ped: 'people run over', assault: 'fights started', carjack: 'cars jacked', theft: 'cars stolen', robbery: 'robberies', heist: 'heists', pickpocket: 'pickpockets', hack: 'ATM hacks', cop: 'cops taken down', shootcop: 'shots at police', assaultcop: 'cops punched', ramcop: 'police cars rammed', copcar: 'police cars taken', crash: 'crashes caused', vandal: 'vandalism', shootcar: 'cars shot up' };
+function recTotal() { let n = 0; for (const k in REC.crimes) n += REC.crimes[k]; return n; }
+function recTitle() { const n = recTotal() + REC.maxStars * 5; return n === 0 ? 'MODEL CITIZEN' : n < 10 ? 'PETTY TROUBLEMAKER' : n < 40 ? 'LOCAL MENACE' : n < 120 ? 'MOST WANTED' : 'PUBLIC ENEMY #1'; }
+// the TV channel about you
+TVCH.push('YOUR RECORD');
+TVDRAW.push((g, t, W, H) => {
+  g.fillStyle = '#1c0a0a'; g.fillRect(0, 0, W, H);
+  const flash = Math.sin(t * 4) > 0; g.fillStyle = flash ? '#b91c1c' : '#7f1d1d'; g.fillRect(0, 0, W, 34); tvTxt(g, 'CNC SPECIAL REPORT · ' + recTitle(), 20, 25, '#fff', '900 21px Sora, sans-serif'); tvTxt(g, 'LIVE', W - 20, 25, '#fff', '900 21px Sora, sans-serif', 'right');
+  // mugshot board
+  g.fillStyle = '#d6d3d1'; g.fillRect(24, 48, 230, 222); g.fillStyle = '#a8a29e'; for (let k = 0; k < 6; k++) { g.fillRect(24, 70 + k * 34, 230, 2); tvTxt(g, String(7 - k) + "'", 30, 66 + k * 34, '#57534e', '600 11px Sora, sans-serif'); }
+  const col = m => '#' + m.color.getHexString(), M = PM.mats, cx = 139, bob = Math.sin(t * 1.5) * 2;
+  g.fillStyle = col(M.shirt); g.beginPath(); g.moveTo(cx - 80, 270); g.quadraticCurveTo(cx, 150 + bob, cx + 80, 270); g.fill();
+  g.fillStyle = col(M.skin); g.fillRect(cx - 14, 150 + bob, 28, 24); g.beginPath(); g.ellipse(cx, 125 + bob, 38, 45, 0, 0, 7); g.fill();
+  g.fillStyle = col(M.hair); g.beginPath(); g.ellipse(cx, 100 + bob, 40, 26, 0, Math.PI, 0); g.fill();
+  const bl = (t % 3.5) < 0.12 ? 1 : 5; g.fillStyle = '#111'; g.fillRect(cx - 18, 120 + bob, 9, bl); g.fillRect(cx + 9, 120 + bob, 9, bl); g.fillRect(cx - 10, 148 + bob, 20, 3);
+  g.fillStyle = '#111'; g.fillRect(cx - 70, 222, 140, 36); tvTxt(g, 'CORALINA PD', cx, 238, '#fff', '700 11px Sora, sans-serif', 'center'); tvTxt(g, '#' + String(4800 + recTotal()).padStart(6, '0'), cx, 253, '#fff', '800 14px Sora, sans-serif', 'center');
+  // stars
+  for (let k = 0; k < 5; k++) { const on = k < REC.maxStars; g.fillStyle = on ? '#facc15' : '#44403c'; const x = 300 + k * 34, y = 66; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 6 : 14; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
+  tvTxt(g, 'Highest wanted level reached', 480, 71, '#fca5a5', '600 14px Sora, sans-serif');
+  // stats list, scrolling slowly if long
+  const rows = Object.keys(REC.crimes).filter(k => REC.crimes[k] > 0).sort((a, b) => REC.crimes[b] - REC.crimes[a]).map(k => [RECN[k] || k, REC.crimes[k]]);
+  rows.push(['police escapes', REC.escapes], ['times busted', REC.busted], ['times wasted', REC.wasted]);
+  const top = 92, lh = 26, vis = 6, off = rows.length > vis * 2 ? Math.floor(t / 3) % Math.ceil(rows.length / 2) : 0;
+  g.save(); g.beginPath(); g.rect(290, top, W - 310, lh * vis + 4); g.clip();
+  rows.forEach((r, i) => { const colI = i % 2, row = Math.floor(i / 2) - off; if (row < 0 || row >= vis) return; const x = 300 + colI * 340, y = top + 20 + row * lh; tvTxt(g, String(r[1]), x, y, '#fff', '900 20px Sora, sans-serif'); tvTxt(g, r[0], x + 54, y, '#e7e5e4', '600 16px Sora, sans-serif'); });
+  if (recTotal() === 0) tvTxt(g, 'No crimes on record. The city salutes you.', 300, top + 46, '#bbf7d0', '700 18px Sora, sans-serif');
+  g.restore();
+  g.fillStyle = '#facc15'; g.fillRect(0, H - 30, W, 30);
+  const tk = recTotal() === 0 ? 'Police say this resident of the Halcyon penthouse is a model citizen  •  ' : 'Police urge residents to stay alert  •  Suspect last seen near the Halcyon tower  •  Do not approach  •  ' + recTotal() + ' offences and counting  •  ';
+  g.save(); g.beginPath(); g.rect(0, H - 30, W, 30); g.clip(); tvTxt(g, tk + tk + tk, 20 - (t * 80) % 900, H - 9, '#1c1917', '800 16px Sora, sans-serif'); g.restore();
+});
+// ---------- people react to your emotes ----------
+const EMOREACT = {
+  wave: { say: ['Hey there!', 'Oh, hi!', '*waves back*', 'Hello!', 'Yo!'], act: 'face' },
+  dance: { say: ['Look at those moves!', 'Haha, go on!', 'Ayy!', 'Okay, okay, I see you!', "Who's this guy?"], act: 'bounce' },
+  cheer: { say: ['Woo!', 'Yeah!', 'What are we cheering for?', 'Let’s go!'], act: 'bounce' },
+  clap: { say: ['*claps along*', 'Bravo!', 'Nice!'], act: 'bounce' },
+  salute: { say: ['*salutes back*', 'At ease!', 'Sir, yes sir!'], act: 'face' },
+  flex: { say: ['Whoa, okay, big guy...', 'Ok... I’m leaving.', 'Not bad. Not bad.', 'Do you even lift? Oh. You do.'], act: 'flex' },
+  sit: { say: ['Taking a break?', 'Nice day for it.'], act: 'face' },
+  spin: { say: ['Haha, dizzy yet?', 'Again!'], act: 'face' }
+};
+const EMOP = [];
+{ const _de = doEmote; doEmote = function (em) {
+  const r = _de.apply(this, arguments); if (!ACT.on || !ACT.emote) return r;
+  const P = PLAYER, R = EMOREACT[em.a]; if (!R) return r;
+  const near = PEDS.filter(p => p.active && !p.fixed && !p.crash && ['walk', 'beach', 'return'].includes(p.state) && Math.hypot(p.x - P.x, p.z - P.z) < 13 && Math.abs(p.y - P.y) < 2).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 5);
+  near.forEach((p, i) => {
+    let act = R.act; if (act === 'flex') act = p.persona && p.persona.temper === 'nervous' ? 'flee' : p.persona && p.persona.temper === 'brave' ? 'face' : (Math.random() < 0.5 ? 'flee' : 'face');
+    if (act === 'flee') { p.state = 'flee'; p.fleeT = 3; } else { p.emo = { prev: p.state, t: Math.min(6, em.d) + 0.5, act, k: i }; p.state = 'emo'; EMOP.push(p); }
+    setTimeout(() => { if (p.active) sayLine(p, pick(R.say)); }, 250 + i * 380);
+  });
+  if (em.a === 'dance' && near.length >= 2) setTimeout(() => { if (ACT.on && ACT.type === 'dance') { const tip = 5 * near.length; addMoney(tip, 'Tips'); } }, 4000);
+  return r;
+}; }
+function emoFrame(dt) {
+  const P = PLAYER;
+  for (let i = EMOP.length - 1; i >= 0; i--) { const p = EMOP[i], e = p.emo;
+    if (!p.active || p.state !== 'emo' || !e) { EMOP.splice(i, 1); continue; }
+    e.t -= dt; p.h = Math.atan2(P.x - p.x, P.z - p.z);
+    if (e.act === 'bounce') p.y = (p.baseY != null ? p.baseY : (p.baseY = p.y)) + Math.abs(Math.sin(GAME.t * 7 + e.k)) * 0.12;
+    if (e.t <= 0 || !(ACT.on && ACT.emote)) { if (p.baseY != null) { p.y = p.baseY; p.baseY = null; } p.state = e.prev === 'beach' ? 'beach' : 'return'; p.walking = false; p.wait = 0.5; p.emo = null; EMOP.splice(i, 1); }
+  }
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); recFrame(dt); emoFrame(dt); }; }
 }
 </script>
 </body></html>
