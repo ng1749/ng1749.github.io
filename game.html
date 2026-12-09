@@ -3404,7 +3404,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { SEC, FB, TN, BW2, LAVA, SPL, DEEP, POOL, fbStart, tnStart, bw2Start, lavaEnter, lavaStart, secGoTo, tnSwing, fbShoot, fbTap, fbSkill, bw2Release, petPet, MORE, eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { SEC, FB, TN, BW2, LAVA, SPL, DEEP, POOL, fbStart, tnStart, lavaEnter, lavaStart, secGoTo, tnSwing, fbShoot, fbTap, fbSkill, petPet, MORE, eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -7615,7 +7615,7 @@ function skateFrame(dt) {
   const _ec = enterCarNow; enterCarNow = function (c) { skateOff(false); return _ec(c); };
 }
 // ================= Cosmic Bowl: a full bowling alley with aim, curve and power =================
-const BW = { x0: 264, x1: 296, z0: 50, z1: 82, F: 0.12, foul: 271.5, headU: 17.2, lanes: [58, 63.5, 68.5, 74], on: false, lane: 0, state: '', frame: 0, roll: 0, score: 0, frames: [], curve: 0, ball: null, pins: [], dots: null, t: 0, built: false };
+const BW = { foul0: 271.5, F0: 0.12, x0: 264, x1: 296, z0: 50, z1: 82, F: 0.12, foul: 271.5, headU: 17.2, lanes: [58, 63.5, 68.5, 74], on: false, lane: 0, state: '', frame: 0, roll: 0, score: 0, frames: [], curve: 0, ball: null, pins: [], dots: null, t: 0, built: false };
 const BW_LEN = 19.4, BW_HALF = 0.53;
 function bwBuild() {
   if (BW.built) return; BW.built = true;
@@ -7667,11 +7667,12 @@ function bwBuild() {
   BW.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1, 0.9).multiplyScalar(2), transparent: true, opacity: 0.8, depthWrite: false }), 34); BW.dots.frustumCulled = false; BW.dots.visible = false; scene.add(BW.dots);
 }
 function bwScreen(L, a, b) { const g = L.cv.getContext('2d'); g.fillStyle = '#0b0820'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#a855f7'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122); g.fillStyle = '#fff'; g.font = '800 44px Sora, sans-serif'; g.textAlign = 'center'; g.fillText(a, 256, 58); g.fillStyle = '#36e0d6'; g.font = '600 28px Sora, sans-serif'; g.fillText(b, 256, 104); L.tex.needsUpdate = true; }
-function bwPlacePins(L) { for (const p of L.pins) { if (p.gone) { p.m.visible = false; continue; } p.m.visible = true; p.m.position.set(BW.foul + p.u, BW.F + 0.015, L.zc - p.v); p.m.rotation.set(0, 0, 0); if (p.down) { p.m.rotation.order = 'YXZ'; p.m.rotation.set(0, p.ta, p.tilt); } } }
+function bwPlacePins(L) { const fo = L.foul != null ? L.foul : BW.foul0, fF = L.F != null ? L.F : BW.F0; for (const p of L.pins) { if (p.gone) { p.m.visible = false; continue; } p.m.visible = true; p.m.position.set(fo + p.u, fF + 0.015, L.zc - p.v); p.m.rotation.set(0, 0, 0); if (p.down) { p.m.rotation.order = 'YXZ'; p.m.rotation.set(0, p.ta, p.tilt); } } }
 function bwResetPins(L, all) { for (const p of L.pins) { if (all) { p.gone = false; p.down = false; p.u = p.hu; p.v = p.hv; } else if (p.down) p.gone = true; else { p.u = p.hu; p.v = p.hv; } p.vu = p.vv = 0; p.tilt = 0; } bwPlacePins(L); }
 function bwStart(li) {
   if (!payFor(10, 'Bowling')) return;
   const P = PLAYER; if (P.skate) skateOff(false); if (P.weapon) selectWeapon(0);
+  { const L0 = BW.pins[li]; BW.foul = L0.foul != null ? L0.foul : BW.foul0; BW.F = L0.F != null ? L0.F : BW.F0; }
   Object.assign(BW, { on: true, lane: li, frame: 0, roll: 0, score: 0, frames: [] }); SPORT.mode = 'bowl';
   bwResetPins(BW.pins[li], true); bwSetup();
   toast('5 frames. Aim with the mouse, A and D add curve, hold Left Click for power and release to roll. Q quits.', 5);
@@ -9251,106 +9252,43 @@ function fbFrame(dt) {
 }
 function fbHud() { const left = Math.max(0, FB.dur - FB.t), m = Math.floor(left / 60), s = Math.floor(left % 60); return ['Deep End Derby 3v3', 'You ' + FB.score[0] + ' - ' + FB.score[1] + ' Bots', m + ':' + String(s).padStart(2, '0') + ' left · first to 3']; }
 { const _mh = updateMissionHUD; updateMissionHUD = function () { _mh(); let r = null; if (FB.on) r = fbHud(); else if (typeof TN !== 'undefined' && TN.on) r = tnHud(); else if (typeof BW2 !== 'undefined' && BW2.on) r = bw2Hud(); else if (typeof LAVA !== 'undefined' && LAVA.on) r = lavaHud(); if (!r) return; const el = $('mission'); el.hidden = false; $('misT').textContent = r[0]; $('misV').textContent = r[1]; $('misS').textContent = r[2]; }; }
-// ================= Secret club bowling: aim, hook and power, real pins =================
-const BW2 = { on: false, zc: -28, foul: 168, pinX: 186.3, half: 0.53, state: 'idle', ball: null, bm: null, pins: [], frame: 0, roll: 0, score: 0, strikes: 0, hold: -1, t: 0, first: 0, built: false };
+// ================= Secret club bowling: a fifth lane that plays exactly like Cosmic Bowl, plus a camera that follows the ball =================
+const BW2 = { on: false, zc: -28, foul: 168, built: false };
 function bw2Build() {
-  if (BW2.built) return; BW2.built = true; const Y = SEC.y, { zc, foul, pinX, half } = BW2;
-  const laneM = new THREE.MeshStandardMaterial({ map: TX.wood, color: 0xf1d3a0, roughness: 0.15, metalness: 0.05 }), gutM = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.35, metalness: 0.6 });
-  bucket(laneM, boxGeo(foul - 5, Y, zc - half, pinX + 1.6, Y + 0.02, zc + half, 2));
-  for (const s of [-1, 1]) { bucket(gutM, boxGeo(foul, Y, zc + s * half, pinX + 1.6, Y + 0.01, zc + s * (half + 0.24))); bucket(M.dark, boxGeo(foul - 5, Y, zc + s * (half + 0.24), pinX + 1.6, Y + 0.2, zc + s * (half + 0.34))); }
-  bucket(M.dark, boxGeo(pinX + 1.6, Y, zc - 1.2, pinX + 2.2, Y + 1.6, zc + 1.2)); addBox(pinX + 1.6, Y, zc - 1.2, pinX + 2.2, Y + 1.6, zc + 1.2);
-  bucket(NEON.pink, boxGeo(foul - 0.02, Y + 0.021, zc - half, foul + 0.02, Y + 0.024, zc + half));
-  for (let k = -2; k <= 2; k++) { const g = new THREE.ConeGeometry(0.035, 0.12, 3); g.rotateZ(-Math.PI / 2); g.rotateX(Math.PI / 2); g.scale(1, 0.05, 1); g.translate(foul + 4.5 + Math.abs(k) * 0.35, Y + 0.022, zc + k * 0.2); bucket(NEON.cyan, g); }
-  bucket(NEON.purple, boxGeo(foul, Y + 2.4, zc - 1.3, pinX + 1.6, Y + 2.5, zc - 1.25)); bucket(NEON.purple, boxGeo(foul, Y + 2.4, zc + 1.25, pinX + 1.6, Y + 2.5, zc + 1.3));
+  if (BW2.built) return; BW2.built = true; const Y = SEC.y, F = Y + 0.02, { zc, foul } = BW2, lx1 = foul + BW_LEN;
+  const laneM = new THREE.MeshStandardMaterial({ map: TX.wood, color: 0xf1d3a0, roughness: 0.18, metalness: 0.05 }), gutM = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.35, metalness: 0.6 });
+  bucket(laneM, boxGeo(foul - 3, Y, zc - BW_HALF, lx1, F + 0.015, zc + BW_HALF, 2));
+  for (const s of [-1, 1]) { bucket(gutM, boxGeo(foul, Y, zc + s * BW_HALF, lx1, F + 0.008, zc + s * (BW_HALF + 0.24))); bucket(M.dark, boxGeo(foul - 3, Y, zc + s * (BW_HALF + 0.24), lx1, F + 0.18, zc + s * (BW_HALF + 0.34))); }
+  bucket(NEON.pink, boxGeo(foul - 0.02, F + 0.016, zc - BW_HALF, foul + 0.02, F + 0.018, zc + BW_HALF));
+  for (let k = -2; k <= 2; k++) { const g = new THREE.ConeGeometry(0.035, 0.12, 3); g.rotateZ(-Math.PI / 2); g.rotateX(Math.PI / 2); g.scale(1, 0.05, 1); g.translate(foul + 4.5 + Math.abs(k) * 0.35, F + 0.018, zc + k * 0.2); bucket(NEON.cyan, g); }
+  bucket(M.dark, boxGeo(lx1 + 0.2, Y, zc - 1.2, lx1 + 0.8, Y + 1.6, zc + 1.2)); addBox(lx1 + 0.2, Y, zc - 1.2, lx1 + 0.8, Y + 1.6, zc + 1.2);
+  bucket(NEON.purple, boxGeo(foul, Y + 2.4, zc - 1.3, lx1, Y + 2.5, zc - 1.25)); bucket(NEON.purple, boxGeo(foul, Y + 2.4, zc + 1.25, lx1, Y + 2.5, zc + 1.3));
   addSign('BOWLING', '#a855f7', foul - 3, Y + 3.2, zc + 1.6, 4, Math.PI);
+  // pins and score screen, set up exactly like a Cosmic Bowl lane
   const pinG = new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.058, 0.06], [0.06, 0.12], [0.045, 0.2], [0.03, 0.25], [0.034, 0.3], [0.03, 0.35], [0, 0.38]].map(([a, b]) => new THREE.Vector2(a, b)), 12);
-  const pinM = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.25 });
-  for (let i = 0; i < 4; i++) for (let j = 0; j <= i; j++) { const m = new THREE.Mesh(pinG, pinM); m.castShadow = true; scene.add(m); m.scale.setScalar(1.35); BW2.pins.push({ m, hx: pinX + i * 0.264, hz: zc + (j - i / 2) * 0.3048, x: 0, z: 0, vx: 0, vz: 0, down: false, tip: 0, tx: 0, tz: 0, gone: false }); }
-  BW2.bm = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 12), new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.15, metalness: 0.2 })); BW2.bm.castShadow = true; scene.add(BW2.bm);
-  BW2.ball = { x: foul - 1, z: zc, vx: 0, vz: 0, hook: 0, gutter: false, spin: 0 };
-  bw2Rack(); bw2PlaceBall();
-  INTER.push({ x: foul - 2.5, y: Y, z: zc, r: 2.4, label: 'Bowl a game (5 frames)', fn: bw2Start, cond: () => !BW2.on });
-}
-function bw2Rack() { for (const p of BW2.pins) { p.x = p.hx; p.z = p.hz; p.vx = p.vz = 0; p.down = false; p.tip = 0; p.gone = false; p.m.visible = true; p.m.position.set(p.x, SEC.y + 0.02, p.z); p.m.rotation.set(0, 0, 0); } }
-function bw2PlaceBall() { const b = BW2.ball; b.x = BW2.foul - 1.2; b.z = BW2.zc + 0.35; b.vx = b.vz = 0; b.gutter = false; BW2.bm.position.set(b.x, SEC.y + 0.11, b.z); }
-function bw2Start() {
-  if (!payFor(10, 'Secret bowling')) return; const P = PLAYER; if (P.weapon) selectWeapon(0);
-  Object.assign(BW2, { on: true, state: 'aim', frame: 0, roll: 0, score: 0, strikes: 0, hold: -1 }); bw2Rack(); bw2PlaceBall();
-  P.x = BW2.foul - 1.8; P.z = BW2.zc; P.vx = P.vz = 0; P.h = Math.PI / 2; CAM.yaw = Math.PI / 2; CAM.pitch = 0.12;
-  toast('Bowling! A/D to line up, aim with the camera, hold Left Click or Space for power and let go. Hold A/D while it rolls to hook it. Q quits.', 6);
-}
-function bw2Stop(msg) { BW2.on = false; BW2.state = 'idle'; BW2.hold = -1; bw2Rack(); bw2PlaceBall(); if (msg) toast(msg, 4); }
-function bw2Release(power) {
-  const P = PLAYER, b = BW2.ball, a = clamp(wrapA(CAM.yaw - Math.PI / 2), -0.07, 0.07);
-  b.x = BW2.foul - 0.1; b.z = clamp(P.z, BW2.zc - BW2.half + 0.12, BW2.zc + BW2.half - 0.12); const v = 6 + power * 7; b.vx = v * Math.cos(a); b.vz = -v * Math.sin(a); b.hook = 0; b.gutter = false;
-  BW2.state = 'roll'; BW2.t = 0; playAct('bowl', 0.8); try { sfxNoise(0.4, 300, 'lowpass', 0.25); } catch (e) { }
-}
-function bw2Standing() { return BW2.pins.filter(p => !p.down).length; }
-function bw2Frame(dt) {
-  if (!BW2.built) { if (SEC.built) bw2Build(); return; }
-  if (!BW2.on) return; const P = PLAYER, b = BW2.ball, Y = SEC.y;
-  if (P.car || Math.abs(P.y - Y) > 3 || P.x > BW2.foul + 0.5 || P.x < BW2.foul - 8 || Math.abs(P.z - BW2.zc) > 3) { bw2Stop('You walked off the lane. Game over.'); return; }
-  if (BW2.state === 'aim') {
-    if (P.x > BW2.foul - 0.3) { P.x = BW2.foul - 0.3; P.vx = Math.min(0, P.vx); }
-    BW2.bm.position.set(P.x + 0.3, P.y + 0.55, P.z - 0.28);
-    if (BW2.hold >= 0) { BW2.hold += dt; if (FB.bar) { FB.bar.hidden = false; FB.bar.firstChild.style.width = Math.round(clamp(BW2.hold / 1.2, 0, 1) * 100) + '%'; } }
+  const pinM = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.25 }), stripe = new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.4 }), stG = new THREE.CylinderGeometry(0.0335, 0.0335, 0.02, 12).translate(0, 0.26, 0);
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: tex })); scr.position.set(foul - 1.2, Y + 3.4 - 0.9, zc - 1.25); scene.add(scr);
+  const li = BW.pins.length, L = { zc, pins: [], cv, tex, idx: li + 1, foul, F }; BW.pins[li] = L; bwScreen(L, 'SECRET LANE', 'Press E to bowl ($10)');
+  for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) {
+    const m = new THREE.Group(), body = new THREE.Mesh(pinG, pinM), st = new THREE.Mesh(stG, stripe); m.add(body, st); body.castShadow = true; scene.add(m);
+    const p = { m, u: BW.headU + r * 0.264, v: (c - r / 2) * 0.305, vu: 0, vv: 0, down: false, tilt: 0, ta: 0, gone: false }; p.hu = p.u; p.hv = p.v; L.pins.push(p);
   }
-  if (BW2.state === 'roll') {
-    BW2.t += dt; const n = 4, h = dt / n;
-    for (let s = 0; s < n; s++) {
-      if (!b.gutter) {
-        const hk = (kd('KeyA') ? -1 : 0) + (kd('KeyD') ? 1 : 0); b.hook = damp(b.hook, hk, 1.5, h);
-        if (b.x > BW2.foul + 6) b.vz += b.hook * 1.6 * h;   // D hooks right (+z), A hooks left
-      }
-      b.x += b.vx * h; b.z += b.vz * h; b.vx *= Math.exp(-0.05 * h);
-      if (!b.gutter && Math.abs(b.z - BW2.zc) > BW2.half) { b.gutter = true; b.z = BW2.zc + Math.sign(b.z - BW2.zc) * (BW2.half + 0.12); b.vz = 0; try { sfxNoise(0.3, 600, 'lowpass', 0.15); } catch (e) { } }
-      // ball hits pins
-      if (!b.gutter) for (const p of BW2.pins) { if (p.gone) continue; const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d < 0.19 && d > 1e-4) { const sp = Math.hypot(b.vx, b.vz); p.vx = dx / d * sp * 0.75 + b.vx * 0.25; p.vz = dz / d * sp * 0.75 + rr(-0.6, 0.6); if (!p.down) { p.down = true; p.tx = p.vx; p.tz = p.vz; try { sfxNoise(0.08, 1400, 'bandpass', 0.25); } catch (e) { } } b.vx *= 0.96; b.vz -= dz / d * 0.35; b.x -= dx / d * (0.19 - d) * 0.5; b.z -= dz / d * (0.19 - d) * 0.5; } }
-    }
-    // flying pins knock others
-    for (const p of BW2.pins) { if (!p.down || p.gone) continue; const sp = Math.hypot(p.vx, p.vz); if (sp < 0.4) continue; for (const q of BW2.pins) { if (q === p || q.down) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 0.24) { q.down = true; q.vx = dx / (d || 1) * sp * 0.6 + p.vx * 0.3; q.vz = dz / (d || 1) * sp * 0.6 + p.vz * 0.3; q.tx = q.vx; q.tz = q.vz; p.vx *= 0.6; p.vz *= 0.6; } } }
-    BW2.bm.position.set(b.x, Y + 0.11 - (b.gutter ? 0.05 : 0), b.z); BW2.bm.rotation.z -= b.vx * dt / 0.11;
-    if (b.x > BW2.pinX + 1.6 || BW2.t > 6) { BW2.state = 'settle'; BW2.t = 1.6; BW2.bm.visible = false; }
-  }
-  // pins: slide, tip over, fall off the deck
-  for (const p of BW2.pins) {
-    if (!p.down || p.gone) continue;
-    p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= Math.exp(-2.2 * dt); p.vz *= Math.exp(-2.2 * dt); p.tip = Math.min(Math.PI / 2, p.tip + dt * 7);
-    const a = Math.atan2(p.tx, p.tz); p.m.rotation.set(0, a, 0); p.m.rotateX(p.tip); p.m.position.set(p.x, Y + 0.02 + Math.sin(p.tip) * 0.08, p.z);
-    if (p.x > BW2.pinX + 1.5 || Math.abs(p.z - BW2.zc) > BW2.half + 0.35) { p.gone = true; p.m.visible = false; }
-  }
-  if (BW2.state === 'settle') {
-    BW2.t -= dt; if (BW2.t > 0) return;
-    const knocked = BW2.pins.filter(p => p.down).length, newly = knocked - BW2.first;
-    BW2.score += newly; BW2.bm.visible = true; let msg = '';
-    if (BW2.roll === 0) {
-      if (knocked === 10) { BW2.strikes++; BW2.score += 10; msg = 'STRIKE! Dahoom would be proud.'; playAct('cheer', 1.1); AUDIO.ding(); GAME.shake = 0.15; BW2.frame++; BW2.roll = 0; BW2.first = 0; bw2Rack(); }
-      else { msg = knocked === 0 ? (BW2.ball.gutter ? 'Gutter ball!' : 'Missed everything!') : knocked + ' down. Pick up the spare!'; BW2.roll = 1; BW2.first = knocked; for (const p of BW2.pins) if (p.down) { p.gone = true; p.m.visible = false; } }
-    } else {
-      if (knocked === 10) { BW2.score += 5; msg = 'SPARE!'; AUDIO.ding(); } else msg = knocked + ' this frame.';
-      BW2.frame++; BW2.roll = 0; BW2.first = 0; bw2Rack();
-    }
-    toast(msg, 2.2); bw2PlaceBall();
-    if (BW2.frame >= 5) { const pay = BW2.score * 2 + BW2.strikes * 25; addMoney(pay, 'Bowling'); bw2Stop('Game over! Score ' + BW2.score + (BW2.strikes ? ' with ' + BW2.strikes + ' strike' + (BW2.strikes > 1 ? 's' : '') : '') + '. +$' + pay); return; }
-    BW2.state = 'aim';
-  }
+  bwPlacePins(L);
+  INTER.push({ x: foul - 1.6, y: F, z: zc, r: 1.6, label: 'Bowl on the secret lane ($10)', fn: () => bwStart(li), cond: () => !BW.on });
+  BW2.li = li;
 }
-function bw2Press() { if (BW2.state === 'aim' && BW2.hold < 0) BW2.hold = 0; }
-function bw2Let() { if (BW2.hold < 0) return; const h = BW2.hold; BW2.hold = -1; if (FB.bar) FB.bar.hidden = true; if (BW2.state === 'aim') bw2Release(clamp(h / 1.2, 0, 1)); }
-canvas.addEventListener('mousedown', e => { if (!BW2.on || e.button !== 0 || !GAME.running) return; e.stopImmediatePropagation(); bw2Press(); }, true);
-addEventListener('mouseup', e => { if (!BW2.on || e.button !== 0) return; bw2Let(); }, true);
-addEventListener('keydown', e => { if (!BW2.on || !GAME.running) return; if (e.code === 'Space') { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) bw2Press(); } else if (e.code === 'KeyQ') { e.stopImmediatePropagation(); bw2Stop('You stopped bowling.'); } }, true);
-addEventListener('keyup', e => { if (BW2.on && e.code === 'Space') bw2Let(); }, true);
-function bw2Hud() { return ['Secret Lanes', 'Frame ' + Math.min(5, BW2.frame + 1) + '/5 · Score ' + BW2.score, BW2.state === 'aim' ? (BW2.roll ? 'Second ball: pick up the spare' : 'Hold to power up, let go to bowl') : 'Hold A/D to hook it!']; }
-{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); bw2Frame(dt); }; }
-// the camera rides behind the ball once it's thrown, then watches the pins fall
+// once the ball is rolling the camera rides behind it, then watches the pins (secret lane and Cosmic Bowl)
 { const _uc = updateCamera; updateCamera = function (dt) {
-  _uc(dt); if (!BW2.on || (BW2.state !== 'roll' && BW2.state !== 'settle')) { BW2.camK = 0; return; }
-  const b = BW2.ball, Y = SEC.y, bx = Math.min(b.x, BW2.pinX - 1.2); BW2.camK = Math.min(1, (BW2.camK || 0) + dt * 3);
-  const tx = bx - 2.6, ty = Y + 1.0, tz = BW2.zc + (b.z - BW2.zc) * 0.5;
-  BW2.cx = BW2.camK < 0.34 ? camera.position.x : damp(BW2.cx, tx, 10, dt); BW2.cy = BW2.camK < 0.34 ? camera.position.y : damp(BW2.cy, ty, 10, dt); BW2.cz = BW2.camK < 0.34 ? camera.position.z : damp(BW2.cz, tz, 10, dt);
-  camera.position.set(BW2.cx, BW2.cy, BW2.cz); camera.lookAt(bx + 4, Y + 0.15, BW2.zc + (b.z - BW2.zc) * 0.3);
+  _uc(dt); BW2.on = BW.on && BW.lane === BW2.li;
+  if (!BW.on || !BW.b || (BW.state !== 'roll' && BW.state !== 'wait')) { BW2.camK = 0; return; }
+  const L = BW.pins[BW.lane], b = BW.b, u = Math.min(b.u, BW.headU - 1.4), bx = BW.foul + u, bz = L.zc - b.v * 0.6, Y = BW.F;
+  const first = !BW2.camK; BW2.camK = 1;
+  if (first) { BW2.cx = camera.position.x; BW2.cy = camera.position.y; BW2.cz = camera.position.z; }
+  BW2.cx = damp(BW2.cx, bx - 2.6, 6, dt); BW2.cy = damp(BW2.cy, Y + 1.0, 6, dt); BW2.cz = damp(BW2.cz, bz, 6, dt);
+  camera.position.set(BW2.cx, BW2.cy, BW2.cz); camera.lookAt(bx + 4, Y + 0.15, L.zc - b.v * 0.3);
 }; }
+function bw2Hud() { return null; }
 // ================= water: splashes, ripples, bubbles, underwater view; kicks on the move; click for timing bars =================
 const SPL = { drops: [], rings: [], built: false, n: 260, pts: null, pos: null, strokeT: 0, wadeT: 0, bubT: 0, prevSwim: false, prevY: 0, prevVy: 0 };
 function splBuild() {
