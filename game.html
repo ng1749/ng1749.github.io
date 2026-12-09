@@ -8792,7 +8792,7 @@ function moreFrame(dt) {
 // photo mode: O hides the HUD
 addEventListener('keydown', e => { if (e.code === 'KeyO' && GAME.running && !e.repeat && !isTyping() && !PHONE.open && !CHAT.open) { document.body.classList.toggle('photo'); toast(document.body.classList.contains('photo') ? '' : 'Photo mode off', 1); } });
 // ================= The secret club under the pool: football, tennis, bowling, cats and dogs, and a trapdoor =================
-const SEC = { x0: 158, x1: 230, z0: -36, z1: 36, y: -16, H: 8, pets: [], ball: null, goals: 0, petInter: null, built: false };
+const SEC = { poops: [], poopNear: null, x0: 158, x1: 230, z0: -36, z1: 36, y: -16, H: 8, pets: [], ball: null, goals: 0, petInter: null, built: false };
 const LAVAY = -60;   // floor of the lava escape below the club
 function inSecretDepths(P) { return P.x > 154 && P.x < 234 && P.z > -40 && P.z < 40 && P.y < -6 && P.y > LAVAY - 6; }
 function secGoTo(x, y, z, yaw, msg) {
@@ -8853,6 +8853,8 @@ function secBuild() {
     pets.forEach(([name, kind, col, s], i) => SEC.pets.push(makePet(name, kind, col, s, 206 + i * 4, 12 + (i % 2) * 8)));
     SEC.petInter = { x: 0, y: Y, z: 0, r: 1.9, label: 'Pet', fn: () => petPet(SEC.petNear), cond: () => !!SEC.petNear };
     INTER.push(SEC.petInter);
+    SEC.poopInter = { x: 0, y: Y, z: 0, r: 1.4, label: 'Scoop the poop (+$5)', fn: () => { const q = SEC.poopNear; if (!q) return; scene.remove(q.m); SEC.poops.splice(SEC.poops.indexOf(q), 1); addMoney(5, 'Good citizen'); toast(pick(['Scooped! The pets thank you.', 'Bagged and binned. Hero.', 'Fresh lawn again.']), 2); }, cond: () => !!SEC.poopNear };
+    INTER.unshift(SEC.poopInter);
   }
   // ---- trapdoor shack ----
   { const hx0 = 160, hx1 = 168, hz0 = 22, hz1 = 30, hh = 3.2, sh = new THREE.MeshStandardMaterial({ map: TX.wood, color: 0x7a5a3a, roughness: 0.8 });
@@ -8885,6 +8887,15 @@ function makePet(name, kind, col, s, x, z) {
   root.scale.setScalar(s); root.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(root);
   return { name, kind, root, head, legs, tail, x, z, h: Math.random() * 6, tx: x, tz: z, t: Math.random() * 3, ph: 0, sp: 0, happy: 0, state: 'idle' };
 }
+const POOPM = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.55 });
+function secPoop(p) {
+  const g = new THREE.Group(), big = p.kind === 'dog' ? 1 : 0.7;
+  for (const [r, y] of [[0.075, 0.05], [0.055, 0.11], [0.035, 0.16]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), POOPM); m.scale.y = 0.75; m.position.y = y; g.add(m); }
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 8), POOPM); tip.position.y = 0.2; g.add(tip);
+  const x = p.x - Math.sin(p.h) * 0.4, z = p.z - Math.cos(p.h) * 0.4; g.position.set(x, SEC.y + 0.02, z); g.scale.setScalar(big); scene.add(g);
+  SEC.poops.push({ m: g, x, z, t: 45, s: big }); if (SEC.poops.length > 8) { const o = SEC.poops.shift(); scene.remove(o.m); }
+  const P = PLAYER; if (Math.hypot(P.x - x, P.z - z) < 12 && Math.abs(P.y - SEC.y) < 3) toast(pick([p.name + ' left you a little present.', 'Uh oh, ' + p.name + ' just pooped on the lawn.', p.name + ' looks very proud of himself.']), 2.5);
+}
 function petPet(p) {
   if (!p) return; const P = PLAYER; if (!playAct('pet', 2.4)) return;
   P.h = Math.atan2(p.x - P.x, p.z - P.z); p.happy = 3; p.state = 'pet'; p.h = Math.atan2(P.x - p.x, P.z - p.z);
@@ -8910,6 +8921,10 @@ function secPetsFrame(dt) {
     if (dp < 6 && p.state !== 'walk') { const want = Math.atan2(P.x - p.x, P.z - p.z) - p.h; p.head.rotation.y = clamp(wrapA(want), -0.8, 0.8); } else p.head.rotation.y *= 0.95;
     if (dp < bd && Math.abs(P.y - Y) < 1.5) { bd = dp; best = p; }
   }
+  // now and then a pet does its business: a little cartoon pile that fades away (or scoop it for $5)
+  for (const p of SEC.pets) { p.poopT = (p.poopT == null ? 20 + Math.random() * 40 : p.poopT) - dt; if (p.poopT <= 0 && p.state !== 'pet' && p.sp < 0.2) { p.poopT = 45 + Math.random() * 60; secPoop(p); } }
+  for (let i = SEC.poops.length - 1; i >= 0; i--) { const q = SEC.poops[i]; q.t -= dt; const k = Math.min(1, q.t / 4); q.m.scale.setScalar(Math.max(0.01, k) * q.s); if (q.t <= 0) { scene.remove(q.m); SEC.poops.splice(i, 1); } }
+  { let qb = null, qd = 1.4; for (const q of SEC.poops) { const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < qd) { qd = d; qb = q; } } SEC.poopNear = qb; if (qb) { SEC.poopInter.x = qb.x; SEC.poopInter.z = qb.z; } }
   SEC.petNear = best; if (best) { SEC.petInter.x = best.x; SEC.petInter.z = best.z; SEC.petInter.label = 'Pet ' + best.name + ' the ' + best.kind; }
 }
 function secFrame(dt) {
@@ -9136,7 +9151,7 @@ function fbSkill() {
   const fx = Math.sin(P.h), fz = Math.cos(P.h), s = Math.random() < 0.5 ? -1 : 1, rx = fz * s, rz = -fx * s;
   B.x = P.x + fx * 0.6 + rx * 0.4; B.z = P.z + fz * 0.6 + rz * 0.4; B.vx = fx * 6.5 + rx * 3.2; B.vz = fz * 6.5 + rz * 3.2; B.vy = 0.6; FB.last = PLAYER; FB.owner = null;
   FB.skillT = 0.55; FB.boost = 0.9; P.vx += rx * 4; P.vz += rz * 4;
-  for (const b of FB.bots) if (b.team === 1 && Math.hypot(b.x - P.x, b.z - P.z) < 5 && b.role !== 'gk') b.stun = 1.0;
+  for (const b of FB.bots) if (b.team === 1 && Math.hypot(b.x - P.x, b.z - P.z) < 6 && b.role !== 'gk') b.stun = 1.8;
   toast(pick(['Elastico!', 'Rainbow flick!', 'Nutmeg!', 'Stepover city!']), 1.2); AUDIO.whoosh && AUDIO.whoosh();
 }
 canvas.addEventListener('mousedown', e => { if (!FB.on || e.button !== 0 || PLAYER.car || !GAME.running) return; e.stopImmediatePropagation(); FB.hold = 0; FB.bar.hidden = false; }, true);
@@ -9160,7 +9175,7 @@ function fbAI(b, dt) {
     if (toward && Math.abs(B.x - ownX) < 14) { const tt = Math.abs((lineX - B.x) / (B.vx || 1e-3)); tz = clamp(B.z + B.vz * tt, cz - 2.6, cz + 2.6); }
     fbBotMove(b, tx, tz, 6.5, dt);
     if (db < 2.1 && B.y < b.y + 2.4 && b.kickCd <= 0 && FB.last !== b) {
-      const fast = Math.hypot(B.vx, B.vz) > 9, save = !fast || Math.random() < (FB.last === PLAYER ? 0.5 : 0.72);
+      const fast = Math.hypot(B.vx, B.vz) > 9, save = (b.team === 1 ? (!fast && Math.random() < 0.7) || Math.random() < 0.3 : !fast || Math.random() < 0.85);
       if (save) { b.hold = 1.1; b.dive = fast ? 0.6 : 0; b.diveS = Math.sign(B.z - b.z) || 1; FB.owner = null; FB.last = b; B.vx = B.vy = B.vz = 0; toast(fast ? pick(['What a save by ' + b.name + '!', b.name + ' tips it away... no, he holds it!']) : b.name + ' collects it.', 1.4); }
       else b.kickCd = 1.2;   // beaten
     }
@@ -9172,13 +9187,13 @@ function fbAI(b, dt) {
     // dribble toward goal, shoot when close, pass when pressed
     const opp = [...FB.bots.filter(o => o.team !== b.team), ...(b.team === 1 ? [P] : [])].filter(o => o.role !== 'gk'), press = opp.some(o => Math.hypot(o.x - b.x, o.z - b.z) < 2.2);
     const toGoal = Math.abs(goalX - b.x);
-    if (toGoal < 11 && b.kickCd <= 0 && (Math.random() < dt * 1.5 || toGoal < 6)) { const aimZ = cz + (Math.random() < 0.5 ? -1 : 1) * rr(0.8, 2.2); fbKick(b, goalX - b.x, aimZ - b.z, rr(15, 22), rr(0.6, 3.4)); if (b.team === 1) toast(b.name + ' shoots!', 1); return; }
+    if (toGoal < 11 && b.kickCd <= 0 && (Math.random() < dt * 1.5 || toGoal < 6)) { const aimZ = cz + (Math.random() < 0.5 ? -1 : 1) * rr(b.team === 1 ? 0 : 0.8, b.team === 1 ? 3.2 : 2.2); fbKick(b, goalX - b.x, aimZ - b.z, rr(15, 22), rr(0.6, 3.4)); if (b.team === 1) toast(b.name + ' shoots!', 1); return; }
     const mate = mates.find(m => m.role !== 'gk') || (b.team === 0 ? null : null), mateFree = mate && (mate.x - b.x) * dir > 1;
     if (press && b.kickCd <= 0 && (mateFree || b.team === 0 && (P.x - b.x) * dir > 0) && Math.random() < dt * 4) {
       const tgt = b.team === 0 ? P : mate; fbKick(b, tgt.x + (tgt.vx || 0) * 0.5 - b.x, tgt.z + (tgt.vz || 0) * 0.5 - b.z, clamp(Math.hypot(tgt.x - b.x, tgt.z - b.z) * 1.1 + 4, 7, 16), 0.5); return;
     }
     const tz = clamp(b.z + (cz - b.z) * 0.4 + Math.sin(GAME.t * 1.3 + b.x) * 2, pt.pz0 + 1.5, pt.pz1 - 1.5);
-    fbBotMove(b, goalX, tz, 4.7, dt);
+    fbBotMove(b, goalX, tz, b.team === 1 ? 3.9 : 4.7, dt);
     const sp = Math.hypot(b.vx, b.vz), fx = sp > 0.3 ? b.vx / sp : dir, fz = sp > 0.3 ? b.vz / sp : 0;
     B.x = b.x + fx * 0.62; B.z = b.z + fz * 0.62; B.vx = b.vx; B.vz = b.vz; if (B.y > SEC.y + B.r + 0.05) B.vy -= 9.8 * dt;
     return;
@@ -9186,11 +9201,11 @@ function fbAI(b, dt) {
   // who chases? the closest outfielder of each team
   const chasers = FB.bots.filter(o => o.team === b.team && o.role !== 'gk'); const meClosest = b.team === 1 ? chasers.every(o => Math.hypot(B.x - o.x, B.z - o.z) >= db - 0.01) : !fbPlayerHas() && Math.hypot(B.x - P.x, B.z - P.z) > db - 2;
   if (meClosest && FB.owner !== b) {
-    const lead = Math.min(0.6, db / 10); fbBotMove(b, B.x + B.vx * lead, B.z + B.vz * lead, 6.4, dt);
+    const lead = Math.min(0.6, db / 10); fbBotMove(b, B.x + B.vx * lead, B.z + B.vz * lead, b.team === 1 ? 5.0 : 6.2, dt);
     if (db < 0.85 && B.y < b.y + 0.9 && b.kickCd <= 0) {
       // tackle someone or win a loose ball
       if (FB.owner && FB.owner.team !== b.team) { if (Math.random() < dt * 6) { FB.owner.stun = 0.8; FB.owner = b; FB.last = b; } }
-      else if (fbPlayerHas() && b.team === 1) { if (Math.random() < dt * 2.2) { FB.owner = b; FB.last = b; toast(b.name + ' wins the ball!', 1); } }
+      else if (fbPlayerHas() && b.team === 1) { if (Math.random() < dt * 0.8) { FB.owner = b; FB.last = b; toast(b.name + ' wins the ball!', 1); } }
       else if (!FB.owner) { FB.owner = b; FB.last = b; }
     }
   } else {
