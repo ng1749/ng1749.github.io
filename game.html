@@ -3404,7 +3404,7 @@ function boot(data) {
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
-  window.__coralina = { SEC, FB, TN, BW2, LAVA, SPL, DEEP, POOL, fbStart, tnStart, lavaEnter, lavaStart, secGoTo, tnSwing, fbShoot, fbTap, fbSkill, petPet, MORE, eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
+  window.__coralina = { MPx: () => MP, mpOnData: (d, c) => mpOnData(d, c), mpOpen: () => mpOpen(), SEC, FB, TN, BW2, LAVA, SPL, DEEP, POOL, fbStart, tnStart, lavaEnter, lavaStart, secGoTo, tnSwing, fbShoot, fbTap, fbSkill, petPet, MORE, eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
   try { window.claude?.hot?.snapshot?.(() => ({ hour: GAME.hour })); } catch (e) { }
 }
 setTimeout(() => {
@@ -9845,6 +9845,245 @@ function tpSmooth(fn) {
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const P = PLAYER;
   if (TPF.lx != null && !TPF.busy && !GAME.ending) { const d = Math.hypot(P.x - TPF.lx, P.z - TPF.lz, (P.y - TPF.ly) * 0.5); if (d > 7 && (!P.car || d > 25)) { const f = tpEl(); f.style.transition = 'none'; f.style.opacity = '0.85'; void f.offsetWidth; f.style.transition = 'opacity .45s ease-out'; f.style.opacity = '0'; } }
   TPF.lx = P.x; TPF.ly = P.y; TPF.lz = P.z; }; }
+// ================= Start menu: polished title screen, username, multiplayer entry =================
+const UNAME = { v: store.get('username', '') };
+function cleanName(s) {
+  s = String(s || '').replace(/[^A-Za-z0-9 _.-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+  if (/(fuck|shit|bitch|cunt|dick|nigg|fag|porn|sex|nazi|slut|whore)/i.test(s)) s = '';
+  return s;
+}
+function myName() { return UNAME.v || 'Player'; }
+{
+  const css = document.createElement('style');
+  css.textContent = `
+#menu{background:radial-gradient(circle at 18% 50%,rgba(8,10,22,.88),rgba(8,10,22,.55) 45%,rgba(8,10,22,.05) 80%)}
+#menu .menuL{background:rgba(10,14,28,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:28px 26px 22px;box-shadow:0 30px 80px rgba(0,0,0,.45);animation:mIn .7s cubic-bezier(.2,.8,.2,1) both}
+#menu .menuL h1{background-size:200% 100%;animation:mShine 6s linear infinite;filter:drop-shadow(0 4px 18px rgba(255,90,122,.35))}
+#menu .mtag{display:inline-block;font:700 11px/1 Sora,system-ui,sans-serif;letter-spacing:.18em;color:#36e0d6;margin-bottom:10px;text-transform:uppercase}
+#menu .mname{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px 10px;margin:0 0 14px;transition:border-color .2s}
+#menu .mname:focus-within{border-color:#36e0d6}
+#menu .mname.bad{border-color:#ff5a7a;animation:mShake .35s}
+#menu .mname i{flex:none;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#ff5a7a,#ffd166);display:flex;align-items:center;justify-content:center;font:800 15px Sora,system-ui,sans-serif;font-style:normal;color:#111}
+#menu .mname label{display:block;font-size:11px;color:#94a3b8}
+#menu .mname input{width:100%;background:none;border:0;outline:0;color:#fff;font:600 16px Sora,system-ui,sans-serif;padding:2px 0}
+#menu .mbtns .btn{transition:transform .15s,background .2s,box-shadow .2s;border-radius:12px;display:flex;align-items:center;gap:10px}
+#menu .mbtns .btn:hover:not(:disabled){transform:translateX(6px);background:rgba(54,224,214,.16);box-shadow:inset 3px 0 0 #36e0d6}
+#menu .mbtns .btn.primary{background:linear-gradient(90deg,#ff5a7a,#ff8a5c);box-shadow:0 8px 24px rgba(255,90,122,.35);font-weight:700}
+#menu .mbtns .btn.primary:hover:not(:disabled){background:linear-gradient(90deg,#ff6b88,#ff9a6c);box-shadow:0 10px 28px rgba(255,90,122,.5)}
+#menu .mbtns .btn .ic{width:22px;text-align:center;opacity:.9}
+#menu .mfoot{display:flex;justify-content:space-between;margin-top:16px;font-size:11px;color:#94a3b8}
+#menu .mtip{min-height:16px;transition:opacity .4s}
+@keyframes mIn{from{opacity:0;transform:translate(-24px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
+@keyframes mShine{to{background-position:200% 0}}
+@keyframes mShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#mpBox .card{width:min(420px,calc(100vw - 32px))}
+#mpBox .mprow{display:flex;gap:8px;margin:10px 0}
+#mpBox input{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:10px;color:#fff;font:700 18px Sora,system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;padding:10px 12px;outline:0}
+#mpBox .code{font:800 34px Sora,system-ui,sans-serif;letter-spacing:.25em;color:#ffd166;text-align:center;margin:6px 0}
+#mpBox .mpst{color:#94a3b8;font-size:13px;min-height:18px}
+#mpBox .mpl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#mpBox .mpl span{background:rgba(54,224,214,.15);border:1px solid rgba(54,224,214,.4);border-radius:999px;padding:4px 10px;font-size:12px}
+#mpHud{position:fixed;right:16px;top:132px;background:rgba(9,13,24,.6);border:1px solid rgba(54,224,214,.35);border-radius:10px;padding:6px 10px;font:600 12px Sora,system-ui,sans-serif;color:#e2e8f0;z-index:4;pointer-events:none}
+`;
+  document.head.appendChild(css);
+  const L = document.querySelector('#menu .menuL'), h1 = L.querySelector('h1');
+  const tag = document.createElement('div'); tag.className = 'mtag'; tag.textContent = 'Open world · Coastal city'; L.insertBefore(tag, h1);
+  const nm = document.createElement('div'); nm.className = 'mname'; nm.innerHTML = '<i id="mAv">?</i><div style="flex:1"><label for="mUser">Your username</label><input id="mUser" maxlength="16" placeholder="Pick a name" autocomplete="off" spellcheck="false"></div>';
+  L.insertBefore(nm, L.querySelector('.mbtns'));
+  const inp = nm.querySelector('input'), av = nm.querySelector('i');
+  const upd = () => { av.textContent = (inp.value.trim()[0] || '?').toUpperCase(); };
+  inp.value = UNAME.v; upd();
+  inp.addEventListener('input', () => { nm.classList.remove('bad'); upd(); });
+  inp.addEventListener('change', () => { const c = cleanName(inp.value); inp.value = c; UNAME.v = c; store.set('username', c); upd(); });
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { inp.blur(); $('play').click(); } });
+  // icons + multiplayer button
+  const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
+  const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
+  icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span>v53</span>'; L.appendChild(foot);
+  const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
+  let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
+  // a name is needed before playing: block the first Play click if empty
+  const needName = e => {
+    const c = cleanName(inp.value); inp.value = c; upd();
+    if (!c) { e.stopImmediatePropagation(); e.preventDefault(); nm.classList.remove('bad'); void nm.offsetWidth; nm.classList.add('bad'); inp.focus(); return false; }
+    UNAME.v = c; store.set('username', c); return true;
+  };
+  $('play').addEventListener('click', needName, true);
+  mp.addEventListener('click', e => { if (needName(e) === false) return; AUDIO.init(); if (typeof mpOpen === 'function') mpOpen(); });
+}
+// ================= Online multiplayer: host a room, friends join with a code (peer-to-peer via PeerJS) =================
+const MP = { on: false, host: false, code: '', peer: null, conns: new Map(), conn: null, id: '', remotes: new Map(), box: null, hud: null, timer: null, lastRoster: '' };
+const MP_PREFIX = 'coralina-v1-';
+function mpLoadLib() {
+  if (window.Peer) return Promise.resolve();
+  const urls = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+  return new Promise((res, rej) => { let i = 0; const next = () => { if (i >= urls.length) return rej(new Error('Could not load the multiplayer library.')); const s = document.createElement('script'); s.src = urls[i++]; s.onload = () => { if (!window.Peer && window.peerjs) window.Peer = window.peerjs.Peer || window.peerjs.default; window.Peer ? res() : next(); }; s.onerror = next; document.head.appendChild(s); }; next(); });
+}
+function mpCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+// ---------- UI ----------
+function mpUI() {
+  if (MP.box) return MP.box;
+  const b = document.createElement('div'); b.className = 'overlay'; b.id = 'mpBox'; b.hidden = true;
+  b.innerHTML = `<div class="card"><h2 style="margin:0 0 6px">Multiplayer</h2>
+  <p style="margin:0 0 12px;color:#94a3b8;font-size:13px">Play Coralina with friends online. One person hosts a room and the others join with its code. Everyone sees each other's name above their head.</p>
+  <div id="mpIdle"><button class="btn primary" id="mpHost" style="width:100%">Host a room</button>
+  <div style="text-align:center;color:#94a3b8;font-size:12px;margin:12px 0 2px">or join a friend</div>
+  <div class="mprow"><input id="mpJoinCode" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false"><button class="btn" id="mpJoin">Join</button></div></div>
+  <div id="mpLive" hidden><div style="text-align:center;color:#94a3b8;font-size:12px">Room code</div><div class="code" id="mpCodeShow">-----</div>
+  <div class="mprow"><button class="btn" id="mpCopy" style="flex:1">Copy code</button><button class="btn" id="mpLeave" style="flex:1">Leave room</button></div>
+  <div class="mpl" id="mpList"></div>
+  <button class="btn primary" id="mpPlay" style="width:100%;margin-top:12px">Play</button></div>
+  <div class="mpst" id="mpStatus" style="margin-top:10px"></div>
+  <button class="btn" id="mpBack" style="margin-top:10px">Back</button></div>`;
+  document.body.appendChild(b); MP.box = b;
+  const q = id => b.querySelector('#' + id);
+  q('mpJoinCode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') q('mpJoin').click(); });
+  q('mpHost').onclick = () => mpHost();
+  q('mpJoin').onclick = () => { const c = q('mpJoinCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 5) { mpStatus('Room codes have 5 characters.'); return; } mpJoin(c); };
+  q('mpCopy').onclick = () => { try { navigator.clipboard.writeText(MP.code); mpStatus('Code copied. Send it to your friends.'); } catch (e) { mpStatus('Your code is ' + MP.code); } };
+  q('mpLeave').onclick = () => { mpLeave(); mpRefresh(); mpStatus('You left the room.'); };
+  q('mpPlay').onclick = () => { b.hidden = true; $('play').click(); };
+  q('mpBack').onclick = () => { b.hidden = true; };
+  return b;
+}
+function mpStatus(t) { if (MP.box) MP.box.querySelector('#mpStatus').textContent = t; }
+function mpRefresh() {
+  const b = mpUI(), live = MP.on;
+  b.querySelector('#mpIdle').hidden = live; b.querySelector('#mpLive').hidden = !live;
+  b.querySelector('#mpCodeShow').textContent = MP.code || '-----';
+  const names = [myName() + ' (you)' + (MP.host ? ' · host' : ''), ...[...MP.remotes.values()].map(r => r.name)];
+  b.querySelector('#mpList').innerHTML = names.map(n => '<span>' + n.replace(/[&<>"']/g, '') + '</span>').join('');
+  if (!MP.hud) { MP.hud = document.createElement('div'); MP.hud.id = 'mpHud'; document.body.appendChild(MP.hud); }
+  MP.hud.hidden = !live; MP.hud.textContent = 'Room ' + MP.code + ' · ' + (MP.remotes.size + 1) + ' online';
+}
+function mpOpen() { mpUI().hidden = false; mpRefresh(); if (!MP.on) mpStatus(location.protocol === 'file:' ? '' : ''); }
+// ---------- networking ----------
+function mpHost(tries) {
+  tries = tries || 0; mpStatus('Starting a room…');
+  mpLoadLib().then(() => {
+    mpLeave(true); const code = mpCode(), peer = new Peer(MP_PREFIX + code);
+    MP.peer = peer;
+    peer.on('open', id => { Object.assign(MP, { on: true, host: true, code, id }); mpRefresh(); mpStatus('Room ready. Share the code ' + code + ' with your friends.'); mpTick(); });
+    peer.on('connection', conn => {
+      conn.on('open', () => { MP.conns.set(conn.peer, conn); conn.send({ t: 'roster', list: mpRoster() }); });
+      conn.on('data', d => mpOnData(d, conn));
+      conn.on('close', () => mpDrop(conn.peer));
+      conn.on('error', () => mpDrop(conn.peer));
+    });
+    peer.on('error', e => { if (e.type === 'unavailable-id' && tries < 3) { mpHost(tries + 1); return; } mpStatus('Multiplayer error: ' + (e.type || e.message)); });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { } });
+  }).catch(e => mpStatus(e.message + ' Multiplayer needs an internet connection. It works best on the website.'));
+}
+function mpJoin(code) {
+  mpStatus('Joining ' + code + '…');
+  mpLoadLib().then(() => {
+    mpLeave(true); const peer = new Peer(); MP.peer = peer;
+    peer.on('open', id => {
+      MP.id = id; const conn = peer.connect(MP_PREFIX + code, { reliable: true }); MP.conn = conn;
+      const to = setTimeout(() => { if (!MP.on) mpStatus('No answer from room ' + code + '. Check the code and that your friend is hosting.'); }, 9000);
+      conn.on('open', () => { clearTimeout(to); Object.assign(MP, { on: true, host: false, code }); mpSend(mpState('hi')); mpRefresh(); mpStatus('Joined room ' + code + '! Press Play.'); mpTick(); });
+      conn.on('data', d => mpOnData(d, conn));
+      conn.on('close', () => { if (MP.on) { toast('The host closed the room.', 3); mpLeave(); mpRefresh(); } });
+    });
+    peer.on('error', e => mpStatus(e.type === 'peer-unavailable' ? 'Room ' + code + ' was not found.' : 'Multiplayer error: ' + (e.type || e.message)));
+  }).catch(e => mpStatus(e.message + ' Multiplayer needs an internet connection. It works best on the website.'));
+}
+function mpLeave(quiet) {
+  if (MP.timer) { clearInterval(MP.timer); MP.timer = null; }
+  try { if (MP.on && !MP.host) mpSend({ t: 'bye', id: MP.id }); } catch (e) { }
+  try { MP.peer && MP.peer.destroy(); } catch (e) { }
+  for (const id of [...MP.remotes.keys()]) mpRemove(id);
+  Object.assign(MP, { on: false, host: false, code: '', peer: null, conn: null, id: '' }); MP.conns.clear();
+  if (MP.hud) MP.hud.hidden = true;
+}
+function mpSend(msg, except) {
+  if (MP.host) { for (const [id, c] of MP.conns) if (id !== except && c.open) { try { c.send(msg); } catch (e) { } } }
+  else if (MP.conn && MP.conn.open) { try { MP.conn.send(msg); } catch (e) { } }
+}
+function mpRoster() { return [{ id: MP.id, n: myName() }, ...[...MP.remotes.values()].map(r => ({ id: r.id, n: r.name }))]; }
+function mpDrop(peerId) {
+  MP.conns.delete(peerId);
+  for (const [id, r] of MP.remotes) if (r.via === peerId || id === peerId) { mpSend({ t: 'bye', id }); mpRemove(id); }
+}
+function mpState(t) {
+  const P = PLAYER, c = P.car;
+  return { t: t || 's', id: MP.id, n: myName(), o: P.outfit, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), h: +P.h.toFixed(3), s: +(P.spd || 0).toFixed(2), g: P.ground ? 1 : 0, a: P.act || '', at: +(P.actT || 0).toFixed(2), w: P.weapon || 0, sl: P.slide > 0 ? 1 : 0, sw: P.swim ? 1 : 0, dn: P.down > 0 ? 1 : 0,
+    c: c ? [c.key, c.color, +c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2), +c.h.toFixed(3)] : 0 };
+}
+function mpTick() { if (MP.timer) clearInterval(MP.timer); MP.timer = setInterval(() => { if (MP.on && GAME.started) mpSend(mpState()); }, 80); }
+function mpOnData(d, conn) {
+  if (!d || typeof d !== 'object') return;
+  if (MP.host && d.id && conn) { const r = MP.remotes.get(d.id); if (r) r.via = conn.peer; }
+  if (d.t === 's' || d.t === 'hi') {
+    if (d.id === MP.id) return;
+    let r = MP.remotes.get(d.id);
+    if (!r) { r = mpAdd(d); if (MP.host && conn) r.via = conn.peer; toast(r.name + ' joined the game!', 3); mpRefresh(); }
+    mpApply(r, d);
+    if (MP.host) mpSend(d, conn && conn.peer);
+  } else if (d.t === 'bye') { const r = MP.remotes.get(d.id); if (r) { toast(r.name + ' left.', 2.5); mpRemove(d.id); mpRefresh(); } if (MP.host) mpSend(d, conn && conn.peer); }
+  else if (d.t === 'hit') {
+    if (d.to === MP.id) { const P = PLAYER; P.health = Math.max(1, P.health - 8); GAME.hurtFlash = 0.3; GAME.sshake = 0.25; const r = MP.remotes.get(d.from); if (r) { const dx = P.x - r.S.x, dz = P.z - r.S.z, dd = Math.hypot(dx, dz) || 1; P.vx = (P.vx || 0) + dx / dd * 4; P.vz = (P.vz || 0) + dz / dd * 4; } toast((r ? r.name : 'Someone') + ' punched you!', 1.2); }
+    else if (MP.host) mpSend(d, conn && conn.peer);
+  }
+}
+// ---------- remote players ----------
+function mpTag(name) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d');
+  g.font = '700 64px Sora, system-ui, sans-serif'; const w = Math.min(500, g.measureText(name).width + 60);
+  g.fillStyle = 'rgba(9,13,24,0.72)'; const x0 = 256 - w / 2; g.beginPath(); g.roundRect ? g.roundRect(x0, 18, w, 92, 46) : g.rect(x0, 18, w, 92); g.fill();
+  g.strokeStyle = '#36e0d6'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 256, 66);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(1.9, 0.475, 1); s.renderOrder = 999; scene.add(s); return s;
+}
+function mpAdd(d) {
+  const name = cleanName(d.n) || 'Player', o = OUTFITS[(d.o | 0) % OUTFITS.length] || OUTFITS[0];
+  const H = makeHuman(Object.assign({}, o, { baggy: true, slim: true, capFit: true })); H.cap.visible = true; H.mats.cap.color.set(o.cap || '#1f2937'); H.glasses.visible = !!o.glasses;
+  const r = { id: d.id, name, o: d.o | 0, H, S: { x: d.x, y: d.y, z: d.z, h: d.h, spd: 0, ground: true, phase: 0, act: null, actT: 0 }, tgt: d, last: performance.now(), tag: mpTag(name), car: null };
+  MP.remotes.set(d.id, r); return r;
+}
+function mpApply(r, d) {
+  r.tgt = d; r.last = performance.now();
+  const nn = cleanName(d.n) || 'Player'; if (nn !== r.name) { r.name = nn; scene.remove(r.tag); r.tag = mpTag(nn); }
+  if ((d.o | 0) !== r.o) { r.o = d.o | 0; const o = OUTFITS[r.o % OUTFITS.length]; const m = r.H.mats; m.shirt.color.set(o.shirt); m.pants.color.set(o.pants); m.shoes.color.set(o.shoes); m.hair.color.set(o.hair); m.skin.color.set(o.skin); m.cap.color.set(o.cap || '#1f2937'); r.H.glasses.visible = !!o.glasses; }
+}
+function mpRemove(id) {
+  const r = MP.remotes.get(id); if (!r) return;
+  scene.remove(r.H.root); scene.remove(r.tag); if (r.car && !r.car.dead) removeCar(r.car); MP.remotes.delete(id);
+}
+function mpFrame(dt) {
+  if (!MP.on) return;
+  const now = performance.now(), k = 1 - Math.exp(-12 * dt);
+  for (const [id, r] of MP.remotes) {
+    if (now - r.last > 8000) { toast(r.name + ' lost connection.', 2.5); mpRemove(id); mpRefresh(); continue; }
+    const d = r.tgt, S = r.S;
+    if (d.c) {
+      // driving: show their car, hide the body
+      if (!r.car || r.car.dead || r.car.key !== d.c[0]) { if (r.car && !r.car.dead) removeCar(r.car); r.car = makeCar(d.c[0], d.c[1], d.c[2], d.c[4], d.c[5], 'parked'); if (r.car) r.car.remote = r; }
+      const c = r.car; if (c) { c.x += (d.c[2] - c.x) * k; c.y += (d.c[3] - c.y) * k; c.z += (d.c[4] - c.z) * k; c.h += wrapA(d.c[5] - c.h) * k; c.vx = c.vz = 0; c.mode = 'parked'; c.lights = true; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.y = c.h; }
+      r.H.root.visible = false; S.x = d.c[2]; S.y = d.c[3]; S.z = d.c[4];
+      r.tag.position.set(c ? c.x : S.x, (c ? c.y : S.y) + 2.3, c ? c.z : S.z);
+    } else {
+      if (r.car && !r.car.dead) { removeCar(r.car); } r.car = null;
+      const jump = Math.hypot(d.x - S.x, d.z - S.z) > 12;
+      S.x = jump ? d.x : S.x + (d.x - S.x) * k; S.y = jump ? d.y : S.y + (d.y - S.y) * k; S.z = jump ? d.z : S.z + (d.z - S.z) * k; S.h += wrapA(d.h - S.h) * k;
+      S.spd = d.s; S.ground = !!d.g; S.slide = d.sl ? 1 : 0; S.swim = !!d.sw; S.down = d.dn ? 1 : 0; S.aim = d.w === 1 || d.w === 2 ? d.w : 0; S.aimPitch = 0;
+      if (d.a) { if (S.act !== d.a) S.actT = d.at || 0; S.act = d.a; S.actT += dt; } else S.act = null;
+      r.H.pistol.visible = d.w === 1; r.H.smg.visible = d.w === 2; r.H.phone.visible = d.w === 3;
+      r.H.root.visible = true; animateHuman(r.H, S, dt);
+      r.tag.position.set(S.x, S.y + 2.2, S.z);
+    }
+    const dist = Math.hypot(r.tag.position.x - camera.position.x, r.tag.position.z - camera.position.z);
+    r.tag.visible = dist < 160; const sc = clamp(dist / 14, 1, 3.2); r.tag.scale.set(1.9 * sc, 0.475 * sc, 1);
+  }
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { mpFrame(dt); } catch (e) { if (!MP.err) { MP.err = String(e && e.stack || e); console.warn(MP.err); } } }; }
+// remote players' cars can't be stolen
+{ const _ec = enterCar; enterCar = function (c) { if (c && c.remote) { toast("That's " + c.remote.name + "'s car.", 1.5); return; } return _ec(c); }; }
+// punches land on friends too (a light knock, never a knockout)
+{ const _pu = punch; punch = function () { _pu.apply(this, arguments); if (!MP.on) return; const P = PLAYER, fx = Math.sin(P.h), fz = Math.cos(P.h);
+  for (const r of MP.remotes.values()) { if (r.tgt.c) continue; const dx = r.S.x - P.x, dz = r.S.z - P.z, d = Math.hypot(dx, dz); if (d < 1.7 && Math.abs(r.S.y - P.y) < 1.2 && (dx * fx + dz * fz) / (d || 1) > 0.4) { mpSend({ t: 'hit', to: r.id, from: MP.id }); break; } } }; }
+addEventListener('beforeunload', () => { try { mpLeave(true); } catch (e) { } });
 }
 </script>
 </body></html>
