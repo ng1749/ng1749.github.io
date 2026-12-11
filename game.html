@@ -10108,14 +10108,17 @@ function fpActive() {
   if (on !== FPV.was) { for (const m of parts) m.visible = !on; if (!on) { PM.glasses.visible = !!OUTFITS[PLAYER.outfit].glasses; PM.cap.visible = true; } FPV.was = on; if (!on && CAM.pitch < -0.35) CAM.pitch = -0.35; }
   if (!on) return;
   const P = PLAYER, yaw = CAM.yaw, pit = CAM.pitch, cp = Math.cos(pit), fx = Math.sin(yaw), fz = Math.cos(yaw);
-  // eye height follows the body (crouch, slide, sit, swim) and sits just in front of the face so the torso shows below
-  const eyeY = (CAM.fy != null ? CAM.fy : P.y) + (CAM.hOff != null ? CAM.hOff : 1.55) + 0.1;
-  const fwd = 0.2;
-  camera.position.set(P.x + fx * fwd, eyeY, P.z + fz * fwd);
-  if (PM.body.position.z) { camera.position.x += fx * -PM.body.position.z; camera.position.z += fz * -PM.body.position.z; }
-  camera.lookAt(camera.position.x + fx * cp, eyeY - Math.sin(pit), camera.position.z + fz * cp);
+  // the camera rides on the head: walking bob, crouch, slide, sit, swim and lean all move it, just like the head mesh
+  PM.root.updateMatrixWorld(true);
+  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.69, 0.14).applyMatrix4(PM.body.matrixWorld);
+  FPV.p = FPV.p || eye.clone(); if (FPV.p.distanceTo(eye) > 2) FPV.p.copy(eye); else FPV.p.lerp(eye, 1 - Math.exp(-40 * dt));
+  camera.position.copy(FPV.p);
+  const lean = PM.body.rotation.x * 0.35, look = pit + (P.swim ? 0 : lean);
+  camera.lookAt(FPV.p.x + fx * Math.cos(look), FPV.p.y - Math.sin(look), FPV.p.z + fz * Math.cos(look));
+  // a touch of head sway while walking
+  { const sw = Math.sin(P.phase || 0) * clamp((P.spd || 0) / 6, 0, 1) * 0.012; camera.rotateZ(sw + (PM.body.rotation.z || 0) * 0.4); }
   if (GAME.shake > 0) { camera.position.x += (Math.random() - 0.5) * GAME.shake * 0.3; camera.position.y += (Math.random() - 0.5) * GAME.shake * 0.3; }
-  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 60 : 74, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
+  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 75 : 95 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 6, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
 }; }
 // in first person the body always faces where you look, so your arms and legs line up with the view
