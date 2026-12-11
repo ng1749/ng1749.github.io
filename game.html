@@ -10109,16 +10109,17 @@ function fpActive() {
   if (!on) return;
   const P = PLAYER, yaw = CAM.yaw, pit = CAM.pitch, cp = Math.cos(pit), fx = Math.sin(yaw), fz = Math.cos(yaw);
   // the camera rides on the head: walking bob, crouch, slide, sit, swim and lean all move it, just like the head mesh
-  PM.root.updateMatrixWorld(true);
-  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.69, 0.14).applyMatrix4(PM.body.matrixWorld);
-  FPV.p = FPV.p || eye.clone(); if (FPV.p.distanceTo(eye) > 2) FPV.p.copy(eye); else FPV.p.lerp(eye, 1 - Math.exp(-40 * dt));
+  // place the body where the player is THIS frame (the animation may run later), so the eye never trails behind while running
+  PM.root.position.set(P.x, P.y, P.z); PM.root.rotation.y = P.h; PM.root.updateMatrixWorld(true);
+  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.69, 0.24).applyMatrix4(PM.body.matrixWorld);
+  FPV.p = FPV.p || eye.clone(); if (Math.abs(FPV.p.y - eye.y) > 1.5) FPV.p.y = eye.y; FPV.p.x = eye.x; FPV.p.z = eye.z; FPV.p.y += (eye.y - FPV.p.y) * (1 - Math.exp(-30 * dt));
   camera.position.copy(FPV.p);
   const lean = PM.body.rotation.x * 0.35, look = pit + (P.swim ? 0 : lean);
   camera.lookAt(FPV.p.x + fx * Math.cos(look), FPV.p.y - Math.sin(look), FPV.p.z + fz * Math.cos(look));
   // a touch of head sway while walking
   { const sw = Math.sin(P.phase || 0) * clamp((P.spd || 0) / 6, 0, 1) * 0.012; camera.rotateZ(sw + (PM.body.rotation.z || 0) * 0.4); }
   if (GAME.shake > 0) { camera.position.x += (Math.random() - 0.5) * GAME.shake * 0.3; camera.position.y += (Math.random() - 0.5) * GAME.shake * 0.3; }
-  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 75 : 95 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 6, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
+  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 90 : 95 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 6, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
 }; }
 // in first person the body always faces where you look, so your arms and legs line up with the view
