@@ -10111,7 +10111,7 @@ function fpActive() {
   // the camera rides on the head: walking bob, crouch, slide, sit, swim and lean all move it, just like the head mesh
   // place the body where the player is THIS frame (the animation may run later), so the eye never trails behind while running
   PM.root.position.set(P.x, P.y, P.z); PM.root.rotation.y = P.h; PM.root.updateMatrixWorld(true);
-  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.69, 0.24).applyMatrix4(PM.body.matrixWorld);
+  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.74, -0.15).applyMatrix4(PM.body.matrixWorld);
   FPV.p = FPV.p || eye.clone(); if (Math.abs(FPV.p.y - eye.y) > 1.5) FPV.p.y = eye.y; FPV.p.x = eye.x; FPV.p.z = eye.z; FPV.p.y += (eye.y - FPV.p.y) * (1 - Math.exp(-30 * dt));
   camera.position.copy(FPV.p);
   const lean = PM.body.rotation.x * 0.35, look = pit + (P.swim ? 0 : lean);
@@ -10122,24 +10122,12 @@ function fpActive() {
   // a touch of head sway while walking
   { const sw = Math.sin(P.phase || 0) * clamp((P.spd || 0) / 6, 0, 1) * 0.012; camera.rotateZ(sw + (PM.body.rotation.z || 0) * 0.4); }
   if (GAME.shake > 0) { camera.position.x += (Math.random() - 0.5) * GAME.shake * 0.3; camera.position.y += (Math.random() - 0.5) * GAME.shake * 0.3; }
-  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 90 : 95 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 6, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
+  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 108 : 115 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 5, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
 }; }
 // in first person the body always faces where you look, so your arms and legs line up with the view
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (fpActive() && !PLAYER.swim) PLAYER.h = angLerp(PLAYER.h, CAM.yaw, 1 - Math.exp(-25 * dt)); }; }
-// first person arms: hold them up in front of you (ready stance) so they're always in view, with a little swing when walking
-{ const _ap = animatePlayer; animatePlayer = function (dt) {
-  _ap(dt); const P = PLAYER;
-  if (!fpActive() || P.swim || P.act || P.aim || P.slide > 0 || P.down > 0 || !P.ground || P.phoneUp || CAT.state === 'carried') { FPV.armK = 0; return; }
-  FPV.armK = Math.min(1, (FPV.armK || 0) + dt * 6); const k = FPV.armK, L = PM.limbs;
-  const mv = clamp((P.spd || 0) / 6, 0, 1), ph = P.phase || 0, t = GAME.t || 0;
-  for (const s of [-1, 1]) {
-    const sw = Math.sin(ph + (s > 0 ? Math.PI : 0)) * (0.16 + 0.12 * mv) * mv, br = Math.sin(t * 1.6 + s) * 0.02;
-    L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -1.38 + Math.max(0, CAM.pitch) * 0.35 + sw + br, k);
-    L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, -0.28 * s, k);
-    L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.95 - sw * 0.5, k);
-  }
-}; }
+FPV.armK = 0;
 // ================= Gun ammo: magazines, reserve, and a full reload animation (R) =================
 const AMMO = Object.assign({ 1: { mag: 12, cap: 12, res: 60, max: 96 }, 2: { mag: 30, cap: 30, res: 150, max: 240 } }, (() => { const s = store.get('ammo', null); return s && s[1] && s[2] ? s : {}; })());
 const RL = { on: false, w: 0, t: 0, dur: 0, ev: 0, mag: null, drops: [], el: null };
@@ -10197,10 +10185,12 @@ function reloadFrame(dt) {
   const L = PM.limbs, k = RL.t / RL.dur, sm = (a, b) => smooth(a, b, k), smg = RL.w === 2;
   const tip = sm(0, 0.12) * (1 - sm(0.88, 1));
   // gun arm (right): bring the gun in and tilt it so the mag well faces the off hand
-  L[-1].sh.rotation.x = lerp(L[-1].sh.rotation.x, -1.05, tip); L[-1].sh.rotation.z = lerp(L[-1].sh.rotation.z, 0.42, tip); L[-1].el.rotation.x = lerp(L[-1].el.rotation.x, -0.85, tip);
-  PM.gun.rotation.z = -0.55 * tip;
+  const fp = typeof fpActive === 'function' && fpActive();
+  // first person: lift the gun into view and roll it on its side so you can watch the mag come out and go in
+  L[-1].sh.rotation.x = lerp(L[-1].sh.rotation.x, fp ? -1.5 : -1.05, tip); L[-1].sh.rotation.z = lerp(L[-1].sh.rotation.z, fp ? 0.5 : 0.42, tip); L[-1].el.rotation.x = lerp(L[-1].el.rotation.x, fp ? -0.55 : -0.85, tip);
+  PM.gun.rotation.z = (fp ? -1.25 : -0.55) * tip;
   // off hand (left): to the gun, down to the belt, back up with the mag, then rack
-  const atGun = [-1.15, -0.62, -0.95], belt = [0.15, -0.18, -0.55], rack = [-1.2, -0.5, -0.7 + Math.sin(Math.min(1, Math.max(0, (k - 0.8) / 0.12)) * Math.PI) * 0.6];
+  const fpv = typeof fpActive === 'function' && fpActive(), atGun = fpv ? [-1.5, -0.6, -0.75] : [-1.15, -0.62, -0.95], belt = [0.15, -0.18, -0.55], rack = [fpv ? -1.5 : -1.2, -0.5, -0.7 + Math.sin(Math.min(1, Math.max(0, (k - 0.8) / 0.12)) * Math.PI) * 0.6];
   let tg;
   if (k < 0.12) tg = atGun; else if (k < 0.3) tg = belt; else if (k < 0.55) { const u = smooth(0.3, 0.55, k); tg = belt.map((v, i) => lerp(v, atGun[i], u)); } else if (k < 0.78) tg = atGun; else tg = rack;
   const bl = 1 - Math.exp(-14 * dt), arm = L[1];
