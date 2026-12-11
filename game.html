@@ -2811,7 +2811,7 @@ addEventListener('mousemove', e => {
   if (EW.open) { ewheelMouse(e.movementX, e.movementY); return; }
   if (document.pointerLockElement === canvas || dragging) {
     const k = SET.sens, aim = PLAYER.weapon === 1 || PLAYER.weapon === 2 ? 0.8 : 1;
-    CAM.yaw -= e.movementX * 0.0026 * k * aim; CAM.pitch = clamp(CAM.pitch + e.movementY * 0.0022 * k * aim * (SET.invert ? -1 : 1), -0.35, 1.25); CAM.idle = 0;
+    CAM.yaw -= e.movementX * 0.0026 * k * aim; CAM.pitch = clamp(CAM.pitch + e.movementY * 0.0022 * k * aim * (SET.invert ? -1 : 1), SET.fp && !PLAYER.car ? -1.3 : -0.35, SET.fp && !PLAYER.car ? 1.45 : 1.25); CAM.idle = 0;
   }
 });
 document.addEventListener('pointerlockchange', () => {
@@ -10084,6 +10084,42 @@ function mpFrame(dt) {
 { const _pu = punch; punch = function () { _pu.apply(this, arguments); if (!MP.on) return; const P = PLAYER, fx = Math.sin(P.h), fz = Math.cos(P.h);
   for (const r of MP.remotes.values()) { if (r.tgt.c) continue; const dx = r.S.x - P.x, dz = r.S.z - P.z, d = Math.hypot(dx, dz); if (d < 1.7 && Math.abs(r.S.y - P.y) < 1.2 && (dx * fx + dz * fz) / (d || 1) > 0.4) { mpSend({ t: 'hit', to: r.id, from: MP.id }); break; } } }; }
 addEventListener('beforeunload', () => { try { mpLeave(true); } catch (e) { } });
+// ================= First person mode (Settings, or V): eyes in your head, your own body still visible =================
+{
+  const row = document.createElement('label'); row.htmlFor = 'fpmode'; row.textContent = 'First person (V)';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'fpmode'; cb.checked = !!SET.fp;
+  const sl = $('shiftlock'); sl.parentNode.insertBefore(cb, sl.nextSibling); sl.parentNode.insertBefore(row, cb);
+  cb.addEventListener('change', () => { SET.fp = cb.checked; saveSettings(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && GAME.running && !isTyping()) { SET.fp = !SET.fp; cb.checked = SET.fp; saveSettings(); toast(SET.fp ? 'First person on. Look down to see yourself. V switches back.' : 'Third person.', 2); } });
+}
+const FPV = { head: null, was: false };
+function fpHeadParts() {
+  if (FPV.head) return FPV.head; FPV.head = [];
+  for (const m of PM.body.children) if (m.isMesh) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; if ((b.min.y + b.max.y) / 2 > 1.56) FPV.head.push(m); }
+  return FPV.head;
+}
+function fpActive() {
+  const P = PLAYER;
+  return SET.fp && !P.car && !(ANIM && ANIM.on) && !ELEV.riding && !GAME.ending && !(BW.on && (BW.state === 'roll' || BW.state === 'wait'));
+}
+{ const _uc = updateCamera; updateCamera = function (dt) {
+  _uc(dt);
+  const on = fpActive(), parts = fpHeadParts();
+  if (on !== FPV.was) { for (const m of parts) m.visible = !on; if (!on) { PM.glasses.visible = !!OUTFITS[PLAYER.outfit].glasses; PM.cap.visible = true; } FPV.was = on; if (!on && CAM.pitch < -0.35) CAM.pitch = -0.35; }
+  if (!on) return;
+  const P = PLAYER, yaw = CAM.yaw, pit = CAM.pitch, cp = Math.cos(pit), fx = Math.sin(yaw), fz = Math.cos(yaw);
+  // eye height follows the body (crouch, slide, sit, swim) and sits just in front of the face so the torso shows below
+  const eyeY = (CAM.fy != null ? CAM.fy : P.y) + (CAM.hOff != null ? CAM.hOff : 1.55) + 0.1;
+  const fwd = 0.2;
+  camera.position.set(P.x + fx * fwd, eyeY, P.z + fz * fwd);
+  if (PM.body.position.z) { camera.position.x += fx * -PM.body.position.z; camera.position.z += fz * -PM.body.position.z; }
+  camera.lookAt(camera.position.x + fx * cp, eyeY - Math.sin(pit), camera.position.z + fz * cp);
+  if (GAME.shake > 0) { camera.position.x += (Math.random() - 0.5) * GAME.shake * 0.3; camera.position.y += (Math.random() - 0.5) * GAME.shake * 0.3; }
+  camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 60 : 74, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
+  sky.position.copy(camera.position);
+}; }
+// in first person the body always faces where you look, so your arms and legs line up with the view
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (fpActive() && !PLAYER.swim) PLAYER.h = angLerp(PLAYER.h, CAM.yaw, 1 - Math.exp(-25 * dt)); }; }
 }
 </script>
 </body></html>
