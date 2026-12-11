@@ -10115,7 +10115,10 @@ function fpActive() {
   FPV.p = FPV.p || eye.clone(); if (Math.abs(FPV.p.y - eye.y) > 1.5) FPV.p.y = eye.y; FPV.p.x = eye.x; FPV.p.z = eye.z; FPV.p.y += (eye.y - FPV.p.y) * (1 - Math.exp(-30 * dt));
   camera.position.copy(FPV.p);
   const lean = PM.body.rotation.x * 0.35, look = pit + (P.swim ? 0 : lean);
-  camera.lookAt(FPV.p.x + fx * Math.cos(look), FPV.p.y - Math.sin(look), FPV.p.z + fz * Math.cos(look));
+  if (MOV.flipOn) { const T = Math.PI * 2, a = MOV.flip % T, dir = MOV.dir < 0 ? -1 : 1, r = 0.45, cy = P.y + 1.0;
+    FPV.p.set(P.x + fx * Math.sin(a * dir) * r, cy + Math.cos(a) * r + 0.25, P.z + fz * Math.sin(a * dir) * r); camera.position.copy(FPV.p);
+    camera.up.set(0, 1, 0); camera.lookAt(FPV.p.x + fx, FPV.p.y - Math.sin(pit), FPV.p.z + fz); camera.rotateX(-a * dir);
+  } else camera.lookAt(FPV.p.x + fx * Math.cos(look), FPV.p.y - Math.sin(look), FPV.p.z + fz * Math.cos(look));
   // a touch of head sway while walking
   { const sw = Math.sin(P.phase || 0) * clamp((P.spd || 0) / 6, 0, 1) * 0.012; camera.rotateZ(sw + (PM.body.rotation.z || 0) * 0.4); }
   if (GAME.shake > 0) { camera.position.x += (Math.random() - 0.5) * GAME.shake * 0.3; camera.position.y += (Math.random() - 0.5) * GAME.shake * 0.3; }
@@ -10124,6 +10127,91 @@ function fpActive() {
 }; }
 // in first person the body always faces where you look, so your arms and legs line up with the view
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (fpActive() && !PLAYER.swim) PLAYER.h = angLerp(PLAYER.h, CAM.yaw, 1 - Math.exp(-25 * dt)); }; }
+// first person arms: hold them up in front of you (ready stance) so they're always in view, with a little swing when walking
+{ const _ap = animatePlayer; animatePlayer = function (dt) {
+  _ap(dt); const P = PLAYER;
+  if (!fpActive() || P.swim || P.act || P.aim || P.slide > 0 || P.down > 0 || !P.ground || P.phoneUp || CAT.state === 'carried') { FPV.armK = 0; return; }
+  FPV.armK = Math.min(1, (FPV.armK || 0) + dt * 6); const k = FPV.armK, L = PM.limbs;
+  const mv = clamp((P.spd || 0) / 6, 0, 1), ph = P.phase || 0, t = GAME.t || 0;
+  for (const s of [-1, 1]) {
+    const sw = Math.sin(ph + (s > 0 ? Math.PI : 0)) * (0.16 + 0.12 * mv) * mv, br = Math.sin(t * 1.6 + s) * 0.02;
+    L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -1.38 + Math.max(0, CAM.pitch) * 0.35 + sw + br, k);
+    L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, -0.28 * s, k);
+    L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.95 - sw * 0.5, k);
+  }
+}; }
+// ================= Gun ammo: magazines, reserve, and a full reload animation (R) =================
+const AMMO = Object.assign({ 1: { mag: 12, cap: 12, res: 60, max: 96 }, 2: { mag: 30, cap: 30, res: 150, max: 240 } }, (() => { const s = store.get('ammo', null); return s && s[1] && s[2] ? s : {}; })());
+const RL = { on: false, w: 0, t: 0, dur: 0, ev: 0, mag: null, drops: [], el: null };
+const MAGM = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.45, metalness: 0.6 });
+function magGeo(w) { return w === 2 ? boxGeo(-0.018, -0.17, -0.025, 0.018, 0.0, 0.03) : boxGeo(-0.016, -0.1, -0.02, 0.016, 0.0, 0.025); }
+function ammoSave() { store.set('ammo', AMMO); }
+function ammoHud() {
+  if (!RL.el) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;right:22px;bottom:22px;z-index:4;font:800 26px Sora,system-ui,sans-serif;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none;text-align:right'; document.body.appendChild(d); RL.el = d; }
+  const P = PLAYER, w = P.weapon, show = (w === 1 || w === 2) && !P.car && GAME.running && !GALL.on;
+  RL.el.hidden = !show; if (!show) return; const A = AMMO[w];
+  RL.el.innerHTML = (RL.on ? '<span style="font-size:14px;color:#ffd166">RELOADING</span><br>' : '') + '<span style="color:' + (A.mag === 0 ? '#ff5a7a' : A.mag <= A.cap * 0.25 ? '#ffd166' : '#fff') + '">' + A.mag + '</span><span style="font-size:16px;color:#94a3b8"> / ' + A.res + '</span><div style="font:600 11px Sora,system-ui,sans-serif;color:#94a3b8">' + (w === 1 ? 'PISTOL' : 'SMG') + ' · R reload</div>';
+}
+function reloadStart(auto) {
+  const P = PLAYER, w = P.weapon; if (!(w === 1 || w === 2) || RL.on || P.car || GALL.on) return;
+  const A = AMMO[w];
+  if (A.res <= 0) { if (MONEY.v >= 40) { if (payFor(40, 'Ammo')) { A.res = A.max; ammoSave(); toast('Bought a box of ammo (+' + A.max + ' rounds).', 2); } } else toast('Out of ammo and cash.', 2); return; }
+  if (A.mag >= A.cap) { if (!auto) toast('Magazine is full.', 1); return; }
+  Object.assign(RL, { on: true, w, t: 0, dur: w === 2 ? 2.2 : 1.55, ev: 0 }); firing = false;
+}
+function reloadFinish() { const A = AMMO[RL.w], need = A.cap - A.mag, take = Math.min(need, A.res); A.mag += take; A.res -= take; ammoSave(); RL.on = false; if (RL.mag) RL.mag.visible = false; }
+// shooting uses ammo (the shooting range is free)
+{ const _f = fire; fire = function () {
+  const P = PLAYER, w = P.weapon; if (GALL.on || !(w === 1 || w === 2)) return _f();
+  if (RL.on) return; const A = AMMO[w];
+  if (A.mag <= 0) { sfxTone(1800, 0.04, 'square', 0.05); firing = false; reloadStart(true); return; }
+  A.mag--; if (A.mag % 5 === 0) ammoSave(); _f(); if (A.mag === 0) setTimeout(() => reloadStart(true), 250);
+}; }
+addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && GAME.running && !isTyping() && !PLAYER.car && !PLAYER.skate && (PLAYER.weapon === 1 || PLAYER.weapon === 2)) reloadStart(false); });
+// switching weapons cancels a reload
+{ const _sw = selectWeapon; selectWeapon = function (i) { if (RL.on && i !== RL.w) { RL.on = false; if (RL.mag) RL.mag.visible = false; } return _sw(i); }; }
+function dropMag(w) {
+  const m = new THREE.Mesh(magGeo(w), MAGM); PM.gun.updateMatrixWorld(true); m.position.setFromMatrixPosition(PM.gun.matrixWorld); m.position.y -= 0.08; scene.add(m);
+  const P = PLAYER; RL.drops.push({ m, vx: P.vx * 0.5 + (Math.random() - 0.5) * 0.6, vy: -0.5, vz: P.vz * 0.5 + (Math.random() - 0.5) * 0.6, t: 8, rs: (Math.random() - 0.5) * 10 });
+  if (RL.drops.length > 10) { const o = RL.drops.shift(); scene.remove(o.m); }
+}
+function reloadFrame(dt) {
+  ammoHud();
+  for (let i = RL.drops.length - 1; i >= 0; i--) { const d = RL.drops[i], m = d.m; d.t -= dt; const gy = groundAt(m.position.x, m.position.z, m.position.y + 0.3, 0.2);
+    if (m.position.y > gy + 0.03) { d.vy -= 9.8 * dt; m.position.x += d.vx * dt; m.position.y += d.vy * dt; m.position.z += d.vz * dt; m.rotation.x += d.rs * dt; m.rotation.z += d.rs * 0.7 * dt; if (m.position.y <= gy + 0.03) { m.position.y = gy + 0.03; m.rotation.set(Math.PI / 2, m.rotation.y, 0); sfxNoise(0.05, 2400, 'bandpass', 0.04, 1200, 3); } }
+    if (d.t < 1) m.scale.setScalar(Math.max(0.01, d.t)); if (d.t <= 0) { scene.remove(m); RL.drops.splice(i, 1); } }
+  if (!RL.on) return; const P = PLAYER;
+  if (P.weapon !== RL.w || P.car) { RL.on = false; if (RL.mag) RL.mag.visible = false; return; }
+  RL.t += dt; const k = RL.t / RL.dur;
+  // timed events: mag out, new mag in, slide / bolt
+  const ev = (at, n, fn) => { if (RL.ev < n && k >= at) { RL.ev = n; fn(); } };
+  ev(0.14, 1, () => { sfxNoise(0.06, 3200, 'bandpass', 0.06, 1800, 4); dropMag(RL.w); });
+  ev(0.3, 2, () => { if (!RL.mag) { RL.mag = new THREE.Mesh(magGeo(1), MAGM); RL.mag.rotation.x = Math.PI / 2; PM.limbs[1].el.add(RL.mag); } RL.mag.geometry = magGeo(RL.w); RL.mag.position.set(0, -0.32, 0.02); RL.mag.visible = true; });
+  ev(0.58, 3, () => { if (RL.mag) RL.mag.visible = false; sfxNoise(0.07, 2600, 'bandpass', 0.08, 900, 5); sfxTone(220, 0.05, 'square', 0.03); });
+  ev(0.8, 4, () => { sfxNoise(0.05, 4200, 'bandpass', 0.07, 2000, 4); sfxNoise(0.06, 3000, 'bandpass', 0.07, 1500, 4, 0.09); });
+  if (k >= 1) reloadFinish();
+}
+// the reload pose: gun tipped up to the chest, off hand drops the mag, fetches a new one from the belt, slaps it in, racks the slide
+{ const _ap = animatePlayer; animatePlayer = function (dt) {
+  _ap(dt); if (!RL.on) { PM.gun.rotation.z = 0; return; }
+  const L = PM.limbs, k = RL.t / RL.dur, sm = (a, b) => smooth(a, b, k), smg = RL.w === 2;
+  const tip = sm(0, 0.12) * (1 - sm(0.88, 1));
+  // gun arm (right): bring the gun in and tilt it so the mag well faces the off hand
+  L[-1].sh.rotation.x = lerp(L[-1].sh.rotation.x, -1.05, tip); L[-1].sh.rotation.z = lerp(L[-1].sh.rotation.z, 0.42, tip); L[-1].el.rotation.x = lerp(L[-1].el.rotation.x, -0.85, tip);
+  PM.gun.rotation.z = -0.55 * tip;
+  // off hand (left): to the gun, down to the belt, back up with the mag, then rack
+  const atGun = [-1.15, -0.62, -0.95], belt = [0.15, -0.18, -0.55], rack = [-1.2, -0.5, -0.7 + Math.sin(Math.min(1, Math.max(0, (k - 0.8) / 0.12)) * Math.PI) * 0.6];
+  let tg;
+  if (k < 0.12) tg = atGun; else if (k < 0.3) tg = belt; else if (k < 0.55) { const u = smooth(0.3, 0.55, k); tg = belt.map((v, i) => lerp(v, atGun[i], u)); } else if (k < 0.78) tg = atGun; else tg = rack;
+  const bl = 1 - Math.exp(-14 * dt), arm = L[1];
+  arm.sh.rotation.x += (tg[0] - arm.sh.rotation.x) * bl; arm.sh.rotation.z += (tg[1] - arm.sh.rotation.z) * bl; arm.el.rotation.x += (tg[2] - arm.el.rotation.x) * bl;
+  // slap the mag home: a little jolt through the gun arm
+  if (k > 0.56 && k < 0.62) L[-1].el.rotation.x += Math.sin((k - 0.56) / 0.06 * Math.PI) * 0.12;
+  if (smg && k > 0.8) PM.gun.rotation.y = Math.sin(smooth(0.8, 0.95, k) * Math.PI) * 0.15; else PM.gun.rotation.y = 0;
+}; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); reloadFrame(dt); }; }
+// respawning at the hotel restocks the reserve
+{ const _r = respawnAtHotel; respawnAtHotel = function () { _r(); for (const w of [1, 2]) AMMO[w].res = Math.max(AMMO[w].res, Math.round(AMMO[w].max / 2)); ammoSave(); }; }
 }
 </script>
 </body></html>
