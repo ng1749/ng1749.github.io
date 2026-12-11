@@ -10212,6 +10212,37 @@ function reloadFrame(dt) {
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); reloadFrame(dt); }; }
 // respawning at the hotel restocks the reserve
 { const _r = respawnAtHotel; respawnAtHotel = function () { _r(); for (const w of [1, 2]) AMMO[w].res = Math.max(AMMO[w].res, Math.round(AMMO[w].max / 2)); ammoSave(); }; }
+// ================= Smooth animation transitions: crossfade every pose change (player and all characters) =================
+// When a character switches what it's doing (idle, walk, jump, sit, swim, slide, aim, reload, emotes...), the new pose fades in
+// from the pose that was on screen, instead of snapping.
+function blendParts(H) {
+  if (H._bp) return H._bp; const L = H.limbs, a = [];
+  for (const s of [-1, 1]) for (const n of ['hip', 'knee', 'sh', 'el']) a.push(L[s][n].rotation);
+  a.push(H.body.rotation); H._bp = a; H._bpos = H.body.position; return a;
+}
+function blendPose(H, key, dt, dur) {
+  const parts = blendParts(H), pos = H._bpos;
+  const B = H._bl || (H._bl = { key, t: 1, from: new Float32Array(parts.length * 3 + 3), last: new Float32Array(parts.length * 3 + 3), has: false });
+  if (key !== B.key) { B.key = key; if (B.has) { B.from.set(B.last); B.t = 0; } }
+  if (B.t < 1) {
+    B.t = Math.min(1, B.t + dt / (dur || 0.22)); const u = B.t * B.t * (3 - 2 * B.t), F = B.from;
+    parts.forEach((r, i) => { r.x = F[i * 3] + wrapA(r.x - F[i * 3]) * u; r.y = F[i * 3 + 1] + wrapA(r.y - F[i * 3 + 1]) * u; r.z = F[i * 3 + 2] + wrapA(r.z - F[i * 3 + 2]) * u; });
+    const j = parts.length * 3; pos.y = F[j + 1] + (pos.y - F[j + 1]) * u; pos.z = F[j + 2] + (pos.z - F[j + 2]) * u;
+  }
+  const S = B.last; parts.forEach((r, i) => { S[i * 3] = r.x; S[i * 3 + 1] = r.y; S[i * 3 + 2] = r.z; }); const j = parts.length * 3; S[j] = pos.x; S[j + 1] = pos.y; S[j + 2] = pos.z; B.has = true;
+}
+// every other character (crowds, footballers, tennis coach, friends online)
+{ const _ah = animateHuman; animateHuman = function (H, S, dt) {
+  _ah(H, S, dt); if (H === PM) return;
+  blendPose(H, (S.act || '') + '|' + (S.swim ? 1 : 0) + (S.down > 0 ? 1 : 0) + (S.slide > 0 ? 1 : 0) + (S.ground === false ? 1 : 0) + (S.aim || 0) + (S.phoneUp ? 1 : 0), dt, 0.25);
+}; }
+// the player: the last word after every other pose layer (first-person arms, reloads, flips...)
+{ const _ap = animatePlayer; animatePlayer = function (dt) {
+  _ap(dt); const P = PLAYER;
+  if (MOV.flipOn) { PM._bl && (PM._bl.key = 'flip'); blendPose(PM, 'flip', dt, 0.12); return; }
+  const key = (P.act || '') + '|' + (P.swim ? 1 : 0) + (P.slide > 0 ? 1 : 0) + (P.ground ? 1 : 0) + (P.aim || 0) + (P.down > 0 ? 1 : 0) + (RL.on ? 1 : 0) + ((FPV.armK || 0) > 0 ? 1 : 0) + (P.phoneUp ? 1 : 0) + (CAT.state === 'carried' ? 1 : 0) + (P.chute ? 1 : 0) + (P.skate ? 1 : 0);
+  blendPose(PM, key, dt, P.ground ? 0.2 : 0.14);
+}; }
 }
 </script>
 </body></html>
