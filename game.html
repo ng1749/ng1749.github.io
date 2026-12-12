@@ -10114,14 +10114,14 @@ function fpActive() {
 { const _uc = updateCamera; updateCamera = function (dt) {
   _uc(dt);
   const on = fpActive(), parts = fpHeadParts();
-  { const hideB = on && SET.fpBelly === 'hide'; for (const m of fpBellyParts()) m.visible = !hideB; }
+  { const hideB = on && SET.fpBelly === 'hide', back = on && SET.fpBelly !== 'hide'; for (const m of fpBellyParts()) { m.visible = !hideB; m.position.z = back ? -0.09 : 0; } }
   if (on !== FPV.was) { for (const m of parts) m.visible = !on; if (!on) { PM.glasses.visible = !!OUTFITS[PLAYER.outfit].glasses; PM.cap.visible = true; } FPV.was = on; if (!on && CAM.pitch < -0.35) CAM.pitch = -0.35; }
   if (!on) return;
   const P = PLAYER, yaw = CAM.yaw, pit = CAM.pitch, cp = Math.cos(pit), fx = Math.sin(yaw), fz = Math.cos(yaw);
   // the camera rides on the head: walking bob, crouch, slide, sit, swim and lean all move it, just like the head mesh
   // place the body where the player is THIS frame (the animation may run later), so the eye never trails behind while running
   PM.root.position.set(P.x, P.y, P.z); PM.root.rotation.y = P.h; PM.root.updateMatrixWorld(true);
-  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.72, SET.fpBelly === 'hide' ? 0.12 : -0.15).applyMatrix4(PM.body.matrixWorld);
+  const eye = FPV.eye || (FPV.eye = new THREE.Vector3()); eye.set(0, 1.72, 0.12).applyMatrix4(PM.body.matrixWorld);
   FPV.p = FPV.p || eye.clone(); if (Math.abs(FPV.p.y - eye.y) > 1.5) FPV.p.y = eye.y; FPV.p.x = eye.x; FPV.p.z = eye.z; FPV.p.y += (eye.y - FPV.p.y) * (1 - Math.exp(-30 * dt));
   camera.position.copy(FPV.p);
   const lean = PM.body.rotation.x * 0.35, look = pit + (P.swim ? 0 : lean);
@@ -10132,7 +10132,7 @@ function fpActive() {
   // a touch of head sway while walking
   { const sw = Math.sin(P.phase || 0) * clamp((P.spd || 0) / 6, 0, 1) * 0.012; camera.rotateZ(sw + (PM.body.rotation.z || 0) * 0.4); }
   if (GAME.shake > 0) { camera.position.x += (Math.random() - 0.5) * GAME.shake * 0.3; camera.position.y += (Math.random() - 0.5) * GAME.shake * 0.3; }
-  camera.fov = damp(camera.fov, 115 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 5, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
+  camera.fov = damp(camera.fov, 122 + clamp(((P.spd || 0) - 4) / 4, 0, 1) * 5, 4, dt); camera.near = 0.04; camera.updateProjectionMatrix();
   sky.position.copy(camera.position);
 }; }
 // in first person the body always faces where you look, so your arms and legs line up with the view
@@ -10223,11 +10223,11 @@ function blendParts(H) {
 function blendPose(H, key, dt, dur) {
   const parts = blendParts(H), pos = H._bpos;
   const B = H._bl || (H._bl = { key, t: 1, from: new Float32Array(parts.length * 3 + 3), last: new Float32Array(parts.length * 3 + 3), has: false });
-  if (key !== B.key) { B.key = key; if (B.has) { B.from.set(B.last); B.t = 0; } }
+  if (key !== B.key) { B.noBody = B.key === 'flip'; B.key = key; if (B.has) { B.from.set(B.last); B.t = 0; } }
   if (B.t < 1) {
     B.t = Math.min(1, B.t + dt / (dur || 0.22)); const u = B.t * B.t * (3 - 2 * B.t), F = B.from;
-    parts.forEach((r, i) => { r.x = F[i * 3] + wrapA(r.x - F[i * 3]) * u; r.y = F[i * 3 + 1] + wrapA(r.y - F[i * 3 + 1]) * u; r.z = F[i * 3 + 2] + wrapA(r.z - F[i * 3 + 2]) * u; });
-    const j = parts.length * 3; pos.y = F[j + 1] + (pos.y - F[j + 1]) * u; pos.z = F[j + 2] + (pos.z - F[j + 2]) * u;
+    parts.forEach((r, i) => { if (B.noBody && i === parts.length - 1) return; r.x = F[i * 3] + wrapA(r.x - F[i * 3]) * u; r.y = F[i * 3 + 1] + wrapA(r.y - F[i * 3 + 1]) * u; r.z = F[i * 3 + 2] + wrapA(r.z - F[i * 3 + 2]) * u; });
+    const j = parts.length * 3; if (!B.noBody) { pos.y = F[j + 1] + (pos.y - F[j + 1]) * u; pos.z = F[j + 2] + (pos.z - F[j + 2]) * u; }
   }
   const S = B.last; parts.forEach((r, i) => { S[i * 3] = r.x; S[i * 3 + 1] = r.y; S[i * 3 + 2] = r.z; }); const j = parts.length * 3; S[j] = pos.x; S[j + 1] = pos.y; S[j + 2] = pos.z; B.has = true;
 }
