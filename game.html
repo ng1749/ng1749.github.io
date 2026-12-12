@@ -2370,7 +2370,7 @@ function animateHuman(H, S, dt) {
   } else for (const s of [-1, 1]) {
     const k = a * s;
     L[s].hip.rotation.x = k; L[s].knee.rotation.x = Math.max(0, -Math.sin(S.phase + (s > 0 ? 0 : Math.PI)) * (0.4 + run * 0.9)) * clamp(sp / 2, 0, 1) + 0.05;
-    L[s].sh.rotation.x = -k * 0.9; L[s].el.rotation.x = -(0.15 + run * 0.9);
+    L[s].sh.rotation.x = -k * 0.9 - run * 0.22; L[s].el.rotation.x = -(0.15 + run * 1.15);
   }
   // aiming pose: right arm straight forward (two hands for the SMG)
   if (S.aim) {
@@ -3299,7 +3299,7 @@ function updateCamera(dt) {
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0;
 function step(dt) {
   GAME.t += dt; GLOBAL_TIME.value = GAME.t;
-  GAME.hour = (GAME.hour + dt * 24 / 960) % 24;
+  GAME.hour = (GAME.hour + dt / 3600) % 24;
   updateSky(false);
   GAME.tlT -= dt; if (GAME.tlT <= 0) { GAME.tlT = 0.2; updateTrafficLights(GAME.t); }
   const P = PLAYER;
@@ -5108,6 +5108,7 @@ function tweenHUD(dt) {
     $('money').textContent = '$' + Math.round(MONEY.shown).toLocaleString('en-US');
   }
 }
+var NETW = { hoop: [], fk: [] };
 // ================= round 5: playable sports, free kicks, ferris wheel, fireworks, shooting range =================
 const SPORT = { mode: '', charge: 0, charging: false, cdir: 1, held: null, grabCd: 0, streak: 0, lockMove: false, best: store.get('sportBest', {}) };
 function saveBest(k, v) { if (!(SPORT.best[k] >= v)) { SPORT.best[k] = v; store.set('sportBest', SPORT.best); return true; } return false; }
@@ -5611,7 +5612,7 @@ function buildSports() {
   for (const H of HOOPS) {
     const a = new THREE.TorusGeometry(6.75, 0.05, 4, 40, Math.PI * 0.86); a.rotateX(Math.PI / 2); a.rotateY(H.s > 0 ? -Math.PI * 0.43 : Math.PI * 0.57); a.translate(H.x - H.s * 0.0, 0.25, H.z); bucket(M.trim, a);
     const net = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.14, 0.42, 12, 3, true), new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.75 }));
-    net.position.set(H.x, H.y - 0.22, H.z); scene.add(net);
+    net.position.set(H.x, H.y - 0.22, H.z); scene.add(net); H.net = net; H.wob = 0;
     SCOL.push({ t: 'ring', a: [H.x, H.y, H.z], R: 0.24, r: 0.025, e: 0.55, cx: H.x, cz: H.z, rad: 3 });
     const bx = H.s > 0 ? [61.6, 61.7] : [82.3, 82.4];
     SCOL.push({ t: 'box', a: [bx[0], 2.8, -126.9], b: [bx[1], 3.9, -125.1], e: 0.6, cx: H.x, cz: H.z, rad: 3 });
@@ -5636,7 +5637,7 @@ function buildSports() {
     post([back, 0.2 + H - 0.4, z0], [back, 0.2 + H - 0.4, z1]);
     // nets: soft, the ball just drops into them
     const netM = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.55 });
-    const pb = new THREE.PlaneGeometry(z1 - z0, H - 0.4, 20, 8); pb.rotateY(Math.PI / 2); pb.translate(back, 0.2 + (H - 0.4) / 2, P0.gz); scene.add(new THREE.Mesh(pb, netM));
+    const pb = new THREE.PlaneGeometry(z1 - z0, H - 0.4, 20, 8); pb.rotateY(Math.PI / 2); pb.translate(back, 0.2 + (H - 0.4) / 2, P0.gz); { const nm = new THREE.Mesh(pb, netM); scene.add(nm); NETW.fk.push(nm); }
     const pt = new THREE.PlaneGeometry(1.6, z1 - z0, 6, 20); pt.rotateX(-Math.PI / 2); const tilt = Math.atan2(0.4, 1.6); pt.rotateZ(-s * tilt); pt.translate(gx + s * 0.8, 0.2 + H - 0.2, P0.gz); scene.add(new THREE.Mesh(pt, netM));
     for (const z of [z0, z1]) { const ps = new THREE.PlaneGeometry(1.6, H, 6, 8); ps.translate(gx + s * 0.8, 0.2 + H / 2, z); scene.add(new THREE.Mesh(ps, netM)); }
     // net catches the ball
@@ -10243,6 +10244,134 @@ function blendPose(H, key, dt, dur) {
   const key = (P.act || '') + '|' + (P.swim ? 1 : 0) + (P.slide > 0 ? 1 : 0) + (P.ground ? 1 : 0) + (P.aim || 0) + (P.down > 0 ? 1 : 0) + (RL.on ? 1 : 0) + ((FPV.armK || 0) > 0 ? 1 : 0) + (P.phoneUp ? 1 : 0) + (CAT.state === 'carried' ? 1 : 0) + (P.chute ? 1 : 0) + (P.skate ? 1 : 0);
   blendPose(PM, key, dt, P.ground ? 0.2 : 0.14);
 }; }
+// ================= Sit emote: with nothing to sit on, you fall on your butt =================
+function seatBehind() {
+  const P = PLAYER, bx = -Math.sin(P.h), bz = -Math.cos(P.h);
+  for (const d of [0.25, 0.45, 0.65]) { const x = P.x + bx * d, z = P.z + bz * d, g = groundAt(x, z, P.y + 0.8, 0); if (g > P.y + 0.25 && g < P.y + 0.85) return true; }
+  for (const s of WORLD.seats || []) if (Math.hypot(s.x - P.x, s.z - P.z) < 0.75 && Math.abs(s.y - P.y) < 0.6) return true;
+  return false;
+}
+{ const _de = doEmote; doEmote = function (em) {
+  if (em && em.a === 'sit' && !seatBehind()) { _de(Object.assign({}, em, { a: 'floorsit' })); return; }
+  return _de(em);
+}; }
+{ const _ap = actPose; actPose = function (H, S, dt) {
+  _ap(H, S, dt); if (S.act !== 'floorsit') return;
+  const L = H.limbs, t = S.actT || 0, B = H.body;
+  const arm = (s, x, z, e) => { L[s].sh.rotation.x = x; L[s].sh.rotation.z = z; L[s].el.rotation.x = e; };
+  const k = Math.min(1, t / 0.32), e = k * k;   // gravity: speeds up as you drop
+  const bounce = t > 0.32 ? Math.max(0, 0.18 - (t - 0.32)) * Math.abs(Math.sin((t - 0.32) * 26)) * 0.5 : 0;
+  B.position.y = -0.86 * e + bounce; B.rotation.x = -0.35 * e;
+  for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(-0.6, -1.5, e); L[s].knee.rotation.x = lerp(0.8, 0.25, e); }
+  if (t < 0.32) { arm(-1, -2.2, -0.6, -0.4); arm(1, -2.2, 0.6, -0.4); }   // arms flail up on the way down
+  else { arm(-1, 0.55, -0.35, -0.2); arm(1, 0.55, 0.35, -0.2); }          // then prop yourself up behind
+  if (H === PM && t > 0.32 && !S._thud) { S._thud = true; GAME.sshake = 0.3; GAME.shake = Math.max(GAME.shake, 0.15); try { sfxNoise(0.18, 260, 'lowpass', 0.35, 80); } catch (er) { } toast(pick(['Oof! Nothing to sit on.', 'Ouch, straight on the floor.', "That's not a chair..."]), 1.6); }
+  if (t < 0.05) S._thud = false;
+}; }
+// ================= SMG size, longer arms, free kick ball cam, basketball dunks =================
+// smaller SMG on everyone, slightly longer arms on the player
+{ const _mh = makeHuman; makeHuman = function (o) { const H = _mh(o); H.smg.scale.setScalar(0.78); return H; }; }
+function lengthenArms(H, k) {
+  for (const s of [-1, 1]) { const sh = H.limbs[s].sh, el = H.limbs[s].el;
+    for (const m of sh.children) if (m.isMesh) m.scale.y = k;
+    for (const m of el.children) if (m.isMesh) m.scale.y = k;
+    el.position.y = -0.31 * k; }
+  H.gun.position.y = -0.31 * k;
+}
+{ const _bp = buildPlayer; buildPlayer = function () { _bp(); PM.smg.scale.setScalar(0.78); lengthenArms(PM, 1.1); }; }
+if (PM && PM.limbs) { PM.smg.scale.setScalar(0.78); lengthenArms(PM, 1.1); }
+
+// ---------- free kick: once you shoot, the camera chases the ball ----------
+const FKC = { on: false, p: null, l: null, hold: 0 };
+{ const _uc = updateCamera; updateCamera = function (dt) {
+  _uc(dt);
+  const follow = FK.on && FK.ball && (FK.state === 'fly' || (FK.state === 'done' && FK.t < 1.6));
+  if (!follow) { FKC.on = false; return; }
+  const b = FK.ball, sp = Math.hypot(b.vx, b.vz);
+  if (!FKC.on) { FKC.on = true; FKC.p = camera.position.clone(); FKC.l = new THREE.Vector3(b.x, b.y, b.z); FKC.dir = sp > 1 ? [b.vx / sp, b.vz / sp] : [Math.sin(CAM.yaw), Math.cos(CAM.yaw)]; }
+  if (sp > 2) { FKC.dir[0] += (b.vx / sp - FKC.dir[0]) * Math.min(1, dt * 3); FKC.dir[1] += (b.vz / sp - FKC.dir[1]) * Math.min(1, dt * 3); }
+  const want = new THREE.Vector3(b.x - FKC.dir[0] * 4.2, Math.max(b.y + 1.4, 1.2), b.z - FKC.dir[1] * 4.2);
+  FKC.p.lerp(want, 1 - Math.exp(-6 * dt)); FKC.l.lerp(new THREE.Vector3(b.x, b.y, b.z), 1 - Math.exp(-14 * dt));
+  camera.position.copy(FKC.p); camera.lookAt(FKC.l); camera.fov = damp(camera.fov, 62, 3, dt); camera.updateProjectionMatrix(); sky.position.copy(camera.position);
+}; }
+
+// ---------- basketball: shoot close to the rim and you dunk it ----------
+const DUNK = { on: false, t: 0, b: null, H: null, sx: 0, sz: 0, sy: 0, tx: 0, tz: 0, done: false };
+{ const _sb = shootBasket; shootBasket = function (c) {
+  const b = SPORT.held, P = PLAYER; if (!b || DUNK.on) return _sb(c);
+  let H = null, bd = 2.6; for (const h of HOOPS) { const d = Math.hypot(h.x - P.x, h.z - P.z); if (d < bd) { bd = d; H = h; } }
+  if (!H) return _sb(c);
+  // take off toward the rim, ball cocked above the head
+  dropBall(false); SPORT.grabCd = 1.6; b.held = true;
+  const ux = (P.x - H.x) / (bd || 1), uz = (P.z - H.z) / (bd || 1);
+  Object.assign(DUNK, { on: true, t: 0, b, H, sx: P.x, sz: P.z, sy: P.y, tx: H.x + ux * 0.55, tz: H.z + uz * 0.55, done: false });
+  P.h = Math.atan2(H.x - P.x, H.z - P.z); CAM.yaw = P.h; playAct('dunk', 1.15);
+  b.shot = { pts: 2, t: GAME.t, perfect: true, dunk: true };
+}; }
+function dunkFrame(dt) {
+  if (!DUNK.on) return; const P = PLAYER, b = DUNK.b, H = DUNK.H; DUNK.t += dt; const t = DUNK.t;
+  const up = 0.5, k = Math.min(1, t / up), e = 1 - (1 - k) * (1 - k);
+  // jump arc up to the rim, hang for a beat, drop back down
+  let y; if (t < up) y = DUNK.sy + 1.15 * e; else if (t < up + 0.25) y = DUNK.sy + 1.15; else y = Math.max(DUNK.sy, DUNK.sy + 1.15 - 9.8 * 0.5 * (t - up - 0.25) ** 2 * 1.6);
+  P.x = lerp(DUNK.sx, DUNK.tx, e); P.z = lerp(DUNK.sz, DUNK.tz, e); P.y = y; P.vx = P.vz = 0; P.vy = 0;
+  const fx = Math.sin(P.h), fz = Math.cos(P.h);
+  if (!DUNK.done) {
+    // ball in the hands above the head, then slammed through the rim
+    b.x = P.x + fx * 0.35; b.z = P.z + fz * 0.35; b.y = P.y + 2.45 + (t < up ? -0.3 * (1 - e) : 0);
+    if (t >= up) { DUNK.done = true; b.held = false; b.x = H.x; b.z = H.z; b.y = H.y - 0.02; b.vx = b.vz = 0; b.shot = b.shot || { pts: 2, t: GAME.t, perfect: true, dunk: true }; b.shot.t = GAME.t; checkBasket(b, H.y + 0.05); b.vy = -5; GAME.shake = Math.max(GAME.shake, 0.25); GAME.sshake = 0.35;
+      AUDIO.crash && AUDIO.crash(3); toast(pick(['SLAM DUNK!', 'Posterized!', 'BOOM! Dunk!', 'He hangs on the rim!']), 2); }
+    b.mesh.position.set(b.x, b.y, b.z);
+  }
+  if (t > up + 0.8) { DUNK.on = false; P.y = DUNK.sy; P.ground = true; }
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); dunkFrame(dt); }; }
+// the dunk pose: both arms reaching up, then hanging on the rim, knees tucked
+{ const _ap = actPose; actPose = function (H, S, dt) {
+  _ap(H, S, dt); if (S.act !== 'dunk') return; const L = H.limbs, t = S.actT || 0;
+  const hang = t > 0.5 && t < 0.75;
+  for (const s of [-1, 1]) { L[s].sh.rotation.x = hang ? -3.05 : -2.75; L[s].sh.rotation.z = s * (hang ? 0.12 : 0.2); L[s].el.rotation.x = hang ? -0.05 : -0.35; L[s].hip.rotation.x = t < 0.5 ? -0.5 : -0.25; L[s].knee.rotation.x = t < 0.5 ? 0.9 : 0.6; }
+  H.body.position.y = 0;
+}; }
+// ---------- net wobble on a score ----------
+NETW.fkT = 0;
+{ const _cb = checkBasket; checkBasket = function (b, py) {
+  for (const H of HOOPS) if (H.net && py > H.y && b.y <= H.y && Math.hypot(b.x - H.x, b.z - H.z) < 0.2) H.wob = 1;
+  return _cb(b, py);
+}; }
+function netFrame(dt) {
+  for (const H of HOOPS) { const n = H.net; if (!n) continue;
+    if (H.wob > 0) { H.wob = Math.max(0, H.wob - dt * 1.3); const w = H.wob, t = (1 - w) * 22;
+      n.scale.set(1 + Math.sin(t) * 0.22 * w, 1 + Math.abs(Math.sin(t * 0.5)) * 0.35 * w, 1 + Math.cos(t) * 0.22 * w);
+      n.position.y = H.y - 0.22 - Math.abs(Math.sin(t * 0.5)) * 0.07 * w; n.rotation.y += Math.sin(t) * 2 * w * dt; n.rotation.z = Math.sin(t * 1.3) * 0.12 * w;
+    } else if (n.scale.x !== 1) { n.scale.set(1, 1, 1); n.position.y = H.y - 0.22; n.rotation.z = 0; } }
+  if (FK.goals !== NETW.fkG) { if (NETW.fkG !== undefined && FK.goals > NETW.fkG) NETW.fkT = 1; NETW.fkG = FK.goals; }
+  if (NETW.fkT > 0) { NETW.fkT = Math.max(0, NETW.fkT - dt * 1.2); const w = NETW.fkT, t = (1 - w) * 20;
+    for (const m of NETW.fk) { m.position.x = Math.sin(t) * 0.14 * w * (m.geometry.boundingSphere ? Math.sign(m.geometry.boundingSphere.center.x - 120) || 1 : 1); m.position.y = Math.cos(t * 1.4) * 0.04 * w; } }
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); netFrame(dt); }; }
+// ---------- football match: E traps the ball dead at your feet ----------
+{ const _ff = fbFrame; fbFrame = function (dt) {
+  _ff(dt);
+  if (!FB.on || !FB.built) return; const P = PLAYER, B = FB.ball;
+  if (P.car || !tap('KeyE')) return;
+  const d = Math.hypot(B.x - P.x, B.z - P.z);
+  if (d < 1.8 && B.y < P.y + 1.0 && (!FB.owner || FB.owner === PLAYER)) {
+    const fx = Math.sin(P.h), fz = Math.cos(P.h);
+    B.x = P.x + fx * 0.45; B.z = P.z + fz * 0.45; B.vx = B.vz = 0; B.vy = Math.min(0, B.vy || 0);
+    if (B.spin !== undefined) B.spin = 0; FB.last = PLAYER; P.kickT = 0.15; P.kickH = P.h;
+    toast('Ball stopped', 0.7);
+  }
+}; }
+// safety net: if any physics glitch ever turns the player's position into NaN, put him back where he last was
+{ const GOOD = { x: 0, y: 0, z: 0, ok: false }; const _st = step; step = function (dt) {
+  const P = PLAYER;
+  if (isFinite(P.x) && isFinite(P.y) && isFinite(P.z)) { GOOD.x = P.x; GOOD.y = P.y; GOOD.z = P.z; GOOD.ok = true; }
+  try { _st(dt); } catch (e) { console.warn(e); } {
+    if (GOOD.ok && !(isFinite(P.x) && isFinite(P.y) && isFinite(P.z))) { P.x = GOOD.x; P.y = GOOD.y; P.z = GOOD.z; P.vx = P.vy = P.vz = 0; P.spd = 0; }
+    for (const k of ['vx', 'vy', 'vz', 'h']) if (!isFinite(P[k])) P[k] = 0;
+  }
+}; }
+setTimeout(() => { if (window.__coralina) window.__coralina.stepG = d => step(d); }, 1500);
 }
 </script>
 </body></html>
