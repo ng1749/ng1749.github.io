@@ -10305,31 +10305,41 @@ const DUNK = { on: false, t: 0, b: null, H: null, sx: 0, sz: 0, sy: 0, tx: 0, tz
   dropBall(false); SPORT.grabCd = 1.6; b.held = true;
   const ux = (P.x - H.x) / (bd || 1), uz = (P.z - H.z) / (bd || 1);
   Object.assign(DUNK, { on: true, t: 0, b, H, sx: P.x, sz: P.z, sy: P.y, tx: H.x + ux * 0.55, tz: H.z + uz * 0.55, done: false });
-  P.h = Math.atan2(H.x - P.x, H.z - P.z); CAM.yaw = P.h; playAct('dunk', 1.15);
+  P.h = Math.atan2(H.x - P.x, H.z - P.z); CAM.yaw = P.h; playAct('dunk', 1.3);
   b.shot = { pts: 2, t: GAME.t, perfect: true, dunk: true };
 }; }
 function dunkFrame(dt) {
   if (!DUNK.on) return; const P = PLAYER, b = DUNK.b, H = DUNK.H; DUNK.t += dt; const t = DUNK.t;
   const up = 0.5, k = Math.min(1, t / up), e = 1 - (1 - k) * (1 - k);
   // jump arc up to the rim, hang for a beat, drop back down
-  let y; if (t < up) y = DUNK.sy + 1.15 * e; else if (t < up + 0.25) y = DUNK.sy + 1.15; else y = Math.max(DUNK.sy, DUNK.sy + 1.15 - 9.8 * 0.5 * (t - up - 0.25) ** 2 * 1.6);
+  let y; if (t < up) y = DUNK.sy + 1.15 * e; else if (t < up + 0.38) y = DUNK.sy + 1.15; else y = Math.max(DUNK.sy, DUNK.sy + 1.15 - 9.8 * 0.5 * (t - up - 0.38) ** 2 * 1.6);
   P.x = lerp(DUNK.sx, DUNK.tx, e); P.z = lerp(DUNK.sz, DUNK.tz, e); P.y = y; P.vx = P.vz = 0; P.vy = 0;
   const fx = Math.sin(P.h), fz = Math.cos(P.h);
   if (!DUNK.done) {
     // ball in the hands above the head, then slammed through the rim
     b.x = P.x + fx * 0.35; b.z = P.z + fz * 0.35; b.y = P.y + 2.45 + (t < up ? -0.3 * (1 - e) : 0);
-    if (t >= up) { DUNK.done = true; b.held = false; b.x = H.x; b.z = H.z; b.y = H.y - 0.02; b.vx = b.vz = 0; b.shot = b.shot || { pts: 2, t: GAME.t, perfect: true, dunk: true }; b.shot.t = GAME.t; checkBasket(b, H.y + 0.05); b.vy = -5; GAME.shake = Math.max(GAME.shake, 0.25); GAME.sshake = 0.35;
+    if (t >= up) { const k2 = Math.min(1, (t - up) / 0.13); b.x = lerp(b.x, H.x, Math.min(1, dt * 30)); b.z = lerp(b.z, H.z, Math.min(1, dt * 30)); b.y = lerp(H.y + 0.6, H.y + 0.05, k2 * k2); }
+    if (t >= up + 0.13) { DUNK.done = true; b.held = false; b.x = H.x; b.z = H.z; b.y = H.y - 0.02; b.vx = b.vz = 0; b.shot = b.shot || { pts: 2, t: GAME.t, perfect: true, dunk: true }; b.shot.t = GAME.t; checkBasket(b, H.y + 0.05); b.vy = -5; GAME.shake = Math.max(GAME.shake, 0.25); GAME.sshake = 0.35;
       AUDIO.crash && AUDIO.crash(3); toast(pick(['SLAM DUNK!', 'Posterized!', 'BOOM! Dunk!', 'He hangs on the rim!']), 2); }
     b.mesh.position.set(b.x, b.y, b.z);
   }
-  if (t > up + 0.8) { DUNK.on = false; P.y = DUNK.sy; P.ground = true; }
+  if (t > up + 0.93) { DUNK.on = false; P.y = DUNK.sy; P.ground = true; }
 }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); dunkFrame(dt); }; }
 // the dunk pose: both arms reaching up, then hanging on the rim, knees tucked
 { const _ap = actPose; actPose = function (H, S, dt) {
   _ap(H, S, dt); if (S.act !== 'dunk') return; const L = H.limbs, t = S.actT || 0;
-  const hang = t > 0.5 && t < 0.75;
-  for (const s of [-1, 1]) { L[s].sh.rotation.x = hang ? -3.05 : -2.75; L[s].sh.rotation.z = s * (hang ? 0.12 : 0.2); L[s].el.rotation.x = hang ? -0.05 : -0.35; L[s].hip.rotation.x = t < 0.5 ? -0.5 : -0.25; L[s].knee.rotation.x = t < 0.5 ? 0.9 : 0.6; }
+  // reach up (cocked), then the arms swing down hard pushing the ball through, then grab the rim
+  const slam = t >= 0.5 && t < 0.63, hang = t >= 0.63 && t < 0.88, k = slam ? (t - 0.5) / 0.13 : 0;
+  for (const s of [-1, 1]) {
+    let shx, el, z;
+    if (t < 0.5) { shx = -2.75 - 0.35 * Math.min(1, t / 0.5); el = -0.55; z = s * 0.15; }
+    else if (slam) { shx = lerp(-3.1, -1.75, k * k); el = lerp(-0.55, -0.05, k); z = s * 0.1; }
+    else if (hang) { shx = -3.05; el = -0.05; z = s * 0.12; }
+    else { shx = -1.2; el = -0.3; z = s * 0.15; }
+    L[s].sh.rotation.x = shx; L[s].sh.rotation.z = z; L[s].el.rotation.x = el;
+    L[s].hip.rotation.x = t < 0.5 ? -0.5 : -0.25; L[s].knee.rotation.x = t < 0.5 ? 0.9 : 0.6;
+  }
   H.body.position.y = 0;
 }; }
 // ---------- net wobble on a score ----------
@@ -10372,6 +10382,24 @@ function netFrame(dt) {
   }
 }; }
 setTimeout(() => { if (window.__coralina) window.__coralina.stepG = d => step(d); }, 1500);
+
+// ---------- basketball arms: dribbling hand pumps the ball, both hands hold it when standing / shooting ----------
+{ const _ap = animatePlayer; animatePlayer = function (dt) {
+  _ap(dt);
+  const b = SPORT.held, P = PLAYER; if (!b || DUNK.on || P.car || P.swim || ACT.on || !PM) return;
+  const L = PM.limbs;
+  if (SPORT.charging) {
+    for (const s of [-1, 1]) { L[s].sh.rotation.x = -2.65; L[s].sh.rotation.z = -s * 0.28; L[s].el.rotation.x = -1.1; }
+  } else if (P.spd > 0.6) {
+    // ball bounces at |sin(8.5t)|: hand rides up with it and pushes it back down
+    const ph = Math.abs(Math.sin(GAME.t * 8.5)), up = Math.cos(GAME.t * 8.5) * Math.sin(GAME.t * 8.5) > 0; // rising?
+    const h = ph; // 0 = floor, 1 = top of the bounce (hand height)
+    L[-1].sh.rotation.x = -0.25 - h * 0.45; L[-1].sh.rotation.z = -0.22; L[-1].el.rotation.x = -(0.15 + h * 0.75 + (up ? 0 : 0.15));
+    L[1].sh.rotation.z = 0.12;
+  } else {
+    for (const s of [-1, 1]) { L[s].sh.rotation.x = -0.95; L[s].sh.rotation.z = -s * 0.32; L[s].el.rotation.x = -0.85; }
+  }
+}; }
 }
 </script>
 </body></html>
