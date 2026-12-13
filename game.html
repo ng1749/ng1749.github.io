@@ -10053,7 +10053,7 @@ function mpAdd(d) {
 }
 function mpApply(r, d) {
   r.tgt = d; r.last = performance.now();
-  const nn = cleanName(d.n) || 'Player'; if (nn !== r.name) { r.name = nn; scene.remove(r.tag); r.tag = mpTag(nn); }
+  r.base = cleanName(d.n) || 'Player'; const nn = (MP.names && MP.names[r.id]) || r.base; if (nn !== r.name) { r.name = nn; scene.remove(r.tag); r.tag = mpTag(nn); }
   if ((d.o | 0) !== r.o) { r.o = d.o | 0; const o = OUTFITS[r.o % OUTFITS.length]; const m = r.H.mats; m.shirt.color.set(o.shirt); m.pants.color.set(o.pants); m.shoes.color.set(o.shoes); m.hair.color.set(o.hair); m.skin.color.set(o.skin); m.cap.color.set(o.cap || '#1f2937'); r.H.glasses.visible = !!o.glasses; }
 }
 function mpRemove(id) {
@@ -11869,6 +11869,8 @@ const HCDIEA = new Audio(HCDIE); HCDIEA.preload = 'auto';
 { const _hc = hcCrash; hcCrash = function (R, msg) { const was = R.crash; _hc.apply(this, arguments); if (!was) { try { const a = HCDIEA.paused ? HCDIEA : HCDIEA.cloneNode(); a.currentTime = 0; a.volume = 0.9; const p = a.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } } }; }
 for (const k of ['shoot', 'make', 'miss']) { const a = BBSFX.el[k] = new Audio(BBSFX[k]); a.preload = 'auto'; }
 // ================= Grappling hook (Z): zip to the spot when you're on the ground, swing like a pendulum when you're in the air =================
+const GRHOUR = 3600000;
+function grUses() { const u = store.get('grUses', null) || { n: 5, t0: 0 }; if (u.n < 5 && Date.now() - u.t0 >= GRHOUR) { u.n = 5; u.t0 = 0; store.set('grUses', u); } return u; }
 const GR = { on: false, mode: '', ax: 0, ay: 0, az: 0, L: 0, t: 0, cd: 0, line: null, hook: null, vx: 0, vy: 0, vz: 0, hint: false };
 function grBuild() {
   if (GR.line) return;
@@ -11883,6 +11885,7 @@ function grCanUse() {
 function grFire(force) {
   const P = PLAYER; if (GR.on) { grRelease(true); return; } if (GR.cd > 0 || !grCanUse()) return;
   grBuild();
+  const U = grUses(); if (force === 'zip' && U.n <= 0) { const m = Math.ceil((U.t0 + GRHOUR - Date.now()) / 60000); toast('Out of zips. 5 more in ' + m + ' min. (Swinging with Q is unlimited.)', 2.2); return; }
   const o = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
   const RMAX = 3000; let t = rayCast(o.x, o.y, o.z, d.x, d.y, d.z, RMAX);
   if (d.y < -0.002) { let tg = (0 - o.y) / d.y; tg = (baseGround(o.x + d.x * tg) - o.y) / d.y; if (tg > 0 && tg < t) t = tg; }
@@ -11899,6 +11902,7 @@ function grFire(force) {
     if (GR.vy > 0 && by < ay - 1) GR.vy *= 0.5;
   }
   P.swim = false; P.swimOut = 0.4; P.slide = 0; P.chute = false; P.ground = false;
+  if (GR.mode === 'zip') { const U2 = grUses(); if (U2.n === 5) U2.t0 = Date.now(); U2.n--; store.set('grUses', U2); toast('Zips left: ' + U2.n + '/5' + (U2.n === 0 ? ' (refills in 60 min)' : ''), 1.3); }
   try { sfxNoise(0.22, 2400, 'bandpass', 0.12, 600, 1.4); sfxTone(1500, 0.05, 'square', 0.03, 900, 0.18); } catch (e) { }
 }
 function grRelease(fling) {
@@ -11980,6 +11984,27 @@ function grHandModel() {
   g.position.set(0, 0.0, -0.02); g.scale.setScalar(1.6); g.visible = false; PM.gun.add(g); GR.hand = g;
 }
 { const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); grHandModel(); if (GR.hand) GR.hand.visible = PLAYER.weapon === 4 && !PLAYER.car && !PHONE.open; }; }
+// ---------- unique usernames in a multiplayer room: whoever was there first keeps the name, later copies get "2" (then "3"...) ----------
+MP.order = []; MP.names = {};
+function mpUniqueNames() {
+  const ids = [MP.id, ...MP.order.filter(id => MP.remotes.has(id))], raw = id => id === MP.id ? myName() : (MP.remotes.get(id).base || MP.remotes.get(id).name), out = {}, used = new Set();
+  for (const id of ids) { const b = raw(id) || 'Player'; let n = b, k = 2; while (used.has(n.toLowerCase())) n = b + k++; used.add(n.toLowerCase()); out[id] = n; }
+  return out;
+}
+function mpApplyNames() {
+  for (const [id, r] of MP.remotes) { const want = MP.names[id]; if (want && want !== r.name) { r.name = want; scene.remove(r.tag); r.tag = mpTag(want); } }
+  const mine = MP.names[MP.id]; if (mine && mine !== myName() && MP.myShown !== mine) { MP.myShown = mine; toast('Someone in this room already uses "' + myName() + '", so here you are "' + mine + '".', 4); }
+  if (MP.box && !MP.box.hidden) mpRefresh();
+}
+{ const _od = mpOnData; mpOnData = function (d, conn) {
+    if (d && d.t === 'names' && !MP.host && d.map) { MP.names = d.map; mpApplyNames(); return; }
+    const r = _od.apply(this, arguments);
+    if (d && (d.t === 's' || d.t === 'hi') && d.id && d.id !== MP.id && MP.remotes.has(d.id) && !MP.order.includes(d.id)) MP.order.push(d.id);
+    return r;
+}; }
+{ const _rf = mpRefresh; mpRefresh = function () { _rf.apply(this, arguments); if (!MP.box || !MP.on) return; const mine = MP.names[MP.id] || myName(); const names = [mine + ' (you)' + (MP.host ? ' · host' : ''), ...[...MP.remotes.values()].map(r => r.name)]; MP.box.querySelector('#mpList').innerHTML = names.map(n => '<span>' + n.replace(/[&<>"']/g, '') + '</span>').join(''); }; }
+{ const _lv = mpLeave; mpLeave = function () { MP.order = []; MP.names = {}; MP.myShown = null; return _lv.apply(this, arguments); }; }
+setInterval(() => { if (!MP.on || !MP.host) return; const m = mpUniqueNames(), s = JSON.stringify(m); if (s !== MP.lastNames) { MP.lastNames = s; MP.names = m; mpApplyNames(); } mpSend({ t: 'names', map: MP.names }); }, 1000);
 }
 </script>
 </body></html>
