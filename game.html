@@ -9822,7 +9822,7 @@ function eatPoop() {
   playAct('eat', 1.4, null, () => {
     GAME.sshake = 0.6;
     const now = performance.now(), left = Math.ceil(((CLUB.poopPaid || -1e9) + 120000 - now) / 1000);
-    if (left <= 0) { CLUB.poopPaid = now; addMoney(50000, 'Poop dare'); toast('WHY would you do that?! ...+$50,000 for the dare though.', 3); }
+    if (left <= 0) { CLUB.poopPaid = now; addMoney(3000000, 'Poop dare'); toast('WHY would you do that?! ...+$3,000,000 for the dare though.', 3); }
     else toast(pick(['WHY would you do that?!', 'Your stomach does a backflip...', 'Bad idea. VERY bad idea.']) + ' (No cash: dare money is back in ' + (left >= 60 ? Math.floor(left / 60) + 'm ' : '') + (left % 60) + 's.)', 3);
     const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;background:radial-gradient(circle,rgba(120,200,40,0) 30%,rgba(90,160,20,.65));z-index:6;pointer-events:none;transition:opacity 1.2s;opacity:1'; document.body.appendChild(f);
     setTimeout(() => { f.style.opacity = '0'; setTimeout(() => f.remove(), 1300); }, 900);
