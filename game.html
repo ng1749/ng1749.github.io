@@ -3602,7 +3602,7 @@ canvas.addEventListener('mousedown', e => {
   if (e.button !== 0 || document.pointerLockElement !== canvas) return;
   if (sportMouse(true)) return;
   const w = PLAYER.weapon;
-  if (w === 4) { if (typeof grFire === 'function') grFire(); } else if (w === 0) punch(); else if (w === 1 || w === 2) { firing = true; if (fireCd <= 0) { fire(); fireCd = w === 1 ? 0.28 : 0.09; } }
+  if (w === 4) { if (typeof grFire === 'function') grFire('zip'); } else if (w === 0) punch(); else if (w === 1 || w === 2) { firing = true; if (fireCd <= 0) { fire(); fireCd = w === 1 ? 0.28 : 0.09; } }
 });
 addEventListener('mouseup', e => { if (e.button === 0) { firing = false; if (GAME.running) sportMouse(false); } });
 addEventListener('wheel', e => { if (!GAME.running || PLAYER.car || PHONE.open) return; const n = (PLAYER.weapon + (e.deltaY > 0 ? 1 : 2)) % 3; selectWeapon(n); }, { passive: true });
@@ -11880,21 +11880,22 @@ function grCanUse() {
   const P = PLAYER;
   return GAME.running && !GAME.modal && !P.car && !(P.down > 0) && !PHONE.open && !ANIM.on && !ACT.on && !MINI.on && !(typeof CHAT !== 'undefined' && CHAT.open) && !P.skate && !(typeof JAIL !== 'undefined' && JAIL.active);
 }
-function grFire() {
+function grFire(force) {
   const P = PLAYER; if (GR.on) { grRelease(true); return; } if (GR.cd > 0 || !grCanUse()) return;
   grBuild();
   const o = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
-  let t = rayCast(o.x, o.y, o.z, d.x, d.y, d.z, 95);
-  if (d.y < -0.01) { const tg = (baseGround(o.x + d.x * 20) - o.y) / d.y; if (tg > 0 && tg < t) t = tg; }
-  if (t >= 95) { toast('Grappling hook: nothing in range to grab.', 1.2); return; }
+  const RMAX = 3000; let t = rayCast(o.x, o.y, o.z, d.x, d.y, d.z, RMAX);
+  if (d.y < -0.002) { let tg = (0 - o.y) / d.y; tg = (baseGround(o.x + d.x * tg) - o.y) / d.y; if (tg > 0 && tg < t) t = tg; }
+  if (t >= RMAX) { toast('Grappling hook: nothing there to grab (aim at a building or the ground).', 1.4); return; }
   const ax = o.x + d.x * (t - 0.05), ay = o.y + d.y * (t - 0.05), az = o.z + d.z * (t - 0.05);
   const bx = P.x, by = P.y + 1.2, bz = P.z, L = Math.hypot(ax - bx, ay - by, az - bz);
   if (L < 2.2) return;
-  Object.assign(GR, { on: true, ax, ay, az, L, t: 0, mode: (P.ground || P.swim) ? 'zip' : 'swing', vx: P.vx || 0, vy: P.vy || 0, vz: P.vz || 0 });
+  Object.assign(GR, { on: true, top: 0, Lt: null, ax, ay, az, L, t: 0, mode: force || ((P.ground || P.swim) ? 'zip' : 'swing'), vx: P.vx || 0, vy: P.vy || 0, vz: P.vz || 0 });
   if (GR.mode === 'swing') {
     // keep the bottom of the arc off the ground: the rope auto-shortens (and yanks you up) if it's too long
     const gUnder = groundAt(ax, az, ay - 0.5, 0), maxL = ay - Math.max(gUnder, groundAt(P.x, P.z, P.y, 0.3)) - 2.5;
-    if (maxL < 3) GR.mode = 'zip'; else if (GR.L > maxL) GR.L = maxL;
+    if (maxL < 3) { GR.on = false; toast('Too low to swing from there. Aim higher!', 1.4); return; } GR.Lt = Math.min(GR.L, maxL);
+    if (P.ground || P.swim) { P.y += 0.4; GR.vy = Math.max(GR.vy, 3.5); }
     if (GR.vy > 0 && by < ay - 1) GR.vy *= 0.5;
   }
   P.swim = false; P.swimOut = 0.4; P.slide = 0; P.chute = false; P.ground = false;
@@ -11910,15 +11911,16 @@ function grFrame(dt) {
   const bx = P.x, by = P.y + 1.2, bz = P.z;
   if (GR.mode === 'zip') {
     const dx = GR.ax - bx, dy = GR.ay - by, dz = GR.az - bz, d = Math.hypot(dx, dy, dz) || 1;
-    const sp = Math.min(34, 10 + GR.t * 60);
+    const sp = Math.min(Math.max(34, d * 1.2, GR.top || 0), 140, 10 + GR.t * 80); GR.top = Math.max(GR.top || 0, sp);
     GR.vx = dx / d * sp; GR.vy = dy / d * sp; GR.vz = dz / d * sp;
-    if (d < 1.4 || GR.t > 5) { GR.vx *= 0.25; GR.vz *= 0.25; GR.vy = Math.max(GR.vy * 0.2, 0) + 6.5; grRelease(false); return; }
+    if (d < 1.4 || GR.t > 40) { GR.vx *= 0.25; GR.vz *= 0.25; GR.vy = Math.max(GR.vy * 0.2, 0) + 6.5; grRelease(false); return; }
   } else {
     // pendulum: gravity + a little steering, held on the rope
     const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw);
     const my = (kd('KeyW') || kd('ArrowUp') ? 1 : 0) - (kd('KeyS') || kd('ArrowDown') ? 1 : 0), mx = (kd('KeyD') || kd('ArrowRight') ? 1 : 0) - (kd('KeyA') || kd('ArrowLeft') ? 1 : 0);
     GR.vx += (fx * my - fz * mx) * 7 * dt; GR.vz += (fz * my + fx * mx) * 7 * dt; GR.vy -= 20 * dt;
-    if (kd('ShiftLeft') || kd('ShiftRight')) GR.L = Math.max(3, GR.L - 10 * dt); // Shift reels in
+    if (GR.Lt != null && GR.L > GR.Lt) GR.L = Math.max(GR.Lt, GR.L - 28 * dt); // too-long ropes reel in smoothly
+    if (kd('ShiftLeft') || kd('ShiftRight')) { GR.L = Math.max(3, GR.L - 10 * dt); GR.Lt = Math.min(GR.Lt == null ? GR.L : GR.Lt, GR.L); } // Shift reels in
   }
   let nx = bx + GR.vx * dt, ny = by + GR.vy * dt, nz = bz + GR.vz * dt;
   if (GR.mode === 'swing') {
@@ -11935,7 +11937,7 @@ function grFrame(dt) {
   P.x = nx; P.y = ny - 1.2; P.z = nz;
   // landing
   const g = groundAt(P.x, P.z, P.y, 0.3);
-  if (P.y <= g) { P.y = g; GR.vy = 0; grRelease(false); P.ground = true; return; }
+  if (P.y <= g && (GR.mode === 'zip' || GR.t > 0.3)) { P.y = g; GR.vy = 0; grRelease(false); P.ground = true; return; } if (P.y < g) P.y = g;
   if (P.x > 332 && P.y < WATER_Y - 0.6) { grRelease(false); return; }
   const hs = Math.hypot(GR.vx, GR.vz); if (hs > 0.5) P.h = angLerp(P.h, Math.atan2(GR.vx, GR.vz), 1 - Math.exp(-10 * dt));
   P.vx = GR.vx; P.vz = GR.vz; P.vy = GR.vy; P.spd = hs; P.ground = false;
@@ -11953,14 +11955,31 @@ function grDraw() {
   return _up.apply(this, arguments);
 }; }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); grDraw();
-  if (!GR.hint && GAME.running && GAME.t > 20) { GR.hint = true; toast('New: grappling hook in the weapon wheel (Tab)! Aim and click. On the ground you zip there, in the air you swing (Shift reels in, click or Space lets go).', 6); } }; }
+  if (!GR.hint && GAME.running && GAME.t > 20) { GR.hint = true; toast('New: grappling hook in the weapon wheel (Tab)! Left click zips you there, Q swings you (Shift reels in, Space lets go).', 6); } }; }
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'Space' && GR.on && GR.mode === 'swing') grRelease(true);
+  else if (e.code === 'KeyQ' && PLAYER.weapon === 4 && !(typeof isTyping === 'function' && isTyping())) grFire('swing');
 });
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GR, grFire, grRelease }); }, 1500);
 // the weapon wheel now has 5 slots (72 degrees each): narrow the selection wedge to match
 { const st = document.createElement('style'); st.textContent = '#wheel .wptr{background:conic-gradient(from -32deg,rgba(255,60,80,.22) 0 64deg,transparent 64deg 360deg)}#wheel .wptr::before,#wheel .wptr::after{background:conic-gradient(from -32deg,#ff2d4a 0 64deg,transparent 64deg 360deg)}'; document.head.appendChild(st); }
+// ---------- center dot crosshair: a small, slightly see-through white dot while you're playing ----------
+{ const d = document.createElement('div'); d.id = 'cdot';
+  d.style.cssText = 'position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.35);pointer-events:none;z-index:40;display:none';
+  document.body.appendChild(d);
+  const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const on = GAME.running && !GAME.modal && !PHONE.open && !(typeof WHEEL !== 'undefined' && WHEEL.open); const v = on ? 'block' : 'none'; if (d.style.display !== v) d.style.display = v; }; }
+
+// ---------- the hook in your hand when Grapple is equipped ----------
+function grHandModel() {
+  if (GR.hand || !PM || !PM.gun) return; const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, metalness: 0.85, roughness: 0.25 });
+  const grip = new THREE.CylinderGeometry(0.03, 0.03, 0.16, 10); grip.rotateX(Math.PI / 2); grip.translate(0, 0, 0.0); g.add(new THREE.Mesh(grip, dark));
+  const barrel = new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10); barrel.rotateX(Math.PI / 2); barrel.translate(0, 0.05, 0.14); g.add(new THREE.Mesh(barrel, steel));
+  for (let i = 0; i < 3; i++) { const pr = new THREE.ConeGeometry(0.02, 0.1, 6); pr.rotateX(Math.PI / 2); const a = i / 3 * Math.PI * 2; const m = new THREE.Mesh(pr, steel); m.position.set(Math.cos(a) * 0.045, 0.05 + Math.sin(a) * 0.045, 0.27); m.rotation.set(Math.sin(a) * 0.5, -Math.cos(a) * 0.5, 0); g.add(m); }
+  const tip = new THREE.SphereGeometry(0.03, 8, 6); tip.translate(0, 0.05, 0.26); g.add(new THREE.Mesh(tip, steel));
+  g.position.set(0, 0.0, -0.02); g.scale.setScalar(1.6); g.visible = false; PM.gun.add(g); GR.hand = g;
+}
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); grHandModel(); if (GR.hand) GR.hand.visible = PLAYER.weapon === 4 && !PLAYER.car && !PHONE.open; }; }
 }
 </script>
 </body></html>
