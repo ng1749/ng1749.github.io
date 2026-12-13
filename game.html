@@ -10413,7 +10413,7 @@ setTimeout(() => { if (window.__coralina) window.__coralina.stepG = d => step(d)
   }
 }; }
 // ================= Swish bonus + a real 2v2 basketball match in the Deep End annex =================
-// ---------- swish: nothing but net (no rim, no backboard) pays $5,000,000 ----------
+// ---------- swish: nothing but net (no rim, no backboard) pays $500,000,000 ----------
 { const _sc = staticCollide; staticCollide = function (b) { const h = _sc(b); if (h && b.shot) b.shot.touched = true; return h; }; }
 { const _cb = checkBasket; checkBasket = function (b, py) {
   let H = null; for (const h of HOOPS) if (py > h.y && b.y <= h.y && Math.hypot(b.x - h.x, b.z - h.z) < 0.2) { H = h; break; }
@@ -10421,7 +10421,7 @@ setTimeout(() => { if (window.__coralina) window.__coralina.stepG = d => step(d)
   _cb(b, py);
   if (!H) return;
   if (sh && !sh.dunk && !sh.touched && GAME.t - sh.t < 4) {
-    addMoney(5000000, 'SWISH!'); toast('SWISH! Nothing but net. +$5,000,000', 3.2); AUDIO.ding(); GAME.sshake = 0.2;
+    addMoney(500000000, 'SWISH!'); toast('SWISH! Nothing but net. +$500,000,000', 3.2); AUDIO.ding(); GAME.sshake = 0.2;
   }
   if (BB.on && b === BB.ball && H.bb !== undefined) bbScored(H.bb, sh ? sh.pts : (bbPts || 2), sh ? (UNAME.v || 'You') : null);
   b.bbPts = 0; b.bbTeam = undefined;
