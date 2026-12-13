@@ -11294,13 +11294,32 @@ function hcAttract(dt) {
   tex.needsUpdate = true;
 }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); hcAttract(dt); }; }
-setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { HC, hcOpen, hcClose, hcNewRun, hcFrame, hcPlay, hcDraw, HCLV }); }, 1500);
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { HC, HCMUS, hcToMenu, hcOpen, hcClose, hcNewRun, hcFrame, hcPlay, hcDraw, HCLV }); }, 1500);
 // keep palm trees out of the new buildings (Mega Arcade, Knockout Boxing)
 { const _bp = buildPalms; buildPalms = function () {
   const zones = [[254.5, -253.5, 279.5, -228.5], [254.5, 146.5, 273.5, 173.5]];
   for (let i = palmList.length - 1; i >= 0; i--) { const [x, , z] = palmList[i]; if (zones.some(([a, b, c, d]) => x > a && x < c && z > b && z < d)) palmList.splice(i, 1); }
   return _bp();
 }; }
+
+// ---------- Circuit Climb music (menu track / in-game track, looped) ----------
+const HCMUS = { menu: null, game: null, cur: null };
+function hcMusicEl(k) { if (!HCMUS[k]) { const a = new Audio('music/hc_' + k + '.mp3'); a.loop = true; a.preload = 'auto'; a.volume = k === 'menu' ? 0.6 : 0.5; HCMUS[k] = a; } return HCMUS[k]; }
+function hcMusicSync() {
+  const want = HC.open ? (HC.mode === 'play' ? 'game' : 'menu') : null;
+  if (want === HCMUS.cur) return;
+  if (HCMUS.cur && HCMUS[HCMUS.cur]) { HCMUS[HCMUS.cur].pause(); }
+  HCMUS.cur = want;
+  if (want) { const a = hcMusicEl(want); if (want === 'game') a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => { HCMUS.cur = null; }); }
+}
+{ const _o = hcOpen, _c = hcClose, _p = hcPlay, _m = hcToMenu;
+  hcOpen = function () { const r = _o.apply(this, arguments); hcMusicSync(); return r; };
+  hcClose = function () { const r = _c.apply(this, arguments); hcMusicSync(); return r; };
+  hcPlay = function () { const r = _p.apply(this, arguments); hcMusicSync(); return r; };
+  hcToMenu = function () { const r = _m.apply(this, arguments); hcMusicSync(); return r; };
+  setInterval(hcMusicSync, 300);
+  document.addEventListener('visibilitychange', () => { const a = HCMUS.cur && HCMUS[HCMUS.cur]; if (a) document.hidden ? a.pause() : a.play().catch(() => {}); });
+}
 // ================= Knockout Boxing Club: a gym with a ring and real boxing matches =================
 // Only while boxing: LMB jab, F uppercut, Q kick, hold Right Click (or C) to block. On-screen buttons too.
 const BX = { built: false, on: false, x0: 259, x1: 269, z0: 155, z1: 165, y: 0.95, bot: null, php: 100, bhp: 100, t: 0, dur: 90, ui: null, btns: null,
