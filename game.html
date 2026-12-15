@@ -11970,9 +11970,10 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GR,
 { const st = document.createElement('style'); st.textContent = '#wheel .wptr{background:conic-gradient(from -32deg,rgba(255,60,80,.22) 0 64deg,transparent 64deg 360deg)}#wheel .wptr::before,#wheel .wptr::after{background:conic-gradient(from -32deg,#ff2d4a 0 64deg,transparent 64deg 360deg)}'; document.head.appendChild(st); }
 // ---------- center dot crosshair: a small, slightly see-through white dot while you're playing ----------
 { const d = document.createElement('div'); d.id = 'cdot';
-  d.style.cssText = 'position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.35);pointer-events:none;z-index:40;display:none';
+  d.style.cssText = 'position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);opacity:.45;pointer-events:none;z-index:40;display:none';
+  { const st = document.createElement('style'); st.textContent = '#cdot:before,#cdot:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}#cdot:before{left:10px;top:0;width:2px;height:22px}#cdot:after{top:10px;left:0;height:2px;width:22px}'; document.head.appendChild(st); }
   document.body.appendChild(d);
-  const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const on = GAME.running && !GAME.modal && !PHONE.open && !(typeof WHEEL !== 'undefined' && WHEEL.open); const v = on ? 'block' : 'none'; if (d.style.display !== v) d.style.display = v; }; }
+  const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const on = GAME.running && !GAME.modal && !PHONE.open && !(typeof WHEEL !== 'undefined' && WHEEL.open) && $('cross').hidden; const v = on ? 'block' : 'none'; if (d.style.display !== v) d.style.display = v; }; }
 
 // ---------- the hook in your hand when Grapple is equipped ----------
 function grHandModel() {
@@ -12005,6 +12006,230 @@ function mpApplyNames() {
 { const _rf = mpRefresh; mpRefresh = function () { _rf.apply(this, arguments); if (!MP.box || !MP.on) return; const mine = MP.names[MP.id] || myName(); const names = [mine + ' (you)' + (MP.host ? ' · host' : ''), ...[...MP.remotes.values()].map(r => r.name)]; MP.box.querySelector('#mpList').innerHTML = names.map(n => '<span>' + n.replace(/[&<>"']/g, '') + '</span>').join(''); }; }
 { const _lv = mpLeave; mpLeave = function () { MP.order = []; MP.names = {}; MP.myShown = null; return _lv.apply(this, arguments); }; }
 setInterval(() => { if (!MP.on || !MP.host) return; const m = mpUniqueNames(), s = JSON.stringify(m); if (s !== MP.lastNames) { MP.lastNames = s; MP.names = m; mpApplyNames(); } mpSend({ t: 'names', map: MP.names }); }, 1000);
+// ================= Multiplayer co-op sports in the Deep End Club + shared bowling results =================
+// The player who starts a match runs it (ball, bots, score). Picking "Play together" invites a friend in the room:
+// they take a bot's place (Kai in football and basketball, the opponent in tennis) and see the match mirrored on their screen.
+const COOP = { host: null, guest: null, snapT: 0, ui: null, hud: null, last: null, hold: -1 };
+const COOP_SP = { bb: '2v2 basketball', fb: '3v3 football', tn: 'tennis' };
+function coopRemoteName(id) { const r = MP.remotes.get(id); return r ? r.name : 'Your friend'; }
+function coopSend(to, msg) { msg.to = to; msg.from = MP.id; mpSend(msg); }
+// ---------- small dialog ----------
+function coopDialog(title, text, yes, no, onYes, onNo) {
+  if (!COOP.ui) { const b = document.createElement('div'); b.className = 'overlay'; b.id = 'coopBox'; b.hidden = true; b.style.zIndex = 70; document.body.appendChild(b); COOP.ui = b; }
+  const b = COOP.ui; b.innerHTML = '<div class="card" style="max-width:420px;text-align:center"><h2 style="margin:0 0 8px"></h2><p style="margin:0 0 14px;color:#94a3b8;font-size:14px"></p><div style="display:flex;gap:10px"><button class="btn primary" style="flex:1"></button><button class="btn" style="flex:1"></button></div></div>';
+  b.querySelector('h2').textContent = title; b.querySelector('p').textContent = text;
+  const [by, bn] = b.querySelectorAll('button'); by.textContent = yes; bn.textContent = no;
+  const wasRun = GAME.running; GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } for (const k in keys) keys[k] = false; b.hidden = false;
+  const close = f => { b.hidden = true; GAME.modal = false; if (wasRun || GAME.started) resume(); f && f(); };
+  by.onclick = () => close(onYes); bn.onclick = () => close(onNo);
+}
+// ---------- host side: choose together / just me ----------
+function coopPartnerCandidates() { return [...MP.remotes.keys()]; }
+function coopWrapStart(sp, orig) {
+  return function () {
+    const args = arguments, self = this;
+    if (COOP.guest) { toast('You are in ' + COOP.guest.hn + '’s match. Walk away from the court to leave it.', 2.5); return; }
+    if (!MP.on || !MP.remotes.size || COOP.picking) return orig.apply(self, args);
+    COOP.picking = true;
+    const ids = coopPartnerCandidates(), pid = ids[0], nm = coopRemoteName(pid);
+    coopDialog('Play ' + COOP_SP[sp] + '?', 'Play together with ' + nm + (ids.length > 1 ? ' (the first friend in the room)' : '') + ', or just you against the bots?', 'Play together', 'Just me',
+      () => { COOP.picking = false; orig.apply(self, args); COOP.host = { sp, id: pid, ok: false }; coopSend(pid, { t: 'coopInv', sp, n: myName() }); toast('Invited ' + nm + '. The bot plays until they join.', 3); },
+      () => { COOP.picking = false; orig.apply(self, args); });
+  };
+}
+bbStart = coopWrapStart('bb', bbStart); fbStart = coopWrapStart('fb', fbStart); tnStart = coopWrapStart('tn', tnStart);
+function coopBot(sp) { return sp === 'bb' ? BB.bots[0] : sp === 'fb' ? FB.bots[0] : TN.opp; }
+const COOP_BOTNAME = { bb: 'Kai', fb: 'Kai', tn: 'Coach Viktor' };
+function coopHostEnd(msg) {
+  const H = COOP.host; if (!H) return; COOP.host = null;
+  const o = coopBot(H.sp); if (o) { o.name = COOP_BOTNAME[H.sp]; }
+  coopSend(H.id, { t: 'coopEnd', msg: msg || 'The match ended.' });
+}
+for (const [sp, nm] of [['bb', 'bbStop'], ['fb', 'fbStop'], ['tn', 'tnStop']]) {
+  const orig = window[nm] || eval(nm);
+  const wrapped = function (msg) { if (COOP.host && COOP.host.sp === sp) coopHostEnd(msg); return orig.apply(this, arguments); };
+  if (nm === 'bbStop') bbStop = wrapped; else if (nm === 'fbStop') fbStop = wrapped; else tnStop = wrapped;
+}
+// the friend drives the bot they replaced
+function coopPartner(sp) { const H = COOP.host; if (!H || !H.ok || H.sp !== sp) return null; const r = MP.remotes.get(H.id); if (!r) { toast(coopRemoteName(H.id) + ' left. ' + COOP_BOTNAME[sp] + ' is back.', 2.5); const o = coopBot(sp); o.name = COOP_BOTNAME[sp]; COOP.host = null; return null; } return r; }
+function coopFollow(o, r, dt, vmax) { const tx = r.S.x, tz = r.S.z, dx = tx - o.x, dz = tz - o.z; o.vx = clamp(dx * 9, -vmax, vmax); o.vz = clamp(dz * 9, -vmax, vmax); if (Math.hypot(dx, dz) > 4) { o.x = tx; o.z = tz; } }
+{ const _ai = bbAI; bbAI = function (o, dt) {
+  const r = o === BB.bots[0] && coopPartner('bb'); if (!r) return _ai(o, dt);
+  coopFollow(o, r, dt, 9); const B = BB.ball, Y = SEC.y;
+  if (!BB.owner && !bbMe() && !B.held && B.y < Y + 2.1 && o.cd <= 0 && Math.hypot(B.x - o.x, B.z - o.z) < 0.8) { bbGive(o); BB.passT = 0; }
+}; }
+{ const _ai = fbAI; fbAI = function (b, dt) {
+  const r = b === FB.bots[0] && coopPartner('fb'); if (!r) return _ai(b, dt);
+  coopFollow(b, r, dt, 9); const B = FB.ball;
+  if (FB.owner === b) FB.owner = null;
+  if (Math.hypot(B.x - b.x, B.z - b.z) < 0.8 && B.y < b.y + 0.9) { if (FB.owner && FB.owner.team !== b.team && Math.random() < dt * 3) { FB.owner.stun = 0.6; FB.owner = null; } FB.last = b; }
+}; }
+{ const _tf = tnFrame; tnFrame = function (dt) {
+  const r = TN.on && coopPartner('tn'); if (r) TN.oSwing = Math.max(TN.oSwing, 0.3); // the friend swings, not the AI
+  _tf(dt);
+  if (r) { const o = TN.opp; o.x = clamp(r.S.x, TN.cx + 0.3, TN.cx + TN.hx + 6); o.z = r.S.z; o.h = r.S.h; o.vx = o.vz = 0; o.H.root.visible = false; }
+}; }
+// keep the replaced bot's body hidden on the host (your friend's own avatar stands there)
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const H = COOP.host;
+  if (H && H.ok) { const o = coopBot(H.sp); if (o && o.H) o.H.root.visible = false; }
+  if (H && H.ok && MP.on) { COOP.snapT -= dt; if (COOP.snapT <= 0) { COOP.snapT = 0.066; coopSnap(H); } }
+}; }
+function coopSnap(H) {
+  const sp = H.sp, m = { t: 'coopS', sp };
+  const bl = o => [+o.x.toFixed(2), +(o.y || SEC.y).toFixed(2), +o.z.toFixed(2), +o.h.toFixed(2), +(o.spd || 0).toFixed(1)];
+  if (sp === 'bb') { const B = BB.ball; m.b = [+B.x.toFixed(2), +B.y.toFixed(2), +B.z.toFixed(2)]; m.bots = BB.bots.map(bl); m.sc = BB.score; m.tl = Math.max(0, BB.dur - BB.t) | 0; m.mine = BB.owner === BB.bots[0] ? 1 : 0; m.sd = BB.sudden ? 1 : 0; }
+  else if (sp === 'fb') { const B = FB.ball; m.b = [+B.x.toFixed(2), +B.y.toFixed(2), +B.z.toFixed(2)]; m.bots = FB.bots.map(bl); m.sc = FB.score; m.tl = Math.max(0, FB.dur - FB.t) | 0; }
+  else { const b = TN.ball; m.b = [+b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), b.m.visible ? 1 : 0]; m.sc = TN.score; m.st = TN.state; }
+  coopSend(H.id, m);
+}
+// friend's buttons arrive here
+function coopAction(d) {
+  const H = COOP.host; if (!H || !H.ok || H.sp !== d.sp) return; const o = coopBot(H.sp); if (!o) return;
+  if (H.sp === 'bb') {
+    if (BB.owner !== o) return;
+    if (d.a === 'shoot') { o.h = Math.atan2(BB.hoops[0].x - o.x, BB.hoops[0].z - o.z); bbShoot(o); }
+    else if (d.a === 'pass') bbPass(o, 'P');
+  } else if (H.sp === 'fb') {
+    const B = FB.ball, dist = Math.hypot(B.x - o.x, B.z - o.z);
+    if (d.a === 'tap' && dist < 1.7 && B.y < o.y + 1.2) { const sp = Math.hypot(o.vx, o.vz), dx = sp > 1 ? o.vx / sp : Math.sin(d.yaw), dz = sp > 1 ? o.vz / sp : Math.cos(d.yaw); fbKick(o, dx, dz, Math.max(5.5, sp * 1.35), 0.4); o.kickCd = 0; }
+    else if (d.a === 'shoot' && dist < 1.9 && B.y < o.y + 1.4) { const sp = 9 + clamp(d.p, 0, 1) * 21, ang = clamp(0.34 - d.pitch * 0.75, -0.02, 0.95); fbKick(o, Math.sin(d.yaw), Math.cos(d.yaw), sp * Math.cos(ang), Math.max(0.3, sp * Math.sin(ang))); }
+  } else if (H.sp === 'tn') {
+    const b = TN.ball, Y = SEC.y; if (TN.state !== 'rally' || TN.lastHit !== 0) return;
+    const dx = b.x - o.x, dz = b.z - o.z;
+    if (Math.hypot(dx, dz) < 2.0 && b.y > Y + 0.1 && b.y < Y + 2.7 && b.x > TN.cx) {
+      const qual = clamp(1 - Math.abs(dx) / 2, 0.2, 1), sx = Math.sin(d.yaw), sz = Math.cos(d.yaw);
+      const tx = TN.cx - 6.5 + rr(-1, 1) * (1.2 - qual), t = sx < -0.2 ? (tx - o.x) / sx : 0, tz = clamp(t ? o.z + sz * t : TN.cz, TN.cz - TN.hz + 0.3, TN.cz + TN.hz - 0.3) + rr(-1, 1) * (1 - qual) * 1.5;
+      tnTraj(b, b.x, Math.max(b.y, Y + 0.6), b.z, tx, tz, 14 + qual * 12, 0.25 + (1 - qual) * 0.8);
+      TN.lastHit = 1; TN.bounces = 0; try { sfxNoise(0.05, 2600, 'bandpass', 0.3); } catch (e) { }
+    }
+  }
+}
+// ---------- guest side: mirror the match ----------
+function coopGuestStart(sp, hostId, hostName) {
+  COOP.guest = { sp, id: hostId, hn: hostName, snap: null, t: 0 }; const Y = SEC.y;
+  const spot = sp === 'bb' ? [238, Y, 8.5, Math.PI / 2] : sp === 'fb' ? [172, Y, SEC.pitch.cz - 4, Math.PI / 2] : [TN.cx + TN.hx - 1, Y, TN.cz, -Math.PI / 2];
+  secGoTo(spot[0], spot[1], spot[2], spot[3], 'You joined ' + hostName + '’s ' + COOP_SP[sp] + ' match!');
+  if (PLAYER.weapon) selectWeapon(0);
+  if (!COOP.hud) { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:18px;bottom:232px;z-index:4;background:rgba(9,13,24,.72);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 9px;font:600 11px/1.45 Inter,system-ui,sans-serif;color:#e6edf7;pointer-events:none;max-width:260px'; document.body.appendChild(h); COOP.hud = h; }
+  COOP.hud.hidden = false;
+  if (sp === 'tn') { if (!TN.racket.parent) PM.limbs[-1].el.add(TN.racket); TN.racket.visible = true; }
+}
+function coopGuestEnd(msg) {
+  const G = COOP.guest; if (!G) return; COOP.guest = null; if (COOP.hud) COOP.hud.hidden = true;
+  if (G.sp === 'bb') { for (const o of BB.bots) o.H.root.visible = false; BB.ball.held = false; resetBall(BB.ball); }
+  else if (G.sp === 'fb') { for (const o of FB.bots) o.H.root.visible = false; FB.ball.held = false; resetBall(FB.ball); }
+  else { TN.opp.H.root.visible = false; TN.ball.m.visible = false; TN.racket.visible = false; }
+  if (msg) toast(msg, 3.5);
+}
+function coopGuestFrame(dt) {
+  const G = COOP.guest; if (!G) return; const P = PLAYER, d = G.snap; G.t += dt;
+  if (!MP.on || !MP.remotes.has(G.id)) { coopGuestEnd('The match host left.'); return; }
+  const center = G.sp === 'bb' ? [244, 6] : G.sp === 'fb' ? [178, SEC.pitch.cz] : [TN.cx, TN.cz];
+  if (G.t > 3 && (P.car || Math.abs(P.y - SEC.y) > 4 || Math.hypot(P.x - center[0], P.z - center[1]) > 30)) { coopSend(G.id, { t: 'coopQuit' }); coopGuestEnd('You left the match.'); return; }
+  if (G.sp === 'tn' && P.x < TN.cx + 0.3 && Math.abs(P.z - TN.cz) < TN.hz + 4) { P.x = TN.cx + 0.3; P.vx = Math.max(0, P.vx); }
+  SPORT.grabCd = Math.max(SPORT.grabCd, 0.3);
+  COOP.hud.style.display = GAME.running ? '' : 'none';
+  if (!d) return; const k = 1 - Math.exp(-14 * dt), hn = G.hn;
+  const mirrorBots = (bots, skip) => bots.forEach((o, i) => { const s = d.bots[i]; if (!s) return; if (i === skip) { o.H.root.visible = false; return; } o.H.root.visible = true; o.x += (s[0] - o.x) * k; o.y = s[1]; o.z += (s[2] - o.z) * k; o.h = angLerp(o.h, s[3], k); o.spd = s[4]; o.ground = true; animateHuman(o.H, o, dt); });
+  const mirrorBall = B => { B.held = true; B.vx = B.vy = B.vz = 0; B.x += (d.b[0] - B.x) * k; B.y += (d.b[1] - B.y) * k; B.z += (d.b[2] - B.z) * k; B.mesh.position.set(B.x, B.y, B.z); };
+  const tl = d.tl != null ? Math.floor(d.tl / 60) + ':' + String(d.tl % 60).padStart(2, '0') : '';
+  if (G.sp === 'bb') { mirrorBots(BB.bots, 0); mirrorBall(BB.ball);
+    COOP.hud.innerHTML = '<b style="color:#ff8a3d">2v2 HOOPS</b> &nbsp; You+' + hn + ' <b>' + d.sc[0] + '</b> - <b>' + d.sc[1] + '</b> Blue &nbsp; ' + (d.sd ? 'NEXT SCORE WINS' : tl) + '<br>' + (d.mine ? '<b style="color:#52ffb8">You have the ball!</b><br>' : '') + 'Walk into a loose ball to grab it<br>LMB · shoot &nbsp; F · pass to ' + hn; }
+  else if (G.sp === 'fb') { mirrorBots(FB.bots, 0); mirrorBall(FB.ball);
+    COOP.hud.innerHTML = '<b style="color:#36e0d6">FOOTBALL</b> &nbsp; You+' + hn + ' <b>' + d.sc[0] + '</b> - <b>' + d.sc[1] + '</b> Bots &nbsp; ' + tl + '<br>Tap LMB · dribble<br>Hold LMB · shoot (look up = lift)'; }
+  else { const b = TN.ball; b.m.visible = !!d.b[3]; b.x += (d.b[0] - b.x) * 0.6; b.y += (d.b[1] - b.y) * 0.6; b.z += (d.b[2] - b.z) * 0.6; b.m.position.set(b.x, b.y, b.z); TN.opp.H.root.visible = false;
+    COOP.hud.innerHTML = '<b style="color:#36e0d6">TENNIS</b> &nbsp; ' + hn + ' <b>' + d.sc[0] + '</b> - <b>' + d.sc[1] + '</b> You<br>Left Click or Space · swing when the ball is close<br>Aim with the camera'; }
+  if (COOP.hold >= 0) COOP.hold += dt;
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); coopGuestFrame(dt); }; }
+// guest buttons
+addEventListener('mousedown', e => {
+  const G = COOP.guest; if (!G || e.button !== 0 || !GAME.running || document.pointerLockElement !== canvas) return;
+  e.stopImmediatePropagation();
+  if (G.sp === 'bb') coopSend(G.id, { t: 'coopA', sp: 'bb', a: 'shoot' });
+  else if (G.sp === 'tn') { TN.swing = 0.42; coopSend(G.id, { t: 'coopA', sp: 'tn', a: 'swing', yaw: CAM.yaw }); }
+  else { COOP.hold = 0; PLAYER.kickT = 0.3; PLAYER.kickH = PLAYER.h; }
+}, true);
+addEventListener('mouseup', e => {
+  const G = COOP.guest; if (!G || e.button !== 0 || G.sp !== 'fb' || COOP.hold < 0) return; const h = COOP.hold; COOP.hold = -1;
+  coopSend(G.id, h < 0.2 ? { t: 'coopA', sp: 'fb', a: 'tap', yaw: CAM.yaw } : { t: 'coopA', sp: 'fb', a: 'shoot', p: clamp((h - 0.2) / 1.1, 0, 1), yaw: CAM.yaw, pitch: CAM.pitch });
+}, true);
+addEventListener('keydown', e => {
+  const G = COOP.guest; if (!G || !GAME.running || e.repeat) return;
+  if (e.code === 'KeyF' && G.sp === 'bb') { e.stopImmediatePropagation(); coopSend(G.id, { t: 'coopA', sp: 'bb', a: 'pass' }); }
+  else if (e.code === 'Space' && G.sp === 'tn') { e.stopImmediatePropagation(); TN.swing = 0.42; coopSend(G.id, { t: 'coopA', sp: 'tn', a: 'swing', yaw: CAM.yaw }); }
+}, true);
+// ---------- bowling: everyone in the room sees your rolls ----------
+{ const _bs = bwSettle; bwSettle = function () {
+  if (!MP.on) return _bs.apply(this, arguments);
+  const _t = toast; let said = null; toast = function (m) { said = m; return _t.apply(this, arguments); };
+  try { return _bs.apply(this, arguments); } finally { toast = _t; if (said) mpSend({ t: 'bowl', from: MP.id, n: myName(), m: said }); }
+}; }
+{ const _be = bwEnd; bwEnd = function (quit) { const sc = BW.score; const r = _be.apply(this, arguments); if (MP.on && !quit) mpSend({ t: 'bowl', from: MP.id, n: myName(), m: 'Finished the game with ' + sc + ' points!', fin: 1 }); return r; }; }
+// ---------- messages ----------
+{ const _od = mpOnData; mpOnData = function (d, conn) {
+  if (d && typeof d.t === 'string' && (d.t.startsWith('coop') || d.t === 'bowl')) {
+    if (d.t === 'bowl') { if (d.from !== MP.id) { const nm = (MP.names && MP.names[d.from]) || d.n || 'Your friend'; toast('🎳 ' + nm + ': ' + d.m, d.fin ? 4 : 2.6); } if (MP.host) mpSend(d, conn && conn.peer); return; }
+    if (d.to && d.to !== MP.id) { if (MP.host) mpSend(d, conn && conn.peer); return; }
+    const hn = coopRemoteName(d.from);
+    if (d.t === 'coopInv') { if (COOP.guest || COOP.host) { coopSend(d.from, { t: 'coopNo' }); return; }
+      coopDialog(hn + ' wants to play!', hn + ' started a ' + COOP_SP[d.sp] + ' match in the Deep End Club and wants you on the team. Join now?', 'Join', 'No thanks',
+        () => { coopSend(d.from, { t: 'coopAcc', sp: d.sp }); coopGuestStart(d.sp, d.from, hn); }, () => coopSend(d.from, { t: 'coopNo' })); }
+    else if (d.t === 'coopAcc') { const H = COOP.host; if (H && H.id === d.from && H.sp === d.sp) { H.ok = true; coopBot(H.sp).name = hn; toast(hn + ' joined your ' + COOP_SP[H.sp] + ' match!', 3); } }
+    else if (d.t === 'coopNo') { if (COOP.host && COOP.host.id === d.from && !COOP.host.ok) { toast(hn + ' said no thanks. Playing with the bot.', 2.5); COOP.host = null; } }
+    else if (d.t === 'coopQuit') { const H = COOP.host; if (H && H.id === d.from) { coopBot(H.sp).name = COOP_BOTNAME[H.sp]; COOP.host = null; toast(hn + ' left the match. The bot takes over.', 2.5); } }
+    else if (d.t === 'coopS') { if (COOP.guest && COOP.guest.id === d.from) COOP.guest.snap = d; }
+    else if (d.t === 'coopA') coopAction(d);
+    else if (d.t === 'coopEnd') { if (COOP.guest && COOP.guest.id === d.from) coopGuestEnd(d.msg); }
+    return;
+  }
+  return _od.apply(this, arguments);
+}; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { COOP, coopAction, coopGuestStart, coopGuestEnd, coopDialog, bbStop, fbStop, tnStop, bwSettle, bwEnd }); }, 1500);
+// ================= Multiplayer: ride in a friend's car as a passenger =================
+// Walk up to a friend's car and press E to hop into the passenger seat. Press E again to get out.
+const RIDE = { r: null, cool: 0 };
+function rideStart(r) {
+  RIDE.r = r; const P = PLAYER; P.weapon = 0; try { selectWeapon(0); } catch (e) { }
+  mpSend({ t: 'ride', to: r.id, from: MP.id, on: 1 });
+  toast('Riding with ' + r.name + '. Press E to get out.', 3);
+}
+function rideEnd(msg) {
+  const r = RIDE.r; if (!r) return; RIDE.r = null; RIDE.cool = 0.5; const P = PLAYER, c = r.car;
+  if (c) { const sx = Math.cos(c.h), sz = -Math.sin(c.h), w = (c.md && c.md.W ? c.md.W / 2 : 1) + 1.1; P.x = c.x + sx * w; P.z = c.z + sz * w; P.y = groundAt(P.x, P.z, c.y + 2, 0); }
+  P.vx = P.vz = P.vy = 0; if (PM && PM.root) PM.root.visible = true;
+  if (MP.on && MP.remotes.has(r.id)) mpSend({ t: 'ride', to: r.id, from: MP.id, on: 0 });
+  if (msg) toast(msg, 2.5);
+}
+{ const _ec = enterCar; enterCar = function (c) {
+  if (RIDE.r) { rideEnd('You got out.'); return; }
+  if (c && c.remote) { if (RIDE.cool > 0) return; if (!MP.on || !MP.remotes.has(c.remote.id) || !c.remote.tgt.c) return; rideStart(c.remote); return; }
+  return _ec(c);
+}; }
+{ const _up = updatePlayer; updatePlayer = function (dt) {
+  RIDE.cool = Math.max(0, RIDE.cool - dt);
+  const r = RIDE.r; if (!r) return _up(dt);
+  if (!MP.on || !MP.remotes.has(r.id)) { RIDE.r = null; if (PM && PM.root) PM.root.visible = true; toast(r.name + ' left. You hopped out.', 2.5); return _up(dt); }
+  const c = r.car; if (!r.tgt.c || !c || c.dead) { rideEnd(r.name + ' got out of the car.'); return _up(dt); }
+  const P = PLAYER, rx = Math.cos(c.h) * 0.42, rz = -Math.sin(c.h) * 0.42;
+  P.x = c.x + rx; P.z = c.z + rz; P.y = c.y + 0.05; P.vx = P.vz = P.vy = 0; P.h = c.h; P.ground = true; P.spd = 0; P.slide = 0; P.swim = false;
+  if (tap('KeyE')) rideEnd('You got out.');
+}; }
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); if (RIDE.r && PM && PM.root) PM.root.visible = false; }; }
+// passengers you can see: hide their body (they're inside the car)
+{ const _ms = mpState; mpState = function (t) { const s = _ms(t); if (RIDE.r) s.rd = RIDE.r.id; return s; }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (!MP.on) return;
+  for (const r of MP.remotes.values()) if (r.tgt.rd && !r.tgt.c) { r.H.root.visible = false; const host = r.tgt.rd === MP.id ? PLAYER.car : (MP.remotes.get(r.tgt.rd) || {}).car; if (host) r.tag.position.set(host.x + 0.6, host.y + 2.7, host.z); }
+}; }
+{ const _od = mpOnData; mpOnData = function (d, conn) {
+  if (d && d.t === 'ride') {
+    if (d.to && d.to !== MP.id) { if (MP.host) mpSend(d, conn && conn.peer); return; }
+    const r = MP.remotes.get(d.from); const nm = r ? r.name : 'Your friend';
+    toast(d.on ? nm + ' hopped in your passenger seat! 🚗' : nm + ' got out of your car.', 2.5); return;
+  }
+  return _od.apply(this, arguments);
+}; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { RIDE, rideStart, rideEnd }); }, 1500);
 }
 </script>
 </body></html>
