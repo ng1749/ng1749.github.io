@@ -9156,7 +9156,7 @@ function fbSkill() {
   B.x = P.x + fx * 0.6 + rx * 0.4; B.z = P.z + fz * 0.6 + rz * 0.4; B.vx = fx * 6.5 + rx * 3.2; B.vz = fz * 6.5 + rz * 3.2; B.vy = 0.6; FB.last = PLAYER; FB.owner = null;
   FB.skillT = 0.55; FB.boost = 0.9; P.vx += rx * 4; P.vz += rz * 4;
   for (const b of FB.bots) if (b.team === 1 && Math.hypot(b.x - P.x, b.z - P.z) < 6 && b.role !== 'gk') b.stun = 1.8;
-  toast(pick(['Elastico!', 'Rainbow flick!', 'Nutmeg!', 'Stepover city!']), 1.2); AUDIO.whoosh && AUDIO.whoosh();
+  toast(pick(['Elastico!', 'Rainbow flick!', 'Roulette spin!', 'Stepover city!', 'Nutmeg!']), 1.2); AUDIO.whoosh && AUDIO.whoosh();
 }
 canvas.addEventListener('mousedown', e => { if (!FB.on || e.button !== 0 || PLAYER.car || !GAME.running) return; e.stopImmediatePropagation(); FB.hold = 0; FB.bar.hidden = false; }, true);
 addEventListener('mouseup', e => { if (!FB.on || e.button !== 0 || FB.hold < 0) return; const h = FB.hold; FB.hold = -1; FB.bar.hidden = true; if (h < 0.2) fbTap(); else fbShoot(clamp((h - 0.2) / 1.1, 0, 1)); }, true);
@@ -12389,6 +12389,63 @@ function wpFrame(dt) {
 // splashes and floating things know about the pools too
 { const _wa = waterAt; waterAt = function (x, z, y) { const w = wpWaterAt(x, z, y == null ? 0 : y); return w != null ? w : _wa(x, z, y); }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WP, wpRide, wpWaterAt }); }, 1500);
+// ================= Skill move animations: football (Q) and basketball (Q) moves now show on the player's body =================
+// Each move picks its animation from the move name: spins turn the whole body 360°, stepovers swing the legs round the ball, etc.
+const SKA = { type: null, t: 0, dur: 0, side: 1, ly: 0, lrx: 0 };
+const SKA_MOVES = [
+  [/spin|roulette/i, 'spin', 0.6], [/stepover/i, 'stepover', 0.75], [/elastico/i, 'elastico', 0.5], [/rainbow/i, 'rainbow', 0.6], [/nutmeg/i, 'nutmeg', 0.45],
+  [/crossover/i, 'cross', 0.55], [/behind the back/i, 'btb', 0.55], [/between the legs/i, 'btl', 0.6]
+];
+function skaStartFrom(text) { for (const [re, type, dur] of SKA_MOVES) if (re.test(text)) { SKA.type = type; SKA.t = 0; SKA.dur = dur; SKA.side = Math.random() < 0.5 ? -1 : 1; return true; } return false; }
+function skaWrap(fn) { return function () { const _t = toast; let said = null; toast = function (m) { if (said == null) said = String(m); return _t.apply(this, arguments); }; try { return fn.apply(this, arguments); } finally { toast = _t; if (said) skaStartFrom(said); } }; }
+fbSkill = skaWrap(fbSkill); bbSkill = skaWrap(bbSkill);
+function skaApply(dt) {
+  const B = PM.body;
+  if (!SKA.type) return; SKA.t += dt; const k = clamp(SKA.t / SKA.dur, 0, 1), L = PM.limbs, s = SKA.side, P = PLAYER; let dy = 0, drx = 0;
+  if (k >= 1 || P.car || P.swim) { SKA.type = null; B.rotation.z = 0; return; }
+  const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, bell = Math.sin(k * Math.PI);
+  switch (SKA.type) {
+    case 'spin': // full 360 turn with arms out, slight crouch
+      PM.root.rotation.y += e * Math.PI * 2 * s; dy -= bell * 0.12;
+      for (const q of [-1, 1]) { L[q].sh.rotation.z = (0.9 * bell + 0.08) * q; L[q].sh.rotation.x = -0.2 * bell; L[q].el.rotation.x = -0.3; L[q].hip.rotation.x = -0.25 * bell * (q === s ? 1 : -0.4); L[q].knee.rotation.x = 0.5 * bell; }
+      break;
+    case 'stepover': { // right leg loops round the ball, then the left
+      const half = k < 0.5 ? 1 : -1, kk = (k * 2) % 1, sw = Math.sin(kk * Math.PI), q = half * s;
+      L[q].hip.rotation.x = -0.9 * sw; L[q].hip.rotation.z = 0.7 * sw * q; L[q].knee.rotation.x = 0.8 * sw; L[-q].knee.rotation.x = 0.35 * sw;
+      B.rotation.z = -0.2 * sw * q; dy -= 0.08 * sw; PM.root.rotation.y += 0.35 * sw * q;
+      for (const a of [-1, 1]) { L[a].sh.rotation.z = (0.55 + 0.2 * sw) * a; L[a].sh.rotation.x = -0.1; }
+      break; }
+    case 'elastico': // drag outside then snap inside, big lean
+      { const w = Math.sin(k * Math.PI * 2); L[s].hip.rotation.z = 0.8 * w * s; L[s].hip.rotation.x = -0.5 * bell; L[s].knee.rotation.x = 0.5 * bell; B.rotation.z = -0.35 * w * s; PM.root.rotation.y += 0.4 * w * s; for (const a of [-1, 1]) L[a].sh.rotation.z = 0.7 * a; }
+      break;
+    case 'rainbow': // hop, back-heel the ball over your head
+      dy += bell * 0.35; drx = -0.25 * bell;
+      L[s].hip.rotation.x = 0.9 * bell; L[s].knee.rotation.x = 2.0 * bell; L[-s].knee.rotation.x = 0.6 * bell;
+      for (const a of [-1, 1]) { L[a].sh.rotation.x = -1.2 * bell; L[a].sh.rotation.z = 0.4 * a; }
+      break;
+    case 'nutmeg': // low dip and a quick poke
+      dy -= bell * 0.22; drx = 0.3 * bell; L[s].hip.rotation.x = -1.0 * bell; L[s].knee.rotation.x = 0.2; for (const a of [-1, 1]) { L[a].knee.rotation.x = Math.max(L[a].knee.rotation.x, 0.7 * bell); L[a].sh.rotation.z = 0.5 * a; }
+      break;
+    case 'cross': { // low crossover: lean hard one way, then the other, arm sweeps across
+      const w = Math.sin(k * Math.PI * 2) * s; B.rotation.z = 0.4 * w; dy -= 0.18 * bell; PM.root.rotation.y += 0.25 * w;
+      for (const a of [-1, 1]) { L[a].knee.rotation.x = 0.7 * bell; L[a].hip.rotation.x = -0.4 * bell; L[a].hip.rotation.z = 0.25 * a * bell; }
+      L[-1].sh.rotation.x = -0.6 * bell; L[-1].sh.rotation.z = -0.9 * w - 0.1; L[1].sh.rotation.x = -0.5 * bell; L[1].sh.rotation.z = -0.9 * w + 0.1; L[-1].el.rotation.x = -0.4; L[1].el.rotation.x = -0.4;
+      break; }
+    case 'btb': // ball goes behind the back: half twist and the arm wraps round
+      PM.root.rotation.y += Math.sin(k * Math.PI) * 0.9 * s; dy -= 0.12 * bell;
+      L[s].sh.rotation.x = 0.9 * bell; L[s].sh.rotation.z = -0.4 * s * bell; L[s].el.rotation.x = -1.2 * bell; L[-s].sh.rotation.x = -0.6 * bell; L[-s].sh.rotation.z = 0.5 * -s;
+      for (const a of [-1, 1]) L[a].knee.rotation.x = 0.5 * bell;
+      break;
+    case 'btl': // wide stance, ball dribbled through the legs
+      dy -= 0.3 * bell; drx = 0.25 * bell;
+      for (const a of [-1, 1]) { L[a].hip.rotation.z = 0.45 * a * bell; L[a].knee.rotation.x = 0.8 * bell; L[a].hip.rotation.x = -0.5 * bell; }
+      { const w = Math.sin(k * Math.PI * 2); L[-1].sh.rotation.x = -0.4 - 0.5 * bell; L[-1].sh.rotation.z = 0.3 * w; L[1].sh.rotation.x = -0.4 - 0.5 * bell; L[1].sh.rotation.z = 0.3 * w; }
+      break;
+  }
+  B.position.y += dy; B.rotation.x += drx; SKA.ly = dy; SKA.lrx = drx;
+}
+{ const _ap = animatePlayer; animatePlayer = function (dt) { if (PM && PM.body) { PM.body.position.y -= SKA.ly; PM.body.rotation.x -= SKA.lrx; SKA.ly = SKA.lrx = 0; } _ap(dt); try { skaApply(dt); } catch (e) { SKA.type = null; } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { SKA, skaStartFrom }); }, 1500);
 }
 </script>
 </body></html>
