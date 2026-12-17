@@ -2954,10 +2954,10 @@ function updatePlayer(dt) {
   } else {
     let mx = lock ? 0 : (kd('KeyD') || kd('ArrowRight') ? 1 : 0) - (kd('KeyA') || kd('ArrowLeft') ? 1 : 0);
     let my = lock ? 0 : (kd('KeyW') || kd('ArrowUp') ? 1 : 0) - (kd('KeyS') || kd('ArrowDown') ? 1 : 0);
-    const inPool = P.x > POOL.x0 && P.x < POOL.x1 && P.z > POOL.z0 && P.z < POOL.z1 && P.y < POOL.wy - 0.4 && P.y > -4;
+    const wpWY = wpWaterAt(P.x, P.z, P.y), inPool = (P.x > POOL.x0 && P.x < POOL.x1 && P.z > POOL.z0 && P.z < POOL.z1 && P.y < POOL.wy - 0.4 && P.y > -4) || (wpWY != null && P.y < wpWY - 0.4);
     P.swimOut = Math.max(0, (P.swimOut || 0) - dt);
     const inSea = !inPool && !P.car && P.x > 332 && P.y < WATER_Y - 0.4 && P.y > -14;
-    P.swim = (inPool || inSea) && P.swimOut <= 0; P.swimWY = inSea ? WATER_Y : POOL.wy;
+    P.swim = (inPool || inSea) && P.swimOut <= 0; P.swimWY = inSea ? WATER_Y : wpWY != null ? wpWY : POOL.wy;
     const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw), rx = -fz, rz = fx;
     let wx = fx * my + rx * mx, wz = fz * my + rz * mx; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
     const shiftK = kd('ShiftLeft') || kd('ShiftRight');
@@ -9383,7 +9383,7 @@ function splFrame(dt) {
   SPL.pts.geometry.attributes.position.needsUpdate = true;
   for (const r of SPL.rings) { if (r.t >= 1) continue; r.t = Math.min(1, r.t + dt / 1.3); const s = r.s * (0.35 + r.t * 1.1); r.m.scale.set(s, 1, s); r.m.material.opacity = (1 - r.t) * 0.32; if (r.t >= 1) r.m.visible = false; }
   // underwater tint when the camera dips under the pool surface
-  const cp = camera.position, under = (cp.y < POOL.wy - 0.02 && cp.x > POOL.x0 && cp.x < POOL.x1 && cp.z > POOL.z0 && cp.z < POOL.z1 && cp.y > DEEP.fl - 1) || (cp.x > 332 && cp.y < WATER_Y - 0.05 && cp.y > -15);
+  const cp = camera.position, under = (cp.y < POOL.wy - 0.02 && cp.x > POOL.x0 && cp.x < POOL.x1 && cp.z > POOL.z0 && cp.z < POOL.z1 && cp.y > DEEP.fl - 1) || (cp.x > 332 && cp.y < WATER_Y - 0.05 && cp.y > -15) || (typeof wpWaterAt === 'function' && cp.y < WP.WY - 0.02 && wpWaterAt(cp.x, cp.z, cp.y) != null);
   SPL.uw.style.opacity = under ? '1' : '0';
 }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); splFrame(dt); }; }
@@ -12230,6 +12230,163 @@ function rideEnd(msg) {
   return _od.apply(this, arguments);
 }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { RIDE, rideStart, rideEnd }); }, 1500);
+// ================= SPLASH BAY: a waterpark island off the beach, with three rideable slides, a wave pool and a splash pad =================
+// Walk the boardwalk from the sand (z ≈ 135) out to the island. Climb the tower, pick a slide and press E.
+const WP = {
+  X0: 348, X1: 428, Z0: 92, Z1: 178, Y: 1.2, WY: 0.95, FL: -1.0,
+  pools: [{ x0: 356, x1: 392, z0: 112, z1: 156, wave: true }, { x0: 400, x1: 422, z0: 100, z1: 124 }],
+  tower: { x0: 410, x1: 418, z0: 128, z1: 136, top: 15.2 },
+  slides: [], ride: null, built: false, waveGeo: null, tubes: [], jets: [], bucket: null, bucketT: 0, tipT: 0, near: false
+};
+function wpIn(p, x, z) { return x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1; }
+function wpPoolAt(x, z) { for (const p of WP.pools) if (wpIn(p, x, z)) return p; return null; }
+// water surface under the player when they're inside a waterpark pool
+function wpWaterAt(x, z, y) { if (!WP.built || x < WP.X0 || x > WP.X1 || z < WP.Z0 || z > WP.Z1) return null; const p = wpPoolAt(x, z); return p && y < WP.WY + 1 && y > WP.FL - 1 ? WP.WY : null; }
+// half-pipe slide surface swept along a curve: the curve is where the rider sits
+function wpTrough(curve, r, segs, color) {
+  const pos = [], idx = [], M = 14, up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs, p = curve.getPointAt(u), T = curve.getTangentAt(u);
+    side.crossVectors(T, up); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); n.crossVectors(side, T).normalize();
+    c.copy(p).addScaledVector(n, r);
+    for (let j = 0; j <= M; j++) { const a = j / M * Math.PI; pos.push(c.x + side.x * r * Math.cos(a) - n.x * r * Math.sin(a), c.y + side.y * r * Math.cos(a) - n.y * r * Math.sin(a), c.z + side.z * r * Math.cos(a) - n.z * r * Math.sin(a)); }
+  }
+  for (let i = 0; i < segs; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.05, side: THREE.DoubleSide })); m.castShadow = true; scene.add(m);
+  // a white rim stripe along both lips
+  const rim = []; for (let i = 0; i <= segs; i += 1) { const u = i / segs, p = curve.getPointAt(u), T = curve.getTangentAt(u); side.crossVectors(T, up).normalize(); n.crossVectors(side, T).normalize(); for (const s of [-1, 1]) rim.push(new THREE.Vector3().copy(p).addScaledVector(n, r).addScaledVector(side, s * r)); }
+  for (const s of [0, 1]) { const pts = rim.filter((_, k) => k % 2 === s); const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), segs, 0.07, 6); scene.add(new THREE.Mesh(tg, cm(0xffffff))); }
+  return m;
+}
+function wpBuild() {
+  if (WP.built) return; WP.built = true;
+  const { X0, X1, Z0, Z1, Y, WY, FL } = WP, [A, B] = WP.pools, deep = -8;
+  const body = new THREE.MeshStandardMaterial({ color: 0xf1e4c8, roughness: 0.8 }), liner = new THREE.MeshStandardMaterial({ color: 0x46c3e0, roughness: 0.35 });
+  // deck around the two pool holes (solid down to the seabed)
+  for (const [a0, b0, a1, b1] of [[X0, Z0, A.x0, Z1], [A.x1, Z0, B.x0, Z1], [B.x1, Z0, X1, Z1], [A.x0, Z0, A.x1, A.z0], [A.x0, A.z1, A.x1, Z1], [B.x0, Z0, B.x1, B.z0], [B.x0, B.z1, B.x1, Z1]]) wallBox(body, a0, deep, b0, a1, Y, b1, 4);
+  // pool floors, blue liners and coping
+  for (const p of WP.pools) {
+    wallBox(liner, p.x0, deep, p.z0, p.x1, FL, p.z1, 3);
+    for (const [a0, b0, a1, b1] of [[p.x0, p.z0, p.x0 + 0.05, p.z1], [p.x1 - 0.05, p.z0, p.x1, p.z1], [p.x0, p.z0, p.x1, p.z0 + 0.05], [p.x0, p.z1 - 0.05, p.x1, p.z1]]) bucket(liner, boxGeo(a0, FL, b0, a1, Y - 0.02, b1));
+    for (const [a0, b0, a1, b1] of [[p.x0 - 0.5, p.z0 - 0.5, p.x1 + 0.5, p.z0], [p.x0 - 0.5, p.z1, p.x1 + 0.5, p.z1 + 0.5], [p.x0 - 0.5, p.z0, p.x0, p.z1], [p.x1, p.z0, p.x1 + 0.5, p.z1]]) bucket(cm(0xffffff), boxGeo(a0, Y, b0, a1, Y + 0.04, b1));
+    // ladders out of the pool
+    for (const lz of [p.z0 + 3, p.z1 - 3]) for (let k = 0; k < 4; k++) addBox(p.x0, FL + 0.4 + k * 0.45 - 0.1, lz - 0.6, p.x0 + 0.45, FL + 0.4 + k * 0.45, lz + 0.6);
+    for (const lz of [p.z0 + 3, p.z1 - 3]) for (const s of [-0.6, 0.6]) bucket(cm(0xd6dde4), boxGeo(p.x0 + 0.05, FL, lz + s - 0.04, p.x0 + 0.13, Y + 1, lz + s + 0.04));
+  }
+  // water: the wave pool rolls, the landing pool is calm
+  { const g = new THREE.PlaneGeometry(A.x1 - A.x0, A.z1 - A.z0, 30, 36); g.rotateX(-Math.PI / 2); g.translate((A.x0 + A.x1) / 2, WY, (A.z0 + A.z1) / 2); WP.waveGeo = g; WP.waveBase = Float32Array.from(g.attributes.position.array);
+    const m = new THREE.Mesh(g, M.pool); m.receiveShadow = true; scene.add(m); }
+  { const g = new THREE.PlaneGeometry(B.x1 - B.x0, B.z1 - B.z0); g.rotateX(-Math.PI / 2); g.translate((B.x0 + B.x1) / 2, WY, (B.z0 + B.z1) / 2); scene.add(new THREE.Mesh(g, M.pool)); }
+  // floating rings in the wave pool
+  for (let i = 0; i < 9; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.24, 10, 22), cm([0xff5a7a, 0xffd166, 0x36e0d6, 0xa855f7][i % 4])); t.rotation.x = -Math.PI / 2; const o = { m: t, x: rr(A.x0 + 3, A.x1 - 3), z: rr(A.z0 + 3, A.z1 - 3), ph: rr(0, 6), vx: rr(-0.3, 0.3), vz: rr(-0.3, 0.3) }; scene.add(t); WP.tubes.push(o); }
+  // boardwalk from the sand, with steps up to the deck
+  const wood = new THREE.MeshStandardMaterial({ color: 0xb98a5a, roughness: 0.85 });
+  [[318, 322, 0.3], [322, 326, 0.6], [326, 330, 0.9], [330, X0, Y]].forEach(([a, b, h]) => wallBox(wood, a, deep, 132, b, h, 138, 3));
+  for (const z of [131.8, 138.2]) { wallBox(cm(0xffffff), 330, Y, z - 0.1, X0, Y + 1.1, z + 0.1); for (let x = 330; x <= X0; x += 3) bucket(cm(0xffffff), boxGeo(x - 0.08, deep, z - 0.08, x + 0.08, Y, z + 0.08)); }
+  // entrance arch and sign
+  for (const z of [131.6, 138.4]) wallBox(cm(0x36e0d6), X0 - 1, Y, z - 0.4, X0 - 0.2, Y + 7, z + 0.4);
+  bucket(cm(0x36e0d6), boxGeo(X0 - 1, Y + 7, 131.2, X0 - 0.2, Y + 8.2, 138.8)); bucket(NEON.pink, boxGeo(X0 - 1.05, Y + 7, 131.2, X0 - 0.98, Y + 7.08, 138.8));
+  addSign('SPLASH BAY', '#36e0d6', X0 - 1.08, Y + 9.6, 135, 12, -Math.PI / 2);
+  // railing round the island edge (gap for the boardwalk)
+  for (const [a0, b0, a1, b1] of [[X0, Z0, X1, Z0 + 0.2], [X0, Z1 - 0.2, X1, Z1], [X1 - 0.2, Z0, X1, Z1], [X0, Z0, X0 + 0.2, 131.8], [X0, 138.2, X0 + 0.2, Z1]]) { addBox(a0, Y, b0, a1, Y + 1.1, b1); bucket(cm(0xffffff), boxGeo(a0, Y + 1, b0, a1, Y + 1.1, b1)); bucket(cm(0xffffff), boxGeo(a0, Y + 0.45, b0, a1, Y + 0.52, b1)); }
+  // loungers, umbrellas and palms on the deck
+  for (let k = 0; k < 12; k++) { const x = 350.5 + (k % 2) * 2.6, z = 96 + Math.floor(k / 2) * 6.2; bucket(cm(0xffffff), boxGeo(x - 0.4, Y + 0.3, z, x + 0.4, Y + 0.42, z + 2)); bucket(cm(pick([0xff5a7a, 0x36e0d6, 0xffd166])), boxGeo(x - 0.38, Y + 0.42, z + 0.1, x + 0.38, Y + 0.48, z + 1.9));
+    if (k % 2 === 0) { const t = new THREE.ConeGeometry(1.7, 0.7, 10); t.translate(x + 1.3, Y + 2.6, z + 1); bucket(cm(pick([0xff5a7a, 0x36e0d6, 0xffd166, 0xa855f7])), t); const p = new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6); p.translate(x + 1.3, Y + 1.25, z + 1); bucket(cm(0xeeeeee), p); } }
+  for (const [x, z] of [[352, 160], [352, 172], [370, 96], [384, 96], [370, 172], [386, 172], [396, 96], [425, 96], [425, 174]]) addPalm(x, Y, z);
+  // snack hut
+  wallBox(cm(0xff8fa8), 358, Y, 166, 366, Y + 3.2, 174); bucket(cm(0xffffff), boxGeo(357.5, Y + 3.2, 165.5, 366.5, Y + 3.5, 174.5)); addSign('SNACKS', '#ffd166', 362, Y + 4.2, 165.4, 5, Math.PI);
+  INTER.push({ x: 362, y: Y, z: 164.6, r: 2.4, label: 'Buy an ice pop ($5)', fn: () => { if (payFor(5, 'Ice pop')) { try { GAME.eat && GAME.eat('snack'); } catch (e) { } toast('Ice pop! Brain freeze… worth it. 🍧', 2.5); } } });
+  // ---- slide tower ----
+  const T = WP.tower, top = T.top, steel = cm(0xe5e7eb);
+  for (const [x, z] of [[T.x0, T.z0], [T.x1, T.z0], [T.x0, T.z1], [T.x1, T.z1]]) wallBox(steel, x - 0.25, Y, z - 0.25, x + 0.25, top + 1.2, z + 0.25);
+  wallBox(cm(0xffd166), T.x0 - 0.6, top - 0.35, T.z0 - 0.6, T.x1 + 0.6, top, T.z1 + 0.6);
+  bucket(cm(0xff5a7a), boxGeo(T.x0 - 0.8, top + 3.4, T.z0 - 0.8, T.x1 + 0.8, top + 3.7, T.z1 + 0.8)); for (const [x, z] of [[T.x0, T.z0], [T.x1, T.z0], [T.x0, T.z1], [T.x1, T.z1]]) bucket(steel, boxGeo(x - 0.1, top + 1.2, z - 0.1, x + 0.1, top + 3.4, z + 0.1));
+  // top railings, leaving gaps at the three slide mouths
+  for (const [a0, b0, a1, b1] of [[T.x0 - 0.6, T.z1 + 0.4, T.x1 + 0.6, T.z1 + 0.6], [T.x0 - 0.6, T.z0 - 0.6, 409.5, T.z0 - 0.4], [411.6, T.z0 - 0.6, T.x1 + 0.6, T.z0 - 0.4], [T.x1 + 0.4, T.z0 - 0.6, T.x1 + 0.6, 131], [T.x1 + 0.4, 133, T.x1 + 0.6, T.z1 + 0.6], [T.x0 - 0.6, T.z0 - 0.6, T.x0 - 0.4, 133.6], [T.x0 - 0.6, 135.6, T.x0 - 0.4, T.z1 + 0.6]]) { addBox(a0, top, b0, a1, top + 1.1, b1); bucket(cm(0xffffff), boxGeo(a0, top + 1, b0, a1, top + 1.1, b1)); }
+  // a zig-zag staircase (for looks; E at the bottom climbs it)
+  for (let k = 0; k < 14; k++) { const yy = Y + k * (top - Y) / 14, right = Math.floor(k / 3.5) % 2 === 0; const x = right ? T.x1 + 0.4 : T.x0 - 2.4; bucket(cm(0x94a3b8), boxGeo(x, yy, T.z0 + 0.5 + (k % 4) * 1.8, x + 2, yy + 0.12, T.z0 + 1.6 + (k % 4) * 1.8)); }
+  INTER.push({ x: 414, y: Y, z: T.z1 + 1.2, r: 2.6, label: 'Climb the slide tower', fn: () => secGoTo(414, top, 132, Math.PI, 'Top of the tower! Pick a slide.') });
+  INTER.push({ x: 414, y: top, z: 135.6, r: 1.1, label: 'Take the stairs down', fn: () => secGoTo(414, Y, T.z1 + 2, 0, null) });
+  // ---- the slides ----
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const spiral = []; { const cx = 434, cz = 132, r = 8, turns = 2; for (let k = 0; k <= 40; k++) { const a = Math.PI + k / 40 * turns * Math.PI * 2; spiral.push(V(cx + Math.cos(a) * r, 14.2 - k / 40 * 9.6, cz + Math.sin(a) * r)); } }
+  const defs = [
+    { name: 'KAMIKAZE', k: 0.01, c: 0.2, color: 0xff3d5a, ix: 410.6, iz: 129.2, sub: 'the steep drop', pts: [V(410.5, 15.25, 127.4), V(410.5, 15.05, 126.2), V(410.5, 13.4, 123.8), V(410.5, 6.2, 116.4), V(410.5, 2.3, 111.2), V(410.5, 1.25, 106)] },
+    { name: 'TWISTER', k: 0.006, c: 0.05, color: 0x3b82f6, ix: 417.4, iz: 132, sub: 'the spiral', pts: [V(418.4, 15.25, 132), V(421.5, 14.9, 132), V(424.5, 14.5, 131.6), ...spiral.slice(1), V(425, 3.6, 124.5), V(421, 2.3, 117), V(416, 1.25, 112)] },
+    { name: 'RAINBOW RACER', k: 0.012, c: 0.15, color: 0xa855f7, ix: 410.6, iz: 134.6, sub: 'the bumpy one', pts: [V(409.6, 15.25, 134.6), V(406.5, 14.9, 134.6), V(401.5, 13.6, 134), V(397, 12.1, 130), V(396, 10.1, 124), V(396, 10.5, 120), V(396, 8.3, 114.5), V(396, 8.7, 110.5), V(396, 6.3, 104.5), V(397, 5, 97.5), V(401, 3.8, 94.5), V(405.5, 2.6, 97.5), V(407, 1.25, 104)] }
+  ];
+  for (const d of defs) {
+    const curve = new THREE.CatmullRomCurve3(d.pts, false, 'centripetal'), L = curve.getLength();
+    const segs = Math.round(L * 2.2); wpTrough(curve, 0.85, segs, d.color);
+    // supports every few metres
+    for (let s = 3; s < L - 2; s += 6) { const p = curve.getPointAt(s / L), gy = wpWaterAt(p.x, p.z, 0) != null ? FL : (p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1 ? Y : -6); if (p.y - gy < 1.2) continue; const g = new THREE.CylinderGeometry(0.12, 0.16, p.y - gy, 8); g.translate(p.x, (p.y + gy) / 2 - 0.1, p.z); bucket(steel, g); }
+    const sl = { name: d.name, k: d.k, c: d.c, curve, L, color: d.color, best: store.get('wpBest_' + d.name, 0) }; WP.slides.push(sl);
+    INTER.push({ x: d.ix, y: top, z: d.iz, r: 1.25, label: 'Ride ' + d.name + ' (' + d.sub + ')', fn: () => wpRide(sl) });
+    addSign(d.name, '#' + d.color.toString(16).padStart(6, '0'), d.ix + (d.ix > 414 ? 0.9 : d.iz < 132 ? 0 : -1.3), top + 2.4, d.iz + (d.iz < 132 ? -1.2 : 0), 3.6, d.ix > 414 ? -Math.PI / 2 : d.iz < 132 ? 0 : Math.PI / 2);
+  }
+  // ---- splash pad with jets and a giant tipping bucket ----
+  const P0 = { x0: 400, x1: 422, z0: 140, z1: 170 };
+  bucket(cm(0x7dd3fc), boxGeo(P0.x0, Y, P0.z0, P0.x1, Y + 0.03, P0.z1));
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = P0.x0 + 3 + i * 5.3, z = P0.z0 + 4 + j * 6; const g = new THREE.CylinderGeometry(0.2, 0.25, 0.08, 12); g.translate(x, Y + 0.05, z); bucket(cm(0xffd166), g); WP.jets.push({ x, z, ph: i * 0.7 + j * 1.3 }); }
+  { const bx = 411, bz = 164; for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) wallBox(cm(0xff5a7a), bx + dx - 0.2, Y, bz + dz - 0.2, bx + dx + 0.2, Y + 7.2, bz + dz + 0.2);
+    bucket(cm(0xffd166), boxGeo(bx - 2.6, Y + 7.2, bz - 2.6, bx + 2.6, Y + 7.5, bz + 2.6));
+    const g = new THREE.CylinderGeometry(1.6, 1.2, 1.8, 20, 1, true); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5, side: THREE.DoubleSide }));
+    const piv = new THREE.Group(); piv.position.set(bx, Y + 9.3, bz); m.position.y = 0; piv.add(m); const w = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20), M.pool); w.rotation.x = -Math.PI / 2; w.position.y = 0.4; piv.add(w); WP.bucketW = w; scene.add(piv); WP.bucket = { piv, x: bx, z: bz }; }
+  addSign('SPLASH PAD', '#ffd166', 411, Y + 3, P0.z0 - 0.5, 6, Math.PI);
+  WORLD.pois.push({ name: 'Splash Bay Waterpark', type: 'water', x: 388, z: 135, star: true }); Object.assign(POICOL, { water: '#36e0d6' }); Object.assign(POILET, { water: 'W' });
+}
+{ const _bj = buildJobs; buildJobs = function () { _bj(); wpBuild(); }; }
+// ---------- riding a slide ----------
+function wpRide(sl) {
+  const P = PLAYER; if (WP.ride || P.car) return;
+  try { selectWeapon(0); } catch (e) { }
+  WP.ride = { sl, s: 0.4, v: 3.5, t: 0, top: 0, last: null }; P.vx = P.vz = P.vy = 0; P.slide = 0; P.swim = false;
+  playAct('sit', 1e9);
+  try { sfxNoise(0.5, 900, 'bandpass', 0.25, 2400); } catch (e) { }
+}
+function wpRideStep(dt) {
+  const R = WP.ride, P = PLAYER, sl = R.sl; R.t += dt;
+  const u = clamp(R.s / sl.L, 0, 1), T = sl.curve.getTangentAt(u);
+  R.v += (-9.8 * T.y - sl.k * R.v * R.v - sl.c) * dt; R.v = Math.max(R.v, 3); R.top = Math.max(R.top, R.v);
+  R.s += R.v * dt;
+  const p = sl.curve.getPointAt(clamp(R.s / sl.L, 0, 1)), T2 = sl.curve.getTangentAt(clamp(R.s / sl.L, 0, 1));
+  P.x = p.x; P.y = p.y + 0.05; P.z = p.z; P.h = Math.atan2(T2.x, T2.z); P.vx = P.vz = P.vy = 0; P.ground = false; P.spd = 0;
+  CAM.yaw = angLerp(CAM.yaw, P.h, 1 - Math.exp(-4 * dt)); CAM.pitch = damp(CAM.pitch, 0.32, 3, dt); CAM.idle = 0;
+  if (Math.random() < dt * 6) { const s = Math.random() < 0.5 ? -1 : 1; splDrop(p.x - T2.z * 0.5 * s, p.y + 0.1, p.z + T2.x * 0.5 * s, -T2.x * 2 + rr(-0.6, 0.6), rr(1, 2.4), -T2.z * 2 + rr(-0.6, 0.6), 0.5); }
+  if (R.s >= sl.L) {
+    WP.ride = null; ACT.on = false; ACT.type = null; stopProps();
+    P.vx = T2.x * R.v * 0.6; P.vz = T2.z * R.v * 0.6; P.vy = Math.min(0, T2.y * R.v); P.y = WP.WY + 0.2;
+    swimSplash(P.x, P.z, 1.5, WP.WY); GAME.sshake = 0.25;
+    const kmh = Math.round(R.top * 3.6), best = kmh > sl.best; if (best) { sl.best = kmh; store.set('wpBest_' + sl.name, kmh); }
+    toast('SPLASH! 💦 ' + sl.name + ' · top speed ' + kmh + ' km/h · ' + R.t.toFixed(1) + ' s' + (best ? ' · NEW BEST!' : ''), 3.2);
+    try { sfxNoise(0.6, 500, 'lowpass', 0.4); } catch (e) { }
+  }
+}
+{ const _up = updatePlayer; updatePlayer = function (dt) { if (WP.ride) { wpRideStep(dt); return; } return _up(dt); }; }
+// ---------- living water: waves, floating rings, jets and the bucket ----------
+function wpFrame(dt) {
+  if (!WP.built) return; const P = PLAYER, t = GAME.t;
+  WP.near = Math.abs(P.x - 388) < 140 && Math.abs(P.z - 135) < 140; if (!WP.near) return;
+  { const g = WP.waveGeo, a = g.attributes.position.array, b = WP.waveBase; for (let i = 0; i < a.length; i += 3) a[i + 1] = b[i + 1] + Math.sin(b[i + 2] * 0.45 - t * 1.6) * 0.09 + Math.sin(b[i] * 0.3 + t * 0.9) * 0.04; g.attributes.position.needsUpdate = true; }
+  const A = WP.pools[0];
+  for (const o of WP.tubes) { o.x += o.vx * dt; o.z += o.vz * dt; if (o.x < A.x0 + 1.2 || o.x > A.x1 - 1.2) o.vx *= -1; if (o.z < A.z0 + 1.2 || o.z > A.z1 - 1.2) o.vz *= -1; o.x = clamp(o.x, A.x0 + 1.2, A.x1 - 1.2); o.z = clamp(o.z, A.z0 + 1.2, A.z1 - 1.2);
+    if (Math.hypot(P.x - o.x, P.z - o.z) < 1.2 && P.swim) { o.vx += (o.x - P.x) * dt * 2; o.vz += (o.z - P.z) * dt * 2; }
+    o.m.position.set(o.x, WP.WY + 0.08 + Math.sin(o.z * 0.45 - t * 1.6) * 0.09, o.z); o.m.rotation.z += dt * 0.2; }
+  if (Math.hypot(P.x - 411, P.z - 155) > 70) return;
+  splBuild();
+  for (const j of WP.jets) { const on = Math.sin(t * 1.3 + j.ph) > -0.2; if (on && Math.random() < dt * 14) splDrop(j.x + rr(-0.1, 0.1), WP.Y + 0.1, j.z + rr(-0.1, 0.1), rr(-0.5, 0.5), rr(5.5, 7.5), rr(-0.5, 0.5), 1.4); }
+  // the bucket fills for 20 s, tips, and dumps on whoever's underneath
+  const Bk = WP.bucket; WP.bucketT += dt;
+  if (WP.tipT > 0) { WP.tipT -= dt; Bk.piv.rotation.x = Math.sin(clamp((3 - WP.tipT) / 0.5, 0, 1) * Math.PI / 2) * 2.1 * (WP.tipT > 0.6 ? 1 : WP.tipT / 0.6);
+    if (WP.tipT > 1.6) for (let i = 0; i < 10; i++) splDrop(Bk.x + rr(-1.4, 1.4), WP.Y + 8.6, Bk.z + 1.6 + rr(-0.6, 0.6), rr(-1.2, 1.2), rr(-1, 1), rr(0.2, 1.8), 1.3);
+    if (WP.tipT <= 1.6 && !WP.hit) { WP.hit = true; if (Math.hypot(P.x - Bk.x, P.z - Bk.z - 2) < 4 && Math.abs(P.y - WP.Y) < 2) { toast('SPLASHED! 💦 The big bucket got you!', 2.2); GAME.sshake = 0.3; } } }
+  else { Bk.piv.rotation.x = 0; WP.bucketW.position.y = -0.8 + clamp(WP.bucketT / 20, 0, 1) * 1.2; if (WP.bucketT > 20) { WP.bucketT = 0; WP.tipT = 3; WP.hit = false; if (Math.hypot(P.x - Bk.x, P.z - Bk.z) < 20) toast('The bucket is tipping! 🪣', 1.5); try { sfxNoise(1.2, 700, 'lowpass', 0.3); } catch (e) { } } }
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { wpFrame(dt); } catch (e) { if (!WP.err) { WP.err = String(e && e.stack || e); console.warn(WP.err); } } }; }
+// splashes and floating things know about the pools too
+{ const _wa = waterAt; waterAt = function (x, z, y) { const w = wpWaterAt(x, z, y == null ? 0 : y); return w != null ? w : _wa(x, z, y); }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WP, wpRide, wpWaterAt }); }, 1500);
 }
 </script>
 </body></html>
