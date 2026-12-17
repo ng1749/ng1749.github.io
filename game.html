@@ -12270,9 +12270,11 @@ function wpBuild() {
     wallBox(liner, p.x0, deep, p.z0, p.x1, FL, p.z1, 3);
     for (const [a0, b0, a1, b1] of [[p.x0, p.z0, p.x0 + 0.05, p.z1], [p.x1 - 0.05, p.z0, p.x1, p.z1], [p.x0, p.z0, p.x1, p.z0 + 0.05], [p.x0, p.z1 - 0.05, p.x1, p.z1]]) bucket(liner, boxGeo(a0, FL, b0, a1, Y - 0.02, b1));
     for (const [a0, b0, a1, b1] of [[p.x0 - 0.5, p.z0 - 0.5, p.x1 + 0.5, p.z0], [p.x0 - 0.5, p.z1, p.x1 + 0.5, p.z1 + 0.5], [p.x0 - 0.5, p.z0, p.x0, p.z1], [p.x1, p.z0, p.x1 + 0.5, p.z1]]) bucket(cm(0xffffff), boxGeo(a0, Y, b0, a1, Y + 0.04, b1));
-    // ladders out of the pool
-    for (const lz of [p.z0 + 3, p.z1 - 3]) for (let k = 0; k < 4; k++) addBox(p.x0, FL + 0.4 + k * 0.45 - 0.1, lz - 0.6, p.x0 + 0.45, FL + 0.4 + k * 0.45, lz + 0.6);
-    for (const lz of [p.z0 + 3, p.z1 - 3]) for (const s of [-0.6, 0.6]) bucket(cm(0xd6dde4), boxGeo(p.x0 + 0.05, FL, lz + s - 0.04, p.x0 + 0.13, Y + 1, lz + s + 0.04));
+    // real stairs out of the pool: wide white steps in two corners, each low enough to walk up from the water
+    for (const [sx, dir] of [[p.x0, 1], [p.x1, -1]]) { const z0 = p.z0 + 2, z1 = p.z0 + 5, n = 8, hgt = (Y - FL) / n;
+      for (let k = 0; k < n; k++) { const top = FL + hgt * (k + 1), xa = sx + dir * (n - 1 - k) * 0.55, xb = sx + dir * (n - k) * 0.55, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
+        wallBox(cm(0xffffff), x0, FL, z0, x1, top, z1, 2); bucket(cm(0x36e0d6), boxGeo(x0, top, z0, x1, top + 0.02, z0 + 0.12)); }
+      for (const z of [z0 - 0.06, z1 + 0.06]) { const g = new THREE.CylinderGeometry(0.04, 0.04, Math.hypot(n * 0.55, Y - FL), 8); g.rotateZ(dir * Math.atan2(n * 0.55, Y - FL)); g.translate(sx + dir * n * 0.55 / 2, (FL + Y) / 2 + 0.9, z); bucket(cm(0xd6dde4), g); } }
   }
   // water: the wave pool rolls, the landing pool is calm
   { const g = new THREE.PlaneGeometry(A.x1 - A.x0, A.z1 - A.z0, 30, 36); g.rotateX(-Math.PI / 2); g.translate((A.x0 + A.x1) / 2, WY, (A.z0 + A.z1) / 2); WP.waveGeo = g; WP.waveBase = Float32Array.from(g.attributes.position.array);
