@@ -11970,8 +11970,8 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GR,
 { const st = document.createElement('style'); st.textContent = '#wheel .wptr{background:conic-gradient(from -32deg,rgba(255,60,80,.22) 0 64deg,transparent 64deg 360deg)}#wheel .wptr::before,#wheel .wptr::after{background:conic-gradient(from -32deg,#ff2d4a 0 64deg,transparent 64deg 360deg)}'; document.head.appendChild(st); }
 // ---------- center dot crosshair: a small, slightly see-through white dot while you're playing ----------
 { const d = document.createElement('div'); d.id = 'cdot';
-  d.style.cssText = 'position:fixed;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%);opacity:.45;pointer-events:none;z-index:40;display:none';
-  { const st = document.createElement('style'); st.textContent = '#cdot:before,#cdot:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}#cdot:before{left:10px;top:0;width:2px;height:22px}#cdot:after{top:10px;left:0;height:2px;width:22px}'; document.head.appendChild(st); }
+  d.style.cssText = 'position:fixed;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);opacity:.45;pointer-events:none;z-index:40;display:none';
+  { const st = document.createElement('style'); st.textContent = '#cdot:before,#cdot:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}#cdot:before{left:5px;top:0;width:2px;height:12px}#cdot:after{top:5px;left:0;height:2px;width:12px}'; document.head.appendChild(st); }
   document.body.appendChild(d);
   const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const on = GAME.running && !GAME.modal && !PHONE.open && !(typeof WHEEL !== 'undefined' && WHEEL.open) && $('cross').hidden; const v = on ? 'block' : 'none'; if (d.style.display !== v) d.style.display = v; }; }
 
