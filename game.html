@@ -12446,6 +12446,104 @@ function skaApply(dt) {
 }
 { const _ap = animatePlayer; animatePlayer = function (dt) { if (PM && PM.body) { PM.body.position.y -= SKA.ly; PM.body.rotation.x -= SKA.lrx; SKA.ly = SKA.lrx = 0; } _ap(dt); try { skaApply(dt); } catch (e) { SKA.type = null; } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { SKA, skaStartFrom }); }, 1500);
+// ================= Wallrunning + jail fines that scale with your stars + turning yourself in =================
+// ---------- jail ----------
+const JAILFINE = [250, 5000, 25000, 100000, 500000, 2500000];
+function jailFine(stars) { return JAILFINE[clamp(stars | 0, 0, 5)]; }
+{ const _gj = goToJail; goToJail = function () { const st = WANT.stars | 0, fine = jailFine(st); JAIL.lastFine = fine; JAIL.lastStars = st; const r = _gj.apply(this, arguments); if (fine > 250) addMoney(-(fine - 250), 'Fine (' + st + '★)'); return r; }; }
+GAME.busted = () => endScene('BUSTED', '#36e0d6', () => { goToJail(); toast('Arrested with ' + JAIL.lastStars + ' star' + (JAIL.lastStars === 1 ? '' : 's') + '. You paid a $' + JAIL.lastFine.toLocaleString('en-US') + ' fine and are held at Coralina PD.', 5); });
+// walk into the cell yourself while the cops are after you
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const P = PLAYER;
+  if (WANT.stars > 0 && !JAIL.active && !GAME.ending && !P.car && P.x > -200 && P.x < -192.3 && P.z > -5.8 && P.z < 5.8 && P.y < 2) {
+    goToJail(); const b = $('big');
+    toast('wow i guess you did your job yourself, goooood boyyyyy 🐶  (fine: $' + JAIL.lastFine.toLocaleString('en-US') + ')', 6);
+    try { AUDIO.ding && AUDIO.ding(); } catch (e) { } void b;
+  } }; }
+// hitting five stars
+{ let prev = 0; const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const st = WANT.stars | 0;
+  if (st >= 5 && prev < 5 && !JAIL.active) { const b = $('big'); toast('astaghfirullah bro calm down daaaammm 😭', 4.5); GAME.sshake = 0.4;
+    if (b && b.hidden) { b.hidden = false; b.style.color = '#ff3d5a'; b.style.fontSize = 'clamp(22px,4vw,44px)'; b.textContent = 'astaghfirullah bro calm down daaaammm'; setTimeout(() => { if (!JAIL.active && b.textContent.startsWith('astagh')) { b.hidden = true; b.style.fontSize = ''; } }, 3000); } }
+  prev = st; }; }
+// ---------- wallrunning ----------
+// Jump next to a wall while running forward (hold W): you run along it for up to ~1.7 s. Space kicks off the wall.
+const WR = { on: false, t: 0, side: 0, nx: 0, nz: 0, dx: 0, dz: 0, cd: 0, lastSide: 0, told: false, tilt: 0 };
+function wrSolid(x, z, y) { const a = query(x, z, x, z); for (const b of a) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y0 <= y && b.y1 >= y) return true; return false; }
+function wrWall(P, dx, dz, s) { const sx = dz * s, sz = -dx * s, y = P.y + 1.0; // s=+1: wall on the left of travel? (sx,sz) is the probe direction
+  if (!wrSolid(P.x + sx * 1.05, P.z + sz * 1.05, y) || !wrSolid(P.x + sx * 1.05, P.z + sz * 1.05, y + 0.6)) return false;
+  return !wrSolid(P.x + dx * 0.7, P.z + dz * 0.7, y); }
+function wrCan(P) { return !P.ground && !P.swim && !P.car && !P.chute && !P.skate && !(P.down > 0) && !ACT.on && !ANIM.on && !JAIL.active && !(typeof WP !== 'undefined' && WP.ride) && !(typeof GR !== 'undefined' && GR.mode); }
+function wrStop(cd) { WR.on = false; WR.cd = cd == null ? 0.25 : cd; }
+{ const _up = updatePlayer; updatePlayer = function (dt) {
+  const P = PLAYER; WR.cd = Math.max(0, WR.cd - dt);
+  const jumpOff = WR.on && tap('Space');
+  _up(dt);
+  if (P.ground) { WR.lastSide = 0; if (WR.on) wrStop(0); return; }
+  const fwd = kd('KeyW') || kd('ArrowUp') || WR.testFwd, sp = Math.hypot(P.vx, P.vz);
+  if (WR.on) {
+    WR.t += dt;
+    if (jumpOff) { P.vx = WR.dx * Math.max(sp, 8) + WR.nx * 6.5; P.vz = WR.dz * Math.max(sp, 8) + WR.nz * 6.5; P.vy = 7.2; WR.lastSide = WR.side; wrStop(0.2); try { AUDIO.whoosh(); } catch (e) { } return; }
+    if (!wrCan(P) || !fwd || WR.t > 1.7 || !wrWall(P, WR.dx, WR.dz, WR.side)) { WR.lastSide = WR.side; wrStop(); return; }
+    const v = Math.max(8.5, sp); P.vx = WR.dx * v - WR.nx * 0.8; P.vz = WR.dz * v - WR.nz * 0.8;
+    P.vy = WR.t < 1.1 ? Math.max(P.vy, 0.6 - WR.t * 0.8) : Math.min(P.vy, -1.5); P.h = Math.atan2(WR.dx, WR.dz);
+    return;
+  }
+  if (WR.cd > 0 || !wrCan(P) || !fwd || sp < 4.2 || P.vy > 6) return;
+  const dx = P.vx / sp, dz = P.vz / sp;
+  for (const s of [1, -1]) { if (s === WR.lastSide) continue; if (wrWall(P, dx, dz, s)) {
+    WR.on = true; WR.t = 0; WR.side = s; WR.dx = dx; WR.dz = dz; WR.nx = -dz * s; WR.nz = dx * s; P.vy = Math.max(P.vy, 2.2);
+    if (!WR.told) { WR.told = true; toast('Wallrun! Keep holding W · Space to kick off the wall', 2.5); } try { AUDIO.whoosh(); } catch (e) { } break; } }
+}; }
+{ const _ap = animatePlayer; animatePlayer = function (dt) { const P = PLAYER;
+  if (WR.on) { const g = P.ground, s = P.spd; P.ground = true; P.spd = Math.max(s || 0, 8); _ap(dt); P.ground = g; P.spd = s; } else _ap(dt);
+  WR.tilt = damp(WR.tilt, WR.on ? 0.45 * WR.side : 0, 10, dt); if (Math.abs(WR.tilt) > 0.005) PM.root.rotation.z = WR.tilt; else PM.root.rotation.z = 0;
+}; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WR, jailFine, wrWall }); }, 1500);
+// ================= Multiplayer PvP: guns and punches can kill other players =================
+// Pistol 34 (headshot x2), SMG 12 (headshot x2), punch 8. At 0 health the player is wasted like any other death.
+const PVP = { kills: 0, lastBy: null };
+function pvpName(id) { return (MP.names && MP.names[id]) || (MP.remotes.get(id) || {}).name || 'someone'; }
+function pvpDie(byId, how) {
+  const P = PLAYER; if (GAME.ending) return; P.health = 0; PVP.lastBy = byId;
+  const kn = pvpName(byId);
+  mpSend({ t: 'kfeed', from: MP.id, k: byId, v: MP.id, how });
+  toast('you got killed by ' + kn + ' 💀', 4);
+  GAME.wasted();
+}
+{ const _f = fire; fire = function () {
+  _f.apply(this, arguments);
+  if (!MP.on || !MP.remotes.size) return;
+  const P = PLAYER, w = P.weapon; camera.getWorldDirection(_ray); _ro.copy(camera.position);
+  let best = rayCast(_ro.x, _ro.y, _ro.z, _ray.x, _ray.y, _ray.z, 140, false), hit = null, head = false;
+  for (const r of MP.remotes.values()) { if (r.tgt.c || r.dead) continue; const S = r.S;
+    const th = rayPoint(S.x, S.y + 1.62, S.z, 0.22), tb = Math.min(rayPoint(S.x, S.y + 1.15, S.z, 0.42), rayPoint(S.x, S.y + 0.6, S.z, 0.38));
+    const t = Math.min(th, tb); if (t < best) { best = t; hit = r; head = th <= tb; } }
+  if (!hit) return;
+  const dmg = (w === 2 ? 12 : 34) * (head ? 2 : 1);
+  bloodFX(_ro.x + _ray.x * best, _ro.y + _ray.y * best, _ro.z + _ray.z * best, _ray.x, _ray.z, head ? 16 : 10);
+  mpSend({ t: 'dmg', to: hit.id, from: MP.id, a: dmg, h: head ? 1 : 0, w });
+  if (head) toast('headshot! 🎯', 0.8);
+}; }
+{ const _od = mpOnData; mpOnData = function (d, conn) {
+  if (d && (d.t === 'dmg' || d.t === 'kfeed')) {
+    if (d.t === 'kfeed') {
+      if (d.k === MP.id) { PVP.kills++; toast('you killed ' + pvpName(d.v) + ' 💀 (kills: ' + PVP.kills + ')', 3.5); }
+      else if (d.v !== MP.id) toast(pvpName(d.k) + ' killed ' + pvpName(d.v) + ' 💀', 3);
+      const r = MP.remotes.get(d.v); if (r) { r.dead = 3; }
+      if (MP.host) mpSend(d, conn && conn.peer); return;
+    }
+    if (d.to !== MP.id) { if (MP.host) mpSend(d, conn && conn.peer); return; }
+    const P = PLAYER; if (GAME.ending || JAIL.active || P.car) return;
+    P.health -= d.a; GAME.hurtFlash = 0.35; GAME.sshake = 0.2;
+    if (P.health <= 0) pvpDie(d.from, d.w === 2 ? 'smg' : 'pistol');
+    return;
+  }
+  // punches: the original never knocks you out; now the last hit kills
+  if (d && d.t === 'hit' && d.to === MP.id) { const before = PLAYER.health; const r = _od.apply(this, arguments); if (before <= 8 && !GAME.ending && !JAIL.active) pvpDie(d.from, 'punch'); return r; }
+  return _od.apply(this, arguments);
+}; }
+// a killed friend can't be shot again while they respawn
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (!MP.on) return; for (const r of MP.remotes.values()) if (r.dead > 0) r.dead -= dt; }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { PVP, pvpDie, fire }); }, 1500);
 }
 </script>
 </body></html>
