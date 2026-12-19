@@ -3250,7 +3250,7 @@ function updateCamera(dt) {
     if (P.weapon === 1 || P.weapon === 2) { dist = Math.min(dist, 2.6); const rx = -Math.cos(CAM.yaw), rz = Math.sin(CAM.yaw); tx += rx * 0.55; tz += rz * 0.55; ty += 0.1; }
     { const want = FK.on ? 0.85 : SPORT.held ? 0.45 : 0; CAM.sh = damp(CAM.sh || 0, want, 6, dt); if (CAM.sh > 0.01) { tx += -Math.cos(CAM.yaw) * CAM.sh; tz += Math.sin(CAM.yaw) * CAM.sh; ty += CAM.sh * 0.35; } }
     if (ANIM.on && ANIM.car) { tx = lerp(tx, ANIM.car.x, 0.5); tz = lerp(tz, ANIM.car.z, 0.5); dist = 5.2; }
-    camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 52 : 62 + clamp((P.spd - 3.6) / 4, 0, 1) * 9 + clamp((P.spd - 8) / 4, 0, 1) * 4 + (P.slide > 0 ? 4 : 0) + (P.chute ? 8 : 0), P.spd > 4 ? 3 : 2.2, dt);
+    camera.fov = damp(camera.fov, P.weapon === 1 || P.weapon === 2 ? 52 : (fpActive() ? 62 : 74) + clamp((P.spd - 3.6) / 4, 0, 1) * 9 + clamp((P.spd - 8) / 4, 0, 1) * 4 + (P.slide > 0 ? 4 : 0) + (P.chute ? 8 : 0), P.spd > 4 ? 3 : 2.2, dt);
   }
   camera.updateProjectionMatrix();
   CAM.dist = damp(CAM.dist, dist, 4, dt);
@@ -10118,7 +10118,7 @@ function fpHeadParts() {
 }
 function fpActive() {
   const P = PLAYER;
-  return SET.fp && !P.car && !(ANIM && ANIM.on) && !ELEV.riding && !GAME.ending && !(BW.on && (BW.state === 'roll' || BW.state === 'wait'));
+  return SET.fp && !P.car && !(ANIM && ANIM.on) && !ELEV.riding && !GAME.ending;
 }
 { const _uc = updateCamera; updateCamera = function (dt) {
   _uc(dt);
@@ -11973,7 +11973,7 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GR,
   d.style.cssText = 'position:fixed;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);opacity:.45;pointer-events:none;z-index:40;display:none';
   { const st = document.createElement('style'); st.textContent = '#cdot:before,#cdot:after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}#cdot:before{left:5px;top:0;width:2px;height:12px}#cdot:after{top:5px;left:0;height:2px;width:12px}'; document.head.appendChild(st); }
   document.body.appendChild(d);
-  const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const on = GAME.running && !GAME.modal && !PHONE.open && !(typeof WHEEL !== 'undefined' && WHEEL.open) && $('cross').hidden; const v = on ? 'block' : 'none'; if (d.style.display !== v) d.style.display = v; }; }
+  const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const on = GAME.running && !GAME.modal && !PHONE.open && !(typeof WHEEL !== 'undefined' && WHEEL.open) && $('cross').hidden && fpActive(); const v = on ? 'block' : 'none'; if (d.style.display !== v) d.style.display = v; }; }
 
 // ---------- the hook in your hand when Grapple is equipped ----------
 function grHandModel() {
@@ -12518,7 +12518,7 @@ function pvpDie(byId, how) {
     const th = rayPoint(S.x, S.y + 1.62, S.z, 0.22), tb = Math.min(rayPoint(S.x, S.y + 1.15, S.z, 0.42), rayPoint(S.x, S.y + 0.6, S.z, 0.38));
     const t = Math.min(th, tb); if (t < best) { best = t; hit = r; head = th <= tb; } }
   if (!hit) return;
-  const dmg = (w === 2 ? 12 : 34) * (head ? 2 : 1);
+  const dmg = (typeof gunCur === 'function' ? gunCur(w).dmg : (w === 2 ? 12 : 34)) * (head ? 2 : 1);
   bloodFX(_ro.x + _ray.x * best, _ro.y + _ray.y * best, _ro.z + _ray.z * best, _ray.x, _ray.z, head ? 16 : 10);
   mpSend({ t: 'dmg', to: hit.id, from: MP.id, a: dmg, h: head ? 1 : 0, w });
   if (head) toast('headshot! 🎯', 0.8);
@@ -12544,6 +12544,120 @@ function pvpDie(byId, how) {
 // a killed friend can't be shot again while they respawn
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (!MP.on) return; for (const r of MP.remotes.values()) if (r.dead > 0) r.dead -= dt; }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { PVP, pvpDie, fire }); }, 1500);
+// ================= Shop sections (clothes, guns, cars), buyable guns and cars, starter car, tutorial for new players, camera defaults =================
+// A brand-new player is someone with no saved money and no saved garage when the page loads.
+const NEWP = store.get('money', null) == null && !store.get('garage', null) && !store.get('tutSeen', null);
+// ---------- first person by default (stomach pushed back); bowling uses third person, then puts your view back ----------
+if (SET.fp === undefined) { SET.fp = true; if (!SET.fpBelly) SET.fpBelly = 'back'; try { saveSettings(); } catch (e) { } const cb = $('fpmode'); if (cb) cb.checked = true; }
+const BWV = { saved: null };
+function bwvSet(v) { SET.fp = v; const cb = $('fpmode'); if (cb) cb.checked = v; }
+{ const _bs = bwStart; bwStart = function () { const was = SET.fp; const r = _bs.apply(this, arguments); if (BW.on && BWV.saved == null) { BWV.saved = !!was; bwvSet(false); } return r; }; }
+{ const _be = bwEnd; bwEnd = function () { const r = _be.apply(this, arguments); if (BWV.saved != null) { bwvSet(BWV.saved); BWV.saved = null; } return r; }; }
+// ---------- more clothes ----------
+OUTFITS.push(
+  { name: 'Street hoodie', price: 800, shirt: '#374151', pants: '#111827', shoes: '#f5f5f5', hair: '#151515', skin: '#c68e63', cap: '#ef4444' },
+  { name: 'Football kit', price: 1100, shirt: '#2563eb', pants: '#ffffff', shoes: '#111111', hair: '#1b1410', skin: '#8a5636' },
+  { name: 'Hoops jersey', price: 1300, shirt: '#f97316', pants: '#111827', shoes: '#ffffff', hair: '#151515', skin: '#5e3a22', cap: '#f97316' },
+  { name: 'Desert thobe', price: 2000, shirt: '#f8fafc', pants: '#f8fafc', shoes: '#a16207', hair: '#151515', skin: '#c68e63' },
+  { name: 'Camo cargo', price: 2200, shirt: '#4d5a2e', pants: '#6b5b3a', shoes: '#3f2e1d', hair: '#1b1410', skin: '#d9a27a', cap: '#4d5a2e' },
+  { name: 'Neon racer', price: 4000, shirt: '#22d3ee', pants: '#a855f7', shoes: '#22d3ee', hair: '#151515', skin: '#f1c7a5', glasses: 1 },
+  { name: 'Black tux', price: 8000, shirt: '#0b0f17', pants: '#0b0f17', shoes: '#0b0f17', hair: '#151515', skin: '#d9a27a', glasses: 1 },
+  { name: 'Diamond drip', price: 25000, shirt: '#bfe9ff', pants: '#e0f2fe', shoes: '#ffffff', hair: '#e5e7eb', skin: '#8a5636', cap: '#bfe9ff', glasses: 1 }
+);
+// ---------- guns ----------
+const GUNS = [
+  { id: 'pistol', name: 'Pistol', slot: 1, price: 0, rate: 0.28, dmg: 34, col: 0x1f2937, sc: 1 },
+  { id: 'revolver', name: 'Revolver', slot: 1, price: 3000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
+  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 8000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
+  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 15000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
+  { id: 'smg', name: 'SMG', slot: 2, price: 0, rate: 0.09, dmg: 12, col: 0x1f2937, sc: 1 },
+  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 12000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
+  { id: 'minigun', name: 'Minigun', slot: 2, price: 60000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
+];
+const GUN = { own: store.get('gunsOwned', ['pistol', 'smg']), sel: Object.assign({ 1: 'pistol', 2: 'smg' }, store.get('gunSel', {})), fired: false };
+function gunById(id) { return GUNS.find(g => g.id === id); }
+function gunCur(slot) { return gunById(GUN.sel[slot]) || GUNS[slot === 2 ? 4 : 0]; }
+function gunApply() {
+  if (!PM || !PM.pistol) return;
+  for (const [slot, mesh] of [[1, PM.pistol], [2, PM.smg]]) { const g = gunCur(slot); if (!mesh.userData.own) { mesh.material = mesh.material.clone(); mesh.userData.own = 1; } mesh.material.color.setHex(g.col); mesh.material.metalness = g.id === 'hawk' ? 0.8 : 0.3; mesh.scale.setScalar(g.sc); }
+  WEAP[1].name = gunCur(1).name; WEAP[2].name = gunCur(2).name;
+}
+{ const _f = fire; fire = function () {
+  const g = gunCur(PLAYER.weapon === 2 ? 2 : 1);
+  if (g.pellets) { const q = camera.quaternion.clone(); for (let i = 0; i < g.pellets; i++) { camera.rotateX(rr(-0.06, 0.06)); camera.rotateY(rr(-0.06, 0.06)); camera.updateMatrixWorld(); _f.apply(this, arguments); camera.quaternion.copy(q); camera.updateMatrixWorld(); } }
+  else _f.apply(this, arguments);
+  GUN.fired = true;
+}; }
+{ const _uw = updateWeapons; updateWeapons = function (dt) { if (GUN.fired) { GUN.fired = false; fireCd = gunCur(PLAYER.weapon === 2 ? 2 : 1).rate; } return _uw(dt); }; }
+setTimeout(gunApply, 300);
+// ---------- cars ----------
+const CARPRICE = { sedan: 5000, van: 4000, suv: 12000, rayo: 25000, marlin: 35000, brisa: 50000, vento: 90000 };
+const STARTCAR = 'rayo';
+let CARSOWN = store.get('carsOwned', null);
+if (!Array.isArray(CARSOWN)) { CARSOWN = NEWP ? [STARTCAR] : Object.keys(MODELS); store.set('carsOwned', CARSOWN); }
+// new players start with one decent car in the garage
+{ const _ic = initCars; initCars = function () { if (NEWP && !store.get('garage', null)) { const b = ELEV.bays[0]; store.set('garage', [{ k: STARTCAR, c: '#36e0d6', x: b.x, z: b.z, h: Math.PI }]); } return _ic.apply(this, arguments); }; }
+{ const _og = openGarageMenu; openGarageMenu = function () {
+  if (!CARSOWN.includes(gSel)) gSel = CARSOWN.find(k => MODELS[k]) || STARTCAR;
+  _og.apply(this, arguments);
+  const own = new Set(CARSOWN.map(k => MODELS[k] && MODELS[k].name)); for (const b of $('carList').children) { const nm = b.firstChild && b.firstChild.textContent; if (!own.has(nm)) b.style.display = 'none'; }
+  if (!$('carList').querySelector('.own-note')) { const n = document.createElement('small'); n.className = 'own-note'; n.style.cssText = 'display:block;color:#94a3b8;margin:6px 0'; n.textContent = 'Only cars you own show here. Buy more in the Shop → Cars.'; $('carList').appendChild(n); }
+}; GAME.openGarage = openGarageMenu; }
+function carDeliver(k) {
+  const bay = ELEV.bays.find(b => !CARS.some(c => Math.hypot(c.x - b.x, c.z - b.z) < 2.6 && c.y < -3)); if (!bay) return false;
+  const c = makeCar(k, pick(PAINTS), bay.x, bay.z, Math.PI, 'parked'); if (!c) return false; c.y = LV.garage; c.keep = true; saveGarage(); return ELEV.bays.indexOf(bay) + 1;
+}
+// ---------- the shop: tabs ----------
+const SHOP = { tab: 'clothes' };
+{ const card = $('shop').querySelector('.card'), list = $('shopList'), h2 = card.querySelector('h2'); h2.textContent = 'Coralina Shop';
+  const tabs = document.createElement('div'); tabs.id = 'shopTabs'; tabs.style.cssText = 'display:flex;gap:8px;margin:10px 0 0';
+  for (const [k, label] of [['clothes', '👕 Clothes'], ['guns', '🔫 Guns'], ['cars', '🚗 Cars']]) { const b = document.createElement('button'); b.className = 'btn'; b.dataset.tab = k; b.textContent = label; b.onclick = () => { SHOP.tab = k; $('shopMsg').textContent = ''; renderShop(); }; tabs.appendChild(b); }
+  list.parentNode.insertBefore(tabs, list);
+}
+function shopCard(title, sub, btnText, disabled, onclick, icon, col) {
+  const c = document.createElement('div'); c.className = 'skin' + (disabled && btnText !== 'Buy' ? ' eq' : '');
+  c.innerHTML = '<div class="sw" style="display:flex;align-items:center;justify-content:center;font-size:30px;height:46px"></div><b></b><small></small><button class="btn"></button>';
+  c.children[0].textContent = icon; if (col) c.children[0].style.background = col; c.children[1].textContent = title; c.children[2].textContent = sub; c.children[3].textContent = btnText; c.children[3].disabled = !!disabled; c.children[3].onclick = onclick; return c;
+}
+function shopNeed(p) { $('shopMsg').textContent = 'You need $' + (p - MONEY.v).toLocaleString('en-US') + ' more. Drift, do gigs, play sports or keep exploring.'; }
+{ const _rs = renderShop; renderShop = function () {
+  for (const b of $('shopTabs').children) b.classList.toggle('primary', b.dataset.tab === SHOP.tab);
+  if (SHOP.tab === 'clothes') return _rs.apply(this, arguments);
+  $('shopMoney').textContent = '$' + MONEY.v.toLocaleString('en-US'); const list = $('shopList'); list.innerHTML = '';
+  if (SHOP.tab === 'guns') {
+    for (const g of GUNS) { const own = GUN.own.includes(g.id), eq = GUN.sel[g.slot] === g.id;
+      list.appendChild(shopCard(g.name, (g.slot === 1 ? 'Slot 1 · ' : 'Slot 2 · ') + (own ? (eq ? 'Equipped' : 'Owned') : '$' + g.price.toLocaleString('en-US')) + ' · dmg ' + g.dmg + (g.pellets ? '×' + g.pellets : '') + ' · ' + Math.round(1 / g.rate) + '/s', own ? (eq ? 'Equipped' : 'Equip') : 'Buy', eq, () => {
+        if (!own) { if (MONEY.v < g.price) return shopNeed(g.price); addMoney(-g.price, g.name); GUN.own.push(g.id); store.set('gunsOwned', GUN.own); }
+        GUN.sel[g.slot] = g.id; store.set('gunSel', GUN.sel); gunApply(); $('shopMsg').textContent = g.name + ' equipped in slot ' + g.slot + ' of the weapon wheel.'; renderShop(); }, g.slot === 1 ? '🔫' : '💥', '#' + g.col.toString(16).padStart(6, '0'))); }
+  } else {
+    for (const k of Object.keys(CARPRICE)) { const md = MODELS[k]; if (!md) continue; const own = CARSOWN.includes(k);
+      list.appendChild(shopCard(md.name, md.cls + ' · ' + Math.round(md.top * 3.6) + ' km/h · ' + (own ? 'Owned' : '$' + CARPRICE[k].toLocaleString('en-US')), own ? 'Owned' : 'Buy', own, () => {
+        if (MONEY.v < CARPRICE[k]) return shopNeed(CARPRICE[k]); addMoney(-CARPRICE[k], md.name); CARSOWN.push(k); store.set('carsOwned', CARSOWN);
+        const bay = carDeliver(k); $('shopMsg').textContent = md.name + ' is yours! ' + (bay ? 'It is parked in bay ' + bay + ' of the hotel garage.' : 'Get it from the hotel garage menu.'); renderShop(); }, '🚗')); }
+  }
+}; }
+// ---------- tutorial (new players only, and only if they want it) ----------
+const TUT = { on: false, i: 0, t: 0, base: null, ui: null };
+const TUTSTEPS = [
+  { txt: 'Walk around with <b>W A S D</b> and look with the mouse.', init: P => { TUT.base = { x: P.x, z: P.z }; }, done: P => Math.hypot(P.x - TUT.base.x, P.z - TUT.base.z) > 8 },
+  { txt: 'Press <b>Space</b> to jump.', done: P => !P.ground && P.vy > 2 },
+  { txt: 'Hold <b>Shift</b> to run, then press <b>C</b> to slide.', done: P => P.slide > 0 },
+  { txt: 'Press <b>V</b> to switch between first and third person.', init: () => { TUT.base = SET.fp; }, done: () => SET.fp !== TUT.base },
+  { txt: 'Hold <b>Tab</b> to open the weapon wheel and pick something.', done: () => WHEEL.open },
+  { txt: 'Press <b>P</b> to open your phone. It has apps, gigs, the map and the shop.', done: () => PHONE.open },
+  { txt: '<b>Making money:</b> earn $25 any way you like. Drift a car, do a phone gig, play arcade games or sports, or find jobs around the city. Your garage is below the hotel (take the elevator down).', init: () => { TUT.base = MONEY.v; }, done: () => MONEY.v >= TUT.base + 25 },
+  { txt: '<b>Buying stuff:</b> open the Shop (phone → Shop, or Esc → Shop). It has clothes, guns and cars.', done: () => !$('shop').hidden }
+];
+function tutUI() { if (TUT.ui) return TUT.ui; const d = document.createElement('div'); d.id = 'tutBox'; d.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:45;background:rgba(9,13,24,.86);border:1px solid rgba(54,224,214,.5);border-radius:12px;padding:10px 16px;font:600 14px/1.5 Inter,system-ui,sans-serif;color:#e6edf7;max-width:560px;text-align:center;pointer-events:none'; document.body.appendChild(d); TUT.ui = d; return d; }
+function tutShow() { const s = TUTSTEPS[TUT.i]; tutUI().innerHTML = '<div style="color:#36e0d6;font-size:11px;letter-spacing:.1em">TUTORIAL · STEP ' + (TUT.i + 1) + ' OF ' + TUTSTEPS.length + '</div>' + s.txt + '<div style="color:#94a3b8;font-size:11px;margin-top:4px">K skips this step · L ends the tutorial</div>'; TUT.ui.hidden = false; if (s.init) s.init(PLAYER); }
+function tutStart() { TUT.on = true; TUT.i = 0; TUT.t = 0; tutShow(); }
+function tutEnd(done) { TUT.on = false; if (TUT.ui) TUT.ui.hidden = true; store.set('tutSeen', 1); if (done) { addMoney(1000, 'Tutorial'); toast('Tutorial done! Here is $1,000 to get you started. Have fun in Coralina!', 4.5); } }
+function tutNext() { TUT.i++; TUT.t = 0; if (TUT.i >= TUTSTEPS.length) { tutEnd(true); return; } AUDIO.ding && AUDIO.ding(); tutShow(); }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (!TUT.on) return; TUT.t += dt; if (TUT.t > 0.6 && TUTSTEPS[TUT.i].done(PLAYER)) tutNext(); }; }
+addEventListener('keydown', e => { if (!TUT.on || e.repeat || (typeof isTyping === 'function' && isTyping())) return; if (e.code === 'KeyK') tutNext(); else if (e.code === 'KeyL') { tutEnd(false); toast('Tutorial ended.', 1.5); } });
+// ask once, on the first Play, only for new players
+if (NEWP) $('play').addEventListener('click', () => { if (TUT.asked) return; TUT.asked = true; setTimeout(() => coopDialog('Welcome to Coralina!', 'Want a quick tutorial? It shows the controls, how to make money and how to buy stuff.', 'Yes, show me', 'No thanks', () => tutStart(), () => store.set('tutSeen', 1)), 600); });
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GUN, GUNS, gunCur, gunApply, CARSOWN, SHOP, TUT, tutStart, tutNext, NEWP, BWV, carDeliver }); }, 1500);
 }
 </script>
 </body></html>
