@@ -2786,7 +2786,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && GAME.running && !PLAYER.car && !ANIM.on && !ACT.on && !MINI.on && !e.repeat) { const tp = talkTarget(); if (tp) openChat(tp); return; }
   if (e.code === 'KeyF' && GAME.running && !e.repeat) { flipKey(); }
   if (e.code === 'KeyB' && GAME.running && !e.repeat && !isTyping()) { openEWheel(); return; }
-  if (e.code === 'KeyP' && GAME.running && !PLAYER.car && !ANIM.on && !JAIL.active && !ACT.on && !MINI.on && !e.repeat) { openPhone(); return; }
+  if (e.code === 'KeyP' && GAME.running && !ANIM.on && !JAIL.active && !ACT.on && !MINI.on && !e.repeat) { openPhone(); return; }
   if ((e.code === 'Escape' || (e.code === 'KeyP' && !GAME.running)) && GAME.started) {
     if (!$('garageMenu').hidden) closeGarage();
     else if (!$('settings').hidden) closeSettings();
@@ -13410,7 +13410,9 @@ function gunDetail(H) {
 { const _mh = makeHuman; makeHuman = function (o) { const H = _mh.apply(this, arguments); try { gunDetail(H); } catch (e) { } return H; }; }
 gunApply = function () {
   if (!PM || !PM.pistol) return; gunDetail(PM); PM.pistol.scale.setScalar(1);
-  for (const slot of [1, 2]) { const cur = gunCur(slot).id; for (const g of GUNS) if (g.slot === slot && PM.gunsX[g.id]) PM.gunsX[g.id].visible = g.id === cur; }
+  for (const slot of [1, 2]) { const cur = gunCur(slot).id, cont = slot === 1 ? PM.pistol : PM.smg;
+    if (!PM.gunsX[cur]) { const m = gunModel(cur); m.scale.setScalar(GUNSC[cur] || 1); cont.add(m); PM.gunsX[cur] = m; }
+    for (const g of GUNS) if (g.slot === slot && PM.gunsX[g.id]) PM.gunsX[g.id].visible = g.id === cur; }
   WEAP[1].name = gunCur(1).name; WEAP[2].name = gunCur(2).name;
   const sp = $('wheel') ? $('wheel').querySelectorAll('.wslot span') : []; if (sp[1]) sp[1].textContent = WEAP[1].name; if (sp[2]) sp[2].textContent = WEAP[2].name;
 };
@@ -13457,15 +13459,115 @@ function thobeBuild() {
 function thobeVis() {
   if (!PM || !PM.body) return; thobeBuild(); const o = OUTFITS[PLAYER.outfit] || {}, on = !!o.thobe, fp = typeof fpActive === 'function' && fpActive();
   THB.top.visible = THB.placket.visible = THB.collar.visible = THB.skirt.visible = on; THB.bisht.visible = THB.trim.visible = on && !!o.bisht;
-  THB.shm.visible = THB.agal.visible = on && !fp; THB.back.visible = on && !fp; THB.cloth.map = o.shm === 'white' ? THB.texW : THB.texR; THB.cloth.needsUpdate = true;
+  THB.shm.visible = THB.agal.visible = on && !fp; THB.back.visible = on && !fp; { const t = o.shm === 'white' ? THB.texW : THB.texR; if (THB.cloth.map !== t) { THB.cloth.map = t; THB.cloth.needsUpdate = true; } }
   if (CUST.acc && CUST.acc.hem) CUST.acc.hem.visible = !on && !(fp && SET.fpBelly === 'hide');
   if (on) { PM.cap.visible = false; for (const k in CUST.styles) CUST.styles[k].visible = false; if (CUST.hairBack) CUST.hairBack.visible = false; if (CUST.acc.headphones) CUST.acc.headphones.visible = false; }
 }
 { const _lv = lookVis; lookVis = function () { _lv.apply(this, arguments); try { thobeVis(); } catch (e) { } }; }
+// first person re-shows every chest-height mesh each frame, so put the look back right after it
+{ const _uc = updateCamera; updateCamera = function (dt) { _uc(dt); try { lookVis(); } catch (e) { } }; }
 // legs swing less inside a long thobe so they stay under the cloth
 { const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); const o = OUTFITS[PLAYER.outfit] || {}; if (!o.thobe || !PM || !PM.limbs || PLAYER.swim) return; for (const s of [-1, 1]) { const L = PM.limbs[s]; L.hip.rotation.x *= 0.55; L.knee.rotation.x *= 0.7; } }; }
 setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 700);
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { THB, GUN, gunApply, OUTFITS, applyOutfit, MINIG, gunModel }); }, 1700);
+// ================= Money challenges: you pick how much cash to put down =================
+const WG = { cur: null, hud: null };
+WG.hud = (() => { const d = document.createElement('div'); d.id = 'wgHud'; d.style.cssText = 'position:fixed;top:118px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(10,14,22,.85);color:#ffd166;font:800 16px system-ui;padding:7px 14px;border-radius:12px;border:1px solid #ffd166;pointer-events:none;text-align:center;white-space:nowrap'; d.hidden = true; document.body.appendChild(d); return d; })();
+// the amount picker used by every challenge
+function betAsk(title, desc, opts, onGo) {
+  const b = uiPanel('betBox', title), body = b.querySelector('.pbody'), msg = b.querySelector('.pmsg'); msg.textContent = desc; body.innerHTML = '';
+  const min = opts.min || 100000, have = MONEY.v; let amt = Math.min(have, Math.max(min, Math.round(have * 0.1 / 1000) * 1000));
+  const show = document.createElement('div'); show.style.cssText = 'font:800 30px system-ui;text-align:center;margin:8px 0;color:#22c55e'; body.appendChild(show);
+  const inp = document.createElement('input'); inp.type = 'range'; inp.min = 0; inp.max = 1000; inp.style.cssText = 'width:100%'; body.appendChild(inp);
+  const toV = r => Math.round(min + (have - min) * Math.pow(r / 1000, 2.2)), toR = v => Math.round(1000 * Math.pow(Math.max(0, (v - min) / Math.max(1, have - min)), 1 / 2.2));
+  const upd = () => { show.textContent = fmt$(amt); go.textContent = (opts.goText || 'Bet') + ' ' + fmt$(amt); go.disabled = amt < min || amt > MONEY.v; };
+  inp.oninput = () => { amt = toV(+inp.value); upd(); };
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0'; body.appendChild(row);
+  for (const [l, f] of [['$100K', () => 1e5], ['$1M', () => 1e6], ['$10M', () => 1e7], ['$100M', () => 1e8], ['10%', () => have * 0.1], ['25%', () => have * 0.25], ['50%', () => have * 0.5], ['ALL IN', () => have]]) { const x = document.createElement('button'); x.className = 'btn'; x.textContent = l; x.style.padding = '6px 10px'; x.onclick = () => { amt = Math.max(min, Math.min(have, Math.round(f()))); inp.value = toR(amt); upd(); }; row.appendChild(x); }
+  let choice = opts.choices ? 0 : -1; if (opts.choices) { const cr = document.createElement('div'); cr.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0'; body.appendChild(cr);
+    const draw = () => { cr.innerHTML = ''; opts.choices.forEach((c, i) => { const x = document.createElement('button'); x.className = 'btn' + (i === choice ? ' primary' : ''); x.textContent = c.label; x.style.padding = '6px 10px'; x.onclick = () => { choice = i; draw(); }; cr.appendChild(x); }); }; draw(); }
+  const go = document.createElement('button'); go.className = 'btn primary'; go.style.cssText = 'display:block;margin:12px auto 0;font-size:17px;padding:10px 26px'; body.appendChild(go);
+  if (have < min) { msg.textContent = 'You need at least ' + fmt$(min) + ' for this.'; }
+  inp.value = toR(amt); upd();
+  go.onclick = () => { if (amt < min || amt > MONEY.v) return; if (opts.check) { const e = opts.check(); if (e) { msg.textContent = e; return; } } addMoney(-amt, 'Bet'); b.hidden = true; GAME.modal = false; if (!opts.stay) resume(); onGo(amt, choice); };
+}
+function wgWin(amt, mult, what) { const pay = Math.round(amt * mult); payExact(pay, what); try { xpAdd(40 + Math.min(400, Math.log10(Math.max(10, pay)) * 20)); } catch (e) { } toast('💰 ' + what + ': ×' + mult + ' · +' + fmt$(pay), 4.5); try { AUDIO.ding && AUDIO.ding(); } catch (e) { } }
+function wgLose(amt, what) { toast('💸 ' + what + ': lost ' + fmt$(amt) + '. Run it back?', 4); }
+function wgBusy() { return WG.cur ? 'Finish your current challenge first.' : ''; }
+// ---------- 1. basketball streak bet ----------
+{ const _cb = checkBasket; checkBasket = function (b, py) {
+  let H = null; for (const h of HOOPS) if (py > h.y && b.y <= h.y && Math.hypot(b.x - h.x, b.z - h.z) < 0.2) { H = h; break; }
+  const sh = b.shot, sw = sh && !sh.dunk && !sh.touched; const r = _cb.apply(this, arguments);
+  const w = WG.cur; if (H && sh && w && w.k === 'hoops') { w.made++; if (sw) w.sw++; toast('🏀 ' + w.made + '/5' + (w.sw ? ' · ' + w.sw + ' swish' : ''), 1.2); if (w.made >= 5) { WG.cur = null; WG.hud.hidden = true; wgWin(w.amt, w.sw >= 2 ? 3 : 2, w.sw >= 2 ? 'Swish streak bet' : 'Hoop streak bet'); } }
+  return r; }; }
+function wgHoops() { betAsk('🏀 Hoop Streak Bet', 'Make 5 baskets in 60 seconds to double your money. Get 2 swishes in there and it triples. Head to any hoop!', { check: wgBusy }, amt => { WG.cur = { k: 'hoops', amt, t: 60, made: 0, sw: 0 }; toast('🏀 Clock is running! 5 baskets in 60s.', 3); }); }
+// ---------- 2. street race wager ----------
+function wgRace() {
+  if (!PLAYER.car) return toast('Get in a car first, then bet on a street race.', 3);
+  betAsk('🏁 Race Wager', 'Bet on yourself. Gold time pays ×3, finishing in time pays ×1.8, running out of time loses the bet.', { check: () => wgBusy() || (SRACE.on ? 'You are already racing.' : ''), choices: SRACES.map(r => ({ label: r.name })) }, (amt, i) => { sraceStart(SRACES[i]); SRACE.on.bet = amt; WG.cur = { k: 'race', amt }; });
+}
+{ const _se = sraceEnd; sraceEnd = function (won) { const r = SRACE.on, bet = r && r.bet; const res = _se.apply(this, arguments); if (bet) { WG.cur = null; if (won) wgWin(bet, r.t <= r.gold ? 3 : 1.8, r.t <= r.gold ? 'Gold race wager' : 'Race wager'); else wgLose(bet, 'Race wager'); } return res; }; }
+// ---------- 3. fishing tournament ----------
+function wgFish() { betAsk('🎣 Fishing Tournament', 'Pay your entry, then fish for 2 minutes. Your rarest catch sets the payout: up to ×10 for an Ancient Coelacanth. Go to the pier and fish!', { check: wgBusy, goText: 'Enter for' }, amt => { WG.cur = { k: 'fish', amt, t: 120, n: STATS.fish || 0, best: null }; toast('🎣 Tournament started! 2 minutes. Catch something rare!', 3.5); }); }
+const FISHMULT = w => w <= 0.2 ? 10 : w <= 0.6 ? 6 : w <= 1.2 ? 4 : w <= 2 ? 3 : w <= 3 ? 2.5 : w <= 5 ? 2 : w <= 8 ? 1.5 : w <= 14 ? 1 : 0.5;
+function wgFishFrame() { const w = WG.cur; if (!w || w.k !== 'fish') return; if ((STATS.fish || 0) > w.n) { w.n = STATS.fish; const f = MINI.last; if (f && (!w.best || f[2] < w.best[2])) { w.best = f; toast('🎣 New best: ' + f[0] + ' (×' + FISHMULT(f[2]) + ')', 2.5); } } }
+// ---------- 4. stock market ----------
+const STK = { list: [{ id: 'CRJ', name: 'Coral Juice', p: 120, vol: 0.02 }, { id: 'SKY', name: 'Sky Tower Inc.', p: 850, vol: 0.012 }, { id: 'WAV', name: 'Wave Motors', p: 310, vol: 0.025 }, { id: 'PRL', name: 'Pearl Bank', p: 540, vol: 0.008 }, { id: 'SPL', name: 'Splash Bay Parks', p: 95, vol: 0.03 }, { id: 'MOON', name: 'MoonCoin', p: 12, vol: 0.07 }], own: {}, last: Date.now() };
+{ const s = store.get('stocks', null); if (s) { STK.own = s.own || {}; (s.list || []).forEach(x => { const o = STK.list.find(y => y.id === x.id); if (o) { o.p = x.p; o.h = x.h; o.tr = x.tr; } }); STK.last = s.last || Date.now(); } }
+STK.list.forEach(s => { s.h = s.h || [s.p]; s.tr = s.tr || 0; });
+function stkStep() { for (const s of STK.list) { if (Math.random() < 0.04) s.tr = (Math.random() - 0.5) * s.vol * 0.6; const ch = s.tr + (Math.random() - 0.5) * 2 * s.vol; s.p = Math.max(1, s.p * (1 + ch)); if (s.p > 50000) s.tr = -Math.abs(s.tr); s.h.push(+s.p.toFixed(2)); if (s.h.length > 60) s.h.shift(); } }
+function stkSave() { store.set('stocks', { own: STK.own, list: STK.list.map(s => ({ id: s.id, p: +s.p.toFixed(3), h: s.h, tr: s.tr })), last: STK.last }); }
+{ const steps = Math.min(400, Math.floor((Date.now() - STK.last) / 10000)); for (let i = 0; i < steps; i++) stkStep(); STK.last = Date.now(); }
+function stkOpen() {
+  const b = uiPanel('stkBox', '📈 Coralina Stock Market'), body = b.querySelector('.pbody'), msg = b.querySelector('.pmsg'); body.innerHTML = '';
+  let tot = 0; for (const s of STK.list) tot += (STK.own[s.id] || 0) * s.p; msg.textContent = 'Prices move every 10 seconds, even while you are away. Your stocks are worth ' + fmt$(tot) + '.';
+  for (const s of STK.list) { const sh = STK.own[s.id] || 0, first = s.h[Math.max(0, s.h.length - 30)], ch = (s.p / first - 1) * 100;
+    const r = uiRow('<b>' + s.name + '</b> <span style="color:#94a3b8">' + s.id + '</span><br><span style="color:' + (ch >= 0 ? '#22c55e' : '#ef4444') + '">' + (ch >= 0 ? '▲' : '▼') + Math.abs(ch).toFixed(1) + '%</span> · you own ' + (sh ? fmt$(sh * s.p) : 'none'), fmt$(s.p), 'Buy', () => betAsk('Buy ' + s.name, 'Pick how much to invest at ' + fmt$(s.p) + ' a share.', { min: 1000, goText: 'Invest', stay: true }, amt => { STK.own[s.id] = (STK.own[s.id] || 0) + amt / s.p; stkSave(); toast('📈 Bought ' + fmt$(amt) + ' of ' + s.name, 2.5); stkOpen(); }));
+    const cv = document.createElement('canvas'); cv.width = 120; cv.height = 34; cv.style.cssText = 'margin:0 8px'; const x = cv.getContext('2d'), mn = Math.min(...s.h), mx = Math.max(...s.h); x.strokeStyle = ch >= 0 ? '#22c55e' : '#ef4444'; x.lineWidth = 2; x.beginPath(); s.h.forEach((v, i) => { const px = i / (s.h.length - 1 || 1) * 118 + 1, py = 32 - (v - mn) / (mx - mn || 1) * 30; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); r.insertBefore(cv, r.children[1]);
+    if (sh > 0) { const sb = document.createElement('button'); sb.className = 'btn'; sb.textContent = 'Sell all'; sb.onclick = () => { const v = sh * s.p; STK.own[s.id] = 0; stkSave(); payExact(v, 'Stocks'); toast('💵 Sold ' + s.name + ' for ' + fmt$(v), 3); stkOpen(); }; r.appendChild(sb); }
+    body.appendChild(r); }
+}
+// ---------- 5. mystery crates ----------
+const CRATE = [[0.2, 30], [0.5, 25], [1, 18], [1.5, 12], [2, 8], [3, 4.5], [5, 2], [10, 0.5]];
+function wgCrate() {
+  betAsk('📦 Mystery Crate', 'Pick how much your crate costs. Inside is cash worth 0.2× to 10× the price. Crates of $5M or more have a 4% chance to hold an outfit you do not own yet.', { goText: 'Open crate for', stay: true }, amt => {
+    let tot = 0; for (const c of CRATE) tot += c[1]; let r = Math.random() * tot, k = 0; for (; k < CRATE.length - 1; k++) { r -= CRATE[k][1]; if (r <= 0) break; }
+    const notOwned = OUTFITS.map((o, i) => i).filter(i => !OWNED.includes(i)), outfit = amt >= 5e6 && notOwned.length && Math.random() < 0.04 ? pick(notOwned) : -1;
+    const b = uiPanel('crateBox', '📦 Opening crate…'), body = b.querySelector('.pbody'), msg = b.querySelector('.pmsg'); msg.textContent = 'Paid ' + fmt$(amt); body.innerHTML = '';
+    const reel = document.createElement('div'); reel.style.cssText = 'font:900 40px system-ui;text-align:center;padding:30px 0;color:#ffd166;letter-spacing:.02em'; body.appendChild(reel);
+    const t0 = performance.now(), D = 2600; const tick = () => { const u = (performance.now() - t0) / D; if (u < 1) { const c = pick(CRATE); reel.textContent = '×' + c[0]; reel.style.color = c[0] >= 3 ? '#ff5a7a' : c[0] >= 1 ? '#22c55e' : '#94a3b8'; setTimeout(tick, 40 + u * 220); return; }
+      if (outfit >= 0) { OWNED.push(outfit); store.set('owned', OWNED); reel.textContent = '👕 ' + OUTFITS[outfit].name + '!'; reel.style.color = '#a855f7'; msg.textContent = 'RARE DROP! A new outfit is in your closet.'; toast('📦 RARE DROP: ' + OUTFITS[outfit].name + '!', 4); return; }
+      const m = CRATE[k][0], pay = Math.round(amt * m); reel.textContent = '×' + m + ' · ' + fmt$(pay); reel.style.color = m >= 3 ? '#ff5a7a' : m >= 1 ? '#22c55e' : '#94a3b8'; payExact(pay, 'Mystery crate'); msg.textContent = m >= 5 ? '🔥 HUGE WIN!' : m >= 1 ? 'Nice!' : 'Unlucky. Try another?';
+      const again = document.createElement('button'); again.className = 'btn primary'; again.textContent = 'Open another'; again.style.cssText = 'display:block;margin:8px auto'; again.onclick = wgCrate; body.appendChild(again); }; tick(); });
+}
+// ---------- 6. arena fights (boxing ring) ----------
+const ARENA = [{ label: 'Rookie (×1.5)', m: 1.5, deal: 1.4, take: 0.7, name: 'Rookie Rami' }, { label: 'Pro (×2.5)', m: 2.5, deal: 0.85, take: 1.2, name: 'Pro Pete' }, { label: 'Champion (×4)', m: 4, deal: 0.6, take: 1.6, name: 'Champion Khalid' }, { label: 'Legend (×8)', m: 8, deal: 0.45, take: 2.1, name: 'Legend Tariq' }];
+function wgArena() { betAsk('🥊 Arena Fight', 'Bet on yourself in the boxing ring. Tougher fighters pay more. Win by knockout or on points.', { check: () => wgBusy() || (PLAYER.car ? 'Get out of the car first.' : ''), choices: ARENA }, (amt, i) => { const a = ARENA[i]; bxBuild(); WG.cur = { k: 'arena', amt, a, php: 100, bhp: 100 }; bxStart(); WG.cur.php = BX.php; WG.cur.bhp = BX.bhp; toast('🥊 ' + a.name + ' steps in the ring. FIGHT!', 3); }); }
+function wgArenaFrame() { const w = WG.cur; if (!w || w.k !== 'arena') return; if (BX.on) { const dp = w.php - BX.php, db = w.bhp - BX.bhp; if (dp > 0) BX.php = Math.max(0, BX.php - dp * (w.a.take - 1)); if (db > 0) BX.bhp = Math.max(0, BX.bhp - db * (w.a.deal - 1)); BX.php = Math.min(100, BX.php); BX.bhp = Math.min(100, BX.bhp); w.php = BX.php; w.bhp = BX.bhp; } }
+{ const _bs = bxStop; bxStop = function (msg) { const w = WG.cur, win = BX.win; if (w && w.k === 'arena') { WG.cur = null; WG.hud.hidden = true; if (msg) msg = msg.replace(/\s*\+\$300/, '').replace('Iron Mike Jr.', w.a.name); const r = _bs.call(this, msg); if (win) wgWin(w.amt, w.a.m, 'Arena fight vs ' + w.a.name); else wgLose(w.amt, 'Arena fight'); return r; } return _bs.apply(this, arguments); }; }
+// ---------- 7. stunt jump bets ----------
+const SJB = [{ label: '1.0s air (×1.5)', s: 1.0, m: 1.5 }, { label: '1.5s air (×2.5)', s: 1.5, m: 2.5 }, { label: '2.0s air (×4)', s: 2.0, m: 4 }, { label: '3.0s air (×8)', s: 3.0, m: 8 }];
+function wgStunt() { if (!PLAYER.car) return toast('Get in a car first, then call your jump.', 3); betAsk('🛫 Stunt Jump Bet', 'Call how long you will stay in the air. Your next jump in the next 60 seconds counts. Find a ramp!', { check: wgBusy, choices: SJB }, (amt, i) => { WG.cur = { k: 'stunt', amt, c: SJB[i], t: 60 }; toast('🛫 Called it: ' + SJB[i].s + 's of air. Go!', 3); }); }
+{ const _ua = updateAir; updateAir = function (dt) { const before = AIR.t, r = _ua.apply(this, arguments); const w = WG.cur; if (w && w.k === 'stunt' && before > 0.35 && AIR.t === 0) { WG.cur = null; WG.hud.hidden = true; if (before >= w.c.s) wgWin(w.amt, w.c.m, 'Stunt bet (' + before.toFixed(1) + 's)'); else wgLose(w.amt, 'Stunt bet (' + before.toFixed(1) + 's of ' + w.c.s + 's)'); } return r; }; }
+// ---------- timers + HUD ----------
+let wgStk = 0;
+function wgFrame(dt) {
+  wgStk += dt; if (wgStk >= 10) { wgStk = 0; stkStep(); STK.last = Date.now(); stkSave(); }
+  wgFishFrame(); wgArenaFrame(); const w = WG.cur; if (!w) { WG.hud.hidden = true; return; }
+  if (w.t != null) { w.t -= dt; if (w.t <= 0) { WG.cur = null; WG.hud.hidden = true;
+    if (w.k === 'fish') { if (w.best) wgWin(w.amt, FISHMULT(w.best[2]), 'Fishing tournament (' + w.best[0] + ')'); else wgLose(w.amt, 'Fishing tournament'); }
+    else wgLose(w.amt, w.k === 'hoops' ? 'Hoop streak bet' : 'Stunt bet'); return; } }
+  WG.hud.hidden = false; WG.hud.textContent = '🎲 ' + fmt$(w.amt) + ' · ' + (w.k === 'hoops' ? '🏀 ' + w.made + '/5 baskets · ' + Math.ceil(w.t) + 's' : w.k === 'fish' ? '🎣 best: ' + (w.best ? w.best[0] + ' ×' + FISHMULT(w.best[2]) : 'nothing yet') + ' · ' + Math.ceil(w.t) + 's' : w.k === 'stunt' ? '🛫 need ' + w.c.s + 's of air · ' + Math.ceil(w.t) + 's' : w.k === 'arena' ? '🥊 vs ' + w.a.name + ' · ×' + w.a.m : '🏁 race wager');
+}
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { wgFrame(dt); } catch (e) { WG.err = String(e.stack).slice(0, 300); } }; }
+// ---------- the Bets hub ----------
+function betsOpen() {
+  const b = uiPanel('betsHub', '🎲 Challenges'), body = b.querySelector('.pbody'); b.querySelector('.pmsg').textContent = 'Put your cash where your skills are. You choose how much.'; body.innerHTML = '';
+  const go = f => () => { b.hidden = true; GAME.modal = false; f(); };
+  for (const [n, d, f] of [['🏀 Hoop Streak', '5 baskets in 60s: ×2, with 2 swishes ×3', wgHoops], ['🏁 Race Wager', 'Bet on your street race: up to ×3', wgRace], ['🎣 Fishing Tournament', '2 minutes, rarest catch pays up to ×10', wgFish], ['📈 Stock Market', 'Buy low, sell high', stkOpen], ['📦 Mystery Crate', '0.2× to 10×, rare outfits inside', wgCrate], ['🥊 Arena Fight', 'Beat fighters for ×1.5 to ×8', wgArena], ['🛫 Stunt Jump Bet', 'Call your air time: up to ×8', wgStunt]]) body.appendChild(uiRow('<b>' + n + '</b><br><span style="color:#94a3b8">' + d + '</span>', '', 'Play', go(f)));
+}
+APPS.splice(1, 0, { name: 'Challenges', col: '#ef4444', fn: () => { closePhone(); betsOpen(); } }, { name: 'Stocks', col: '#16a34a', fn: () => { closePhone(); stkOpen(); } });
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WG, betsOpen, wgHoops, wgCrate, wgArena, wgFish, wgStunt, wgRace, STK, stkOpen, stkStep, ARENA, BX, MONEY }); }, 1700);
 }
 </script>
 </body></html>
