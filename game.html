@@ -13678,24 +13678,23 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EVF
 // ================= Messy mod cut: shaggy textured top, fringe over the forehead, hair over the ears, long sideburns =================
 LOOKOPT.style.splice(1, 0, ['mod', 'Messy mod']);
 function modHairGeo() {
-  let s = 77; const rn = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; const g = [];
-  // full volume cap: top dome + sides and back that come down over the ears, open at the face
-  { const d = new THREE.SphereGeometry(0.143, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5); d.scale(1.02, 1.05, 1.04); d.translate(0, 1.702, -0.012); g.push(d); }
-  { const d = new THREE.SphereGeometry(0.142, 20, 8, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, Math.PI * 0.5, Math.PI * 0.2); d.scale(1.03, 1.15, 1.05); d.translate(0, 1.702, -0.012); g.push(d); }
-  // messy textured top: chunky tufts pointing every which way
-  for (let i = 0; i < 30; i++) { const a = i * 2.399 + rn() * 0.5, r = Math.sqrt((i + 0.5) / 30) * 0.12, c = new THREE.ConeGeometry(0.03 + rn() * 0.012, 0.07 + rn() * 0.05, 5);
-    c.rotateX(-0.6 - r * 6 + (rn() - 0.5) * 0.6); c.rotateZ((rn() - 0.5) * 0.7); c.rotateY(a + Math.PI); c.translate(Math.sin(a) * r, 1.83 - r * r * 4.5 + rn() * 0.012, Math.cos(a) * r - 0.02); g.push(c); }
-  // the fringe: strands swept down over the forehead, uneven lengths
-  for (let i = 0; i < 11; i++) { const x = -0.1 + i * 0.02 + (rn() - 0.5) * 0.008, len = 0.07 + rn() * 0.045, c = new THREE.ConeGeometry(0.017 + rn() * 0.006, len, 4);
-    c.rotateX(Math.PI - 0.35 - rn() * 0.25); c.rotateZ((x * 3) + (rn() - 0.5) * 0.4); c.translate(x, 1.765 - len * 0.45, 0.118 - Math.abs(x) * 0.25); g.push(c); }
-  // hair falling over the ears + long sideburns
-  for (const sd of [-1, 1]) {
-    for (let i = 0; i < 6; i++) { const z = 0.04 - i * 0.028, len = 0.09 + rn() * 0.04, c = new THREE.ConeGeometry(0.02, len, 4); c.rotateX(Math.PI); c.rotateZ(-sd * 0.15); c.translate(sd * (0.14 + rn() * 0.006), 1.69 - len * 0.4, z); g.push(c); }
-    g.push(boxGeo(-0.009, 1.575, 0.028, 0.009, 1.68, 0.07).translate(sd * 0.124, 0, 0), new THREE.ConeGeometry(0.012, 0.03, 4).rotateX(Math.PI).translate(sd * 0.124, 1.565, 0.05));
+  // one shaggy mop shell: full on top, a fringe down to the eyebrows, covering the ears, long at the nape, jagged strand tips all round
+  const g = new THREE.SphereGeometry(0.136, 56, 26, 0, Math.PI * 2, 0, Math.PI * 0.8), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
+    let r = 0.136 * (1.035 + Math.max(0, dy) * 0.08 + 0.025 * Math.sin(phi * 11) * Math.sin(dy * 9) + 0.015 * Math.sin(phi * 23 + dy * 5));
+    const ybot = 1.738 - 0.15 * sm(0.14, 0.5, t) - 0.03 * sm(0.6, 1, t);
+    const strand = Math.floor((phi + Math.PI) * 9); const jag = (strand % 3 === 0 ? -0.018 : strand % 3 === 1 ? 0.004 : -0.008) * (1 - 0.4 * sm(0.4, 1, t));
+    let y = cy + dy * r, x = dx * r, z = dz * r - 0.012;
+    if (y < ybot + jag) { const k = 0.97; y = ybot + jag; x = dx * 0.136 * 1.07 * k / Math.max(0.35, Math.sqrt(dx * dx + dz * dz)) * Math.sqrt(dx * dx + dz * dz); z = dz * 0.136 * 1.07 * k - 0.012; if (t < 0.2) z += 0.012; }
+    p.setXYZ(i, x, y, z);
   }
-  // messy back: layered tufts flicking out at the nape
-  for (let i = 0; i < 9; i++) { const x = -0.1 + i * 0.025, c = new THREE.ConeGeometry(0.022, 0.09 + rn() * 0.04, 4); c.rotateX(Math.PI + 0.35); c.translate(x, 1.62, -0.125 + Math.abs(x) * 0.25); g.push(c); }
-  return mergeGeos(g);
+  g.computeVertexNormals();
+  const parts = [g];
+  // long sideburns hugging the face
+  for (const sd of [-1, 1]) { const b = boxGeo(-0.006, -0.05, -0.02, 0.006, 0.05, 0.02); b.rotateZ(sd * 0.12); b.translate(sd * 0.112, 1.625, 0.045); parts.push(b); }
+  return mergeGeos(parts);
 }
 { const _cb = custBuild; custBuild = function () { const fresh = PM && CUST.built !== PM; _cb.apply(this, arguments); if ((fresh || !CUST.styles.mod) && PM && PM.body) { const m = new THREE.Mesh(modHairGeo(), PM.mats.hair); m.castShadow = true; PM.body.add(m); CUST.styles.mod = m; m.visible = false; FPV.head = null; FPV.belly = null; FPV.was = null; } }; }
 // the mod cut sits under a cap fine, but hide the fringe/side tufts when the cap is on (the cap covers it)
@@ -13703,6 +13702,10 @@ setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 900);
 // the customizer camera: the game is paused while the panel is open, so aim the camera from our own frame loop
 (function custCam() { requestAnimationFrame(custCam); if (!CUST.view || !PM || !PM.root || PLAYER.car) return; const P = PLAYER, h = P.h || 0;
   camera.position.set(P.x + Math.sin(h) * 2.3 - Math.cos(h) * 0.8, P.y + 1.5, P.z + Math.cos(h) * 2.3 + Math.sin(h) * 0.8); camera.lookAt(P.x - Math.cos(h) * 0.5, P.y + 1.1, P.z + Math.sin(h) * 0.5); camera.updateMatrixWorld(); })();
+
+// test helper: render from a close-up camera
+CUST.shotCam = null; { const _r = renderer.render.bind(renderer); renderer.render = (sc, cam) => _r(sc, CUST.shotCam || cam); }
+setTimeout(() => { if (window.__coralina) window.__coralina.headCam = (on, ang) => { if (!on) { CUST.shotCam = null; return; } const P = PLAYER, a = (P.h || 0) + (ang || 0), c = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 200); c.position.set(P.x + Math.sin(a) * 1.0, P.y + 1.72, P.z + Math.cos(a) * 1.0); c.lookAt(P.x, P.y + 1.66, P.z); CUST.shotCam = c; }; }, 1700);
 // ================= Water bucket clutch (Q right before you hit the ground) + every top message in lowercase =================
 { const _t = toast; toast = function (msg, secs) { return _t.call(this, typeof msg === 'string' ? msg.toLowerCase() : msg, secs); }; }
 const WB = { armed: false, t: 0, mesh: null, splash: [], cd: 0 };
@@ -13831,6 +13834,57 @@ function carDetailGeo(key) {
   for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; parts.push(new THREE.CylinderGeometry(0.035, 0.035, 1.12, 6).rotateZ(Math.PI / 2).translate(0, Math.cos(a) * 0.1, Math.sin(a) * 0.1)); }
   const g = mergeGeos(parts); rimIM.geometry.dispose(); rimIM.geometry = g; }
 setTimeout(() => { for (const c of CARS) if (!c.det && c.mesh) try { const m = new THREE.Mesh(carDetailGeo(c.key), carDetMat); m.matrixAutoUpdate = false; m.updateMatrix(); c.mesh.add(m); c.det = m; } catch (e) { } }, 1500);
+// ================= More realistic townspeople: faces, ears, noses, collars, buttons, belts, shoes, hands =================
+{
+  const sh = (g, v) => { const c = Math.round(v * 255), hex = (c << 16) | (c << 8) | c; return tint(g, hex); };
+  const torso = (() => { const g = new THREE.CapsuleGeometry(0.17, 0.4, 6, 14); g.scale(1.3, 1, 0.78); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = clamp((y + 0.1) / 0.35, 0, 1); p.setX(i, p.getX(i) * (0.9 + k * 0.16)); p.setZ(i, p.getZ(i) * (1 + Math.max(0, -y) * 0.15)); } g.computeVertexNormals(); g.translate(0, 1.2, 0);
+    const parts = [sh(g, 1)];
+    parts.push(sh(new THREE.TorusGeometry(0.075, 0.022, 6, 16).rotateX(Math.PI / 2).translate(0, 1.55, 0.0), 0.82));
+    for (const s of [-1, 1]) parts.push(sh(boxGeo(-0.045, -0.006, -0.03, 0.045, 0.006, 0.03).rotateZ(s * 0.5).rotateX(-0.3).translate(s * 0.05, 1.52, 0.085), 0.8));
+    for (let i = 0; i < 4; i++) parts.push(sh(new THREE.SphereGeometry(0.009, 6, 4).translate(0, 1.44 - i * 0.1, 0.133 - i * 0.002), 0.55));
+    parts.push(sh(boxGeo(0.055, 1.33, 0.12, 0.13, 1.41, 0.135), 0.85));
+    parts.push(sh(new THREE.CylinderGeometry(0.2, 0.2, 0.055, 16).scale(1.15, 1, 0.82).translate(0, 0.95, 0), 0.16));
+    parts.push(sh(boxGeo(-0.03, 0.93, 0.155, 0.03, 0.97, 0.168), 0.9));
+    return mergeGeos(parts); })();
+  const head = (() => { const parts = [];
+    const sk = new THREE.SphereGeometry(0.12, 18, 14); sk.scale(0.93, 1.1, 1); const p = sk.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -0.03) { p.setX(i, p.getX(i) * (1 + (y + 0.03) * 1.6)); } } sk.computeVertexNormals(); sk.translate(0, 1.66, 0); parts.push(sh(sk, 1));
+    parts.push(sh(new THREE.CylinderGeometry(0.06, 0.068, 0.12, 12).translate(0, 1.53, -0.005), 0.92));
+    for (const s of [-1, 1]) { parts.push(sh(new THREE.SphereGeometry(0.03, 8, 6).scale(0.45, 1, 0.8).translate(s * 0.113, 1.655, -0.005), 0.9));
+      parts.push(sh(new THREE.SphereGeometry(0.016, 8, 6).scale(1.2, 0.8, 0.6).translate(s * 0.04, 1.685, 0.1), 0.98), sh(new THREE.SphereGeometry(0.009, 6, 5).translate(s * 0.04, 1.685, 0.108), 0.06));
+      parts.push(sh(boxGeo(-0.022, -0.005, -0.006, 0.022, 0.005, 0.006).rotateZ(-s * 0.15).translate(s * 0.042, 1.712, 0.104), 0.25)); }
+    parts.push(sh(new THREE.ConeGeometry(0.018, 0.05, 6).rotateX(Math.PI / 2 + 0.25).translate(0, 1.655, 0.12), 0.93));
+    parts.push(sh(boxGeo(-0.026, -0.004, -0.004, 0.026, 0.004, 0.004).translate(0, 1.615, 0.103), 0.55));
+    return mergeGeos(parts); })();
+  const hair = (() => { const parts = [], g = new THREE.SphereGeometry(0.128, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55); g.translate(0, 1.685, -0.01); parts.push(sh(g, 1));
+    const bk = new THREE.SphereGeometry(0.127, 16, 6, Math.PI * 0.95, Math.PI * 1.1, Math.PI * 0.5, Math.PI * 0.16); bk.translate(0, 1.685, -0.01); parts.push(sh(bk, 1));
+    for (let i = 0; i < 7; i++) { const x = -0.075 + i * 0.025, c = new THREE.ConeGeometry(0.022, 0.06, 4); c.rotateX(Math.PI - 0.9); c.translate(x, 1.765, 0.085 - Math.abs(x) * 0.3); parts.push(sh(c, 0.92)); }
+    return mergeGeos(parts); })();
+  const leg = (() => { const parts = [], g = new THREE.CapsuleGeometry(0.085, 0.72, 4, 10); g.scale(1, 1, 1.05); g.translate(0, -0.44, 0); parts.push(sh(g, 1));
+    parts.push(sh(boxGeo(-0.003, -0.8, 0.083, 0.003, -0.1, 0.09), 0.75));
+    const shoe = new THREE.CapsuleGeometry(0.065, 0.16, 4, 8); shoe.rotateX(Math.PI / 2); shoe.scale(1.05, 0.7, 1); shoe.translate(0, -0.85, 0.05); parts.push(sh(shoe, 0.22));
+    parts.push(sh(boxGeo(-0.07, -0.905, -0.06, 0.07, -0.88, 0.17), 0.08));
+    parts.push(sh(boxGeo(-0.03, -0.83, 0.1, 0.03, -0.815, 0.16), 0.85));
+    return mergeGeos(parts); })();
+  const arm = (() => { const parts = [], g = new THREE.CapsuleGeometry(0.058, 0.5, 4, 10); g.translate(0, -0.3, 0); parts.push(sh(g, 1));
+    parts.push(sh(new THREE.TorusGeometry(0.06, 0.012, 5, 12).rotateX(Math.PI / 2).translate(0, -0.2, 0), 0.82));
+    const hand = new THREE.SphereGeometry(0.052, 10, 8); hand.scale(0.85, 1.25, 0.6); hand.translate(0, -0.62, 0.01); parts.push(sh(hand, 0.96));
+    parts.push(sh(new THREE.CapsuleGeometry(0.016, 0.04, 3, 6).rotateZ(0.6).translate(0.03, -0.6, 0.03), 0.96));
+    return mergeGeos(parts); })();
+  const NG = { torso, head, hair, leg, arm };
+  for (const k in NG) { if (!PIM[k]) continue; PIM[k].geometry.dispose(); PIM[k].geometry = NG[k]; }
+  pedMat.vertexColors = true; pedMat.needsUpdate = true;
+}
+// ================= Faces for every full body person (you, friends, cops, crowds): eyes, brows, nose, ears, mouth =================
+const FACEM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 });
+const FACEG = (() => { const w = [], sh = (g, hex) => w.push(tint(g, hex));
+  for (const s of [-1, 1]) { sh(new THREE.SphereGeometry(0.017, 10, 8).scale(1.25, 0.85, 0.5).translate(s * 0.042, 1.682, 0.107), 0xf4f4f4); sh(new THREE.SphereGeometry(0.0095, 8, 6).scale(1, 1, 0.5).translate(s * 0.042, 1.682, 0.114), 0x1a120c); sh(new THREE.SphereGeometry(0.003, 4, 3).translate(s * 0.039, 1.686, 0.118), 0xffffff); }
+  sh(boxGeo(-0.022, -0.0035, -0.004, 0.022, 0.0035, 0.004).translate(0, 1.618, 0.112), 0x8a4a3a);
+  return mergeGeos(w); })();
+const FACEB = (() => { const w = []; for (const s of [-1, 1]) { const b = boxGeo(-0.024, -0.005, -0.007, 0.024, 0.006, 0.007); b.rotateZ(-s * 0.12); b.translate(s * 0.043, 1.711, 0.11); w.push(b); } return mergeGeos(w); })();
+const FACES = (() => { const w = []; w.push(new THREE.ConeGeometry(0.019, 0.055, 6).rotateX(Math.PI / 2 + 0.3).translate(0, 1.652, 0.122)); for (const s of [-1, 1]) w.push(new THREE.SphereGeometry(0.032, 10, 8).scale(0.42, 1, 0.75).translate(s * 0.118, 1.662, -0.005)); return mergeGeos(w); })();
+function faceAdd(H) { if (!H || !H.body || H.face) return; const add = (g, m) => { const o = new THREE.Mesh(g, m); H.body.add(o); return o; }; H.face = [add(FACEG, FACEM), add(FACEB, H.mats.hair), add(FACES, H.mats.skin)]; }
+{ const _mh = makeHuman; makeHuman = function () { const H = _mh.apply(this, arguments); try { faceAdd(H); } catch (e) { } return H; }; }
+setTimeout(() => { try { faceAdd(PM); FPV.head = null; FPV.belly = null; FPV.was = null; } catch (e) { } }, 1000);
 }
 </script>
 </body></html>
