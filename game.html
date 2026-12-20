@@ -4613,7 +4613,7 @@ function updateAir(dt) {
     if (AIR.t > 0.7) {
       let pay = Math.round(AIR.t * 80 + AIR.max * 25), msg = 'Big air ' + AIR.t.toFixed(1) + 's';
       if (AIR.ramp >= 0) { msg = 'Stunt jump! ' + AIR.t.toFixed(1) + 's'; pay *= 2; if (!doneStunts.has(AIR.ramp)) { doneStunts.add(AIR.ramp); store.set('stunts', [...doneStunts]); pay += 500; msg += ' · new ramp ' + doneStunts.size + '/' + STUNTS.length; } }
-      addMoney(pay, 'Stunt'); toast(msg + ' +$' + pay, 3);
+      pay *= 2000; addMoney(pay, 'Stunt'); toast(msg + ' +$' + pay.toLocaleString('en-US'), 3);
     }
     AIR.t = 0; AIR.max = 0; AIR.ramp = -1;
   }
@@ -7900,16 +7900,16 @@ function flipUpdate(dt) {
   if (P.car || P.swim || ANIM.on) { MOV.flipOn = false; MOV.flip = 0; return; }
   const T = Math.PI * 2;
   // trampoline bounce: the flip always lands clean
-  if (P.trampT && GAME.t - P.trampT < 0.05) { const a = MOV.flip % T, n = MOV.flips + (a > 1.2 ? 1 : 0); if (n > 0) addMoney(1000 * n, 'Flip'); if (n > 0) toast(n > 1 ? (MOV.dir < 0 ? 'Double backflip!' : 'Double front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1); MOV.flipOn = false; MOV.flip = 0; P.trampT = 0; return; }
+  if (P.trampT && GAME.t - P.trampT < 0.05) { const a = MOV.flip % T, n = MOV.flips + (a > 1.2 ? 1 : 0); if (n > 0) toast(n > 1 ? (MOV.dir < 0 ? 'Double backflip!' : 'Double front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1); MOV.flipOn = false; MOV.flip = 0; P.trampT = 0; return; }
   if (P.ground) {
     // landed: finish the rotation quickly; a landing near upside down is a stumble
     const a = MOV.flip % T;
     if (a > 1.2 && a < T - 1.0 && !(P.trampT2 && GAME.t - P.trampT2 < 4)) { P.down = Math.max(P.down || 0, 1.1); P.vx *= 0.4; P.vz *= 0.4; toast('Sloppy landing!', 1.2); }
-    else if (MOV.flips > 0 || a >= T - 1.0) { addMoney(1000 * (MOV.flips + (a >= T - 1.0 ? 1 : 0)), 'Flip'); } if (!(a > 1.2 && a < T - 1.0 && !(P.trampT2 && GAME.t - P.trampT2 < 4)) && (MOV.flips > 0 || a >= T - 1.0)) toast(MOV.flips + (a >= T - 1.0 ? 1 : 0) > 1 ? (MOV.dir < 0 ? 'Double backflip!' : 'Double front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1);
+    else if (MOV.flips > 0 || a >= T - 1.0) { void 0; } if (!(a > 1.2 && a < T - 1.0 && !(P.trampT2 && GAME.t - P.trampT2 < 4)) && (MOV.flips > 0 || a >= T - 1.0)) toast(MOV.flips + (a >= T - 1.0 ? 1 : 0) > 1 ? (MOV.dir < 0 ? 'Double backflip!' : 'Double front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1);
     MOV.flipOn = false; MOV.flip = 0; return;
   }
   MOV.flip += dt * T / 0.6;
-  if (MOV.flip >= T * (MOV.flips + 1)) { MOV.flips++; if (!keys.KeyF) { MOV.flipOn = false; MOV.flip = 0; addMoney(1000 * MOV.flips, 'Flip'); toast(MOV.flips > 1 ? (MOV.flips === 2 ? 'Double' : MOV.flips === 3 ? 'Triple' : MOV.flips + 'x') + (MOV.dir < 0 ? ' backflip!' : ' front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1); } else { try { AUDIO.whoosh(); } catch (e) {} } }
+  if (MOV.flip >= T * (MOV.flips + 1)) { MOV.flips++; if (!keys.KeyF) { MOV.flipOn = false; MOV.flip = 0; toast(MOV.flips > 1 ? (MOV.flips === 2 ? 'Double' : MOV.flips === 3 ? 'Triple' : MOV.flips + 'x') + (MOV.dir < 0 ? ' backflip!' : ' front flip!') : (MOV.dir < 0 ? 'Backflip!' : 'Front flip!'), 1.1); } else { try { AUDIO.whoosh(); } catch (e) {} } }
 }
 function movePose(dt) {
   const P = PLAYER, B = PM.body, L = PM.limbs;
@@ -12461,8 +12461,7 @@ GAME.busted = () => endScene('BUSTED', '#36e0d6', () => { goToJail(); toast('Arr
   } }; }
 // hitting five stars
 { let prev = 0; const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const st = WANT.stars | 0;
-  if (st >= 5 && prev < 5 && !JAIL.active) { const b = $('big'); toast('astaghfirullah bro calm down daaaammm 😭', 4.5); GAME.sshake = 0.4;
-    if (b && b.hidden) { b.hidden = false; b.style.color = '#ff3d5a'; b.style.fontSize = 'clamp(22px,4vw,44px)'; b.textContent = 'astaghfirullah bro calm down daaaammm'; setTimeout(() => { if (!JAIL.active && b.textContent.startsWith('astagh')) { b.hidden = true; b.style.fontSize = ''; } }, 3000); } }
+  if (st >= 5 && prev < 5 && !JAIL.active) { toast('astaghfirullah bro calm down daaaammm 😭', 4.5); GAME.sshake = 0.4; }
   prev = st; }; }
 // ---------- wallrunning ----------
 // Jump next to a wall while running forward (hold W): you run along it for up to ~1.7 s. Space kicks off the wall.
@@ -12918,6 +12917,555 @@ APPS.splice(1, 0, { name: 'Business', col: '#22c55e', fn: () => { closePhone(); 
   acc += dt; if (acc > 30) { acc = 0; bizTick(); const t = bizTotal(); if (t > 0 && Math.random() < 0.25) toast('💰 Your businesses have ' + fmt$(t) + ' waiting. Phone → Business to collect.', 3); } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { SHELLS2, FBOOK, BIZ, BIZDEF, bizOpen, bizTick, TUNE, tuneOpen, tuneApply, NOS }); }, 1500);
 { const _pr = progRender; progRender = function (k) { _pr(k); if (k !== 'me') return; const B = $('progBody'); B.insertAdjacentHTML('beforeend', '<div style="display:flex;justify-content:space-between;padding:8px 10px;margin:4px 0;border-radius:10px;background:rgba(255,255,255,.05)"><span>🐚 Golden shells</span><b>' + SHELLS2.found.size + ' / 50</b></div><div style="display:flex;justify-content:space-between;padding:8px 10px;margin:4px 0;border-radius:10px;background:rgba(255,255,255,.05)"><span>📖 Fish book</span><b>' + Object.keys(FBOOK).length + ' / ' + FISH.length + '</b></div><div style="padding:8px 10px;color:#94a3b8;font-size:12px">' + FISH.map(f => (FBOOK[f[0]] ? '✅ ' + f[0] + ' ×' + FBOOK[f[0]] : '❔ ???')).join(' · ') + '</div>'); }; }
+// ================= Character customizer (skin, hair, beard, shoes, cap, accessories) + swinging clothes =================
+const LOOK_DEF = { skin: '#d9a27a', hair: '#1b1410', style: 'short', beard: 'none', shoes: '', cap: true, capCol: '', glasses: false, chain: false, watch: false, backpack: false, headphones: false };
+const LOOK = Object.assign({}, LOOK_DEF, store.get('look', {}));
+const LOOKOPT = {
+  skin: ['#f6d5bd', '#f1c7a5', '#e8b896', '#d9a27a', '#c68a5e', '#b97b52', '#8a5636', '#6b4029', '#5e3a22', '#3d2416'],
+  hair: ['#0d0b0a', '#1b1410', '#3a2716', '#6b4a2b', '#8b4513', '#a0522d', '#d4a24c', '#a9a29a', '#e5e7eb', '#2563eb', '#dc2626', '#16a34a'],
+  shoes: ['', '#ffffff', '#111111', '#dc2626', '#2563eb', '#16a34a', '#ffd166', '#c7b48f', '#6b4a2f', '#a855f7'],
+  cap: ['', '#111111', '#ffffff', '#dc2626', '#2563eb', '#16a34a', '#ffd166', '#ff5a7a', '#36e0d6', '#a855f7'],
+  style: [['short', 'Short'], ['buzz', 'Buzz cut'], ['curly', 'Curly'], ['spiky', 'Spiky'], ['afro', 'Afro'], ['bald', 'Bald']],
+  beard: [['none', 'Clean'], ['stubble', 'Stubble'], ['goatee', 'Goatee'], ['full', 'Full beard']],
+};
+function lookSave() { store.set('look', LOOK); }
+const CUST = { built: null, hairTop: null, hairBack: null, styles: {}, beards: {}, acc: {}, swing: [], v: null, fpOn: false };
+function custBuild() {
+  if (!PM || !PM.body || CUST.built === PM) return; CUST.built = PM; CUST.styles = {}; CUST.beards = {}; CUST.acc = {}; CUST.swing = [];
+  const B = PM.body, mats = PM.mats, add = (g, m, par) => { const o = new THREE.Mesh(g, m); o.castShadow = true; (par || B).add(o); return o; };
+  const hairMs = B.children.filter(m => m.isMesh && m.material === mats.hair); CUST.hairTop = hairMs[0]; CUST.hairBack = hairMs[1];
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffcf4a', metalness: 1, roughness: 0.22, emissive: '#3a2600', emissiveIntensity: 0.4 });
+  const black = new THREE.MeshStandardMaterial({ color: '#16181d', roughness: 0.5 });
+  CUST.mats = { gold, black, pack: new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.75 }) };
+  // hair styles (direct children so first person hides them with the head)
+  { const g = new THREE.SphereGeometry(0.134, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5); g.translate(0, 1.697, -0.012); CUST.styles.short = add(g, mats.hair); }
+  { const g = new THREE.SphereGeometry(0.129, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.47); g.translate(0, 1.688, -0.008); CUST.styles.buzz = add(g, mats.hair); }
+  { const gs = []; for (let i = 0; i < 22; i++) { const a = i * 2.399, r = Math.sqrt((i + 0.5) / 22) * 0.12, y = 1.79 - r * r * 4.2; const s = new THREE.SphereGeometry(0.045, 7, 5); s.translate(Math.sin(a) * r, y, Math.cos(a) * r - 0.015); gs.push(s); } const base = new THREE.SphereGeometry(0.135, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5); base.translate(0, 1.695, -0.012); gs.push(base); CUST.styles.curly = add(mergeGeos(gs), mats.hair); }
+  { const gs = []; for (let i = 0; i < 18; i++) { const a = i * 2.399, r = Math.sqrt((i + 0.5) / 18) * 0.11, c = new THREE.ConeGeometry(0.035, 0.12, 5); c.rotateX(-r * 5); c.rotateY(a); c.translate(Math.sin(a) * r, 1.80 - r * 0.5, Math.cos(a) * r - 0.01); gs.push(c); } const base = new THREE.SphereGeometry(0.133, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5); base.translate(0, 1.696, -0.012); gs.push(base); CUST.styles.spiky = add(mergeGeos(gs), mats.hair); }
+  { const g = new THREE.SphereGeometry(0.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62); g.scale(1, 0.85, 1); g.translate(0, 1.70, -0.025); CUST.styles.afro = add(g, mats.hair); }
+  // beards
+  { const g = new THREE.SphereGeometry(0.128, 16, 8, Math.PI * 0.12, Math.PI * 0.76, Math.PI * 0.55, Math.PI * 0.3); g.scale(0.97, 1.08, 1.02); g.translate(0, 1.67, 0.004); CUST.beards.stubble = add(g, mats.hair); }
+  { const g = mergeGeos([boxGeo(-0.035, 1.56, 0.085, 0.035, 1.6, 0.125), boxGeo(-0.05, 1.625, 0.11, 0.05, 1.637, 0.128)]); CUST.beards.goatee = add(g, mats.hair); }
+  { const g = new THREE.SphereGeometry(0.134, 16, 10, Math.PI * 0.05, Math.PI * 0.9, Math.PI * 0.5, Math.PI * 0.42); g.scale(1, 1.15, 1.08); g.translate(0, 1.672, 0.0); CUST.beards.full = add(g, mats.hair); }
+  // accessories
+  { const t = new THREE.TorusGeometry(0.092, 0.009, 6, 24); t.rotateX(Math.PI / 2 - 0.55); t.translate(0, 1.49, 0.03); CUST.acc.chain = add(t, gold); }
+  { const pv = new THREE.Group(); pv.position.set(0, 1.44, 0.095); B.add(pv); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 12).rotateX(Math.PI / 2).translate(0, -0.035, 0.008), gold); pv.add(m); CUST.acc.pendant = pv; CUST.swing.push({ g: pv, k: 70, c: 4, gain: 0.035, max: 0.9, ax: 0, az: 0, vx: 0, vz: 0, base: 0.15, on: () => LOOK.chain }); }
+  { const g = boxGeo(-0.06, -0.255, -0.06, 0.06, -0.215, 0.06); CUST.acc.watch = add(g, gold, PM.limbs[1].el); }
+  { const band = new THREE.TorusGeometry(0.152, 0.014, 6, 18, Math.PI); band.translate(0, 1.675, 0); const cups = [-1, 1].map(s => new THREE.CylinderGeometry(0.05, 0.05, 0.04, 14).rotateZ(Math.PI / 2).translate(0.14 * s, 1.67, 0)); CUST.acc.headphones = add(mergeGeos([band, ...cups]), black); }
+  { const straps = [-1, 1].map(s => boxGeo(0.06 * s - 0.018, 1.12, 0.095, 0.06 * s + 0.018, 1.5, 0.12)); const top = [-1, 1].map(s => boxGeo(0.06 * s - 0.018, 1.48, -0.12, 0.06 * s + 0.018, 1.52, 0.12)); CUST.acc.straps = add(mergeGeos([...straps, ...top]), black);
+    const pv = new THREE.Group(); pv.position.set(0, 1.5, -0.12); B.add(pv); const m = new THREE.Mesh(mergeGeos([boxGeo(-0.14, -0.44, -0.17, 0.14, -0.03, 0), boxGeo(-0.1, -0.36, -0.2, 0.1, -0.15, -0.17)]), CUST.mats.pack); m.castShadow = true; pv.add(m); CUST.acc.backpack = pv;
+    CUST.swing.push({ g: pv, k: 45, c: 6, gain: 0.03, max: 0.55, ax: 0, az: 0, vx: 0, vz: 0, base: 0, on: () => LOOK.backpack }); }
+  // untucked shirt hem: swings and flares when you run, jump and turn
+  { const pv = new THREE.Group(); pv.position.set(0, 1.0, 0); B.add(pv); const g = new THREE.CylinderGeometry(0.183, 0.2, 0.14, 16, 1, true); g.scale(0.98, 1, 0.66); g.translate(0, -0.05, 0); const m = new THREE.Mesh(g, mats.shirt); m.castShadow = true; pv.add(m); CUST.acc.hem = pv;
+    CUST.swing.push({ g: pv, k: 90, c: 7, gain: 0.018, max: 0.32, ax: 0, az: 0, vx: 0, vz: 0, base: 0, hem: true, on: () => true }); }
+  // hair and cap bounce a little (whole head-top meshes wobble on a spring)
+  CUST.wob = { y: 0, v: 0 };
+  FPV.head = null; FPV.belly = null; FPV.was = null;
+}
+function lookVis() {
+  if (!PM || !PM.body) return; custBuild();
+  const fp = typeof fpActive === 'function' && fpActive();
+  const st = LOOK.style;
+  if (CUST.hairTop) CUST.hairTop.visible = false;
+  if (CUST.hairBack) CUST.hairBack.visible = !fp && st !== 'bald' && st !== 'afro';
+  for (const k in CUST.styles) CUST.styles[k].visible = !fp && k === st && (!LOOK.cap || st === 'afro');
+  for (const k in CUST.beards) CUST.beards[k].visible = !fp && k === LOOK.beard;
+  PM.cap.visible = !fp && LOOK.cap && st !== 'afro';
+  PM.glasses.visible = !fp && LOOK.glasses;
+  CUST.acc.chain.visible = LOOK.chain; CUST.acc.pendant.visible = LOOK.chain; CUST.acc.watch.visible = LOOK.watch;
+  CUST.acc.headphones.visible = !fp && LOOK.headphones; CUST.acc.backpack.visible = CUST.acc.straps.visible = LOOK.backpack;
+}
+{ const _ao = applyOutfit; applyOutfit = function () {
+  const r = _ao.apply(this, arguments); if (!PM || !PM.mats) return r; custBuild(); const o = OUTFITS[PLAYER.outfit] || {}, m = PM.mats;
+  m.skin.color.set(LOOK.skin); m.hair.color.set(LOOK.hair); if (LOOK.shoes) m.shoes.color.set(LOOK.shoes);
+  m.cap.color.set(LOOK.capCol || o.cap || '#1f2937'); lookVis(); return r; }; }
+// first person hides head parts; when it turns off put the look back the way you set it
+{ const _uc = updateCamera; updateCamera = function (dt) { _uc(dt); const on = fpActive(); if (on !== CUST.fpOn) { CUST.fpOn = on; lookVis(); }
+  if (CUST.acc.hem) { const back = on && SET.fpBelly !== 'hide', hide = on && SET.fpBelly === 'hide'; CUST.acc.hem.position.z = back ? -0.09 : 0; CUST.acc.hem.visible = !hide; CUST.acc.pendant.position.z = 0.095 + (back ? -0.09 : 0); if (hide) CUST.acc.pendant.visible = false; } }; }
+// spring physics for the swinging bits
+const _cw = new THREE.Vector3();
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); try { custPhys(dt); } catch (e) { } }; }
+function custPhys(dt) {
+  if (!PM || !PM.root || !CUST.swing.length || dt <= 0) return; const P = PLAYER;
+  const h = P.h || 0, fx = Math.sin(h), fz = Math.cos(h);
+  const v = CUST.v || (CUST.v = { x: P.x, y: P.y, z: P.z, vx: 0, vy: 0, vz: 0 });
+  let nvx = (P.x - v.x) / dt, nvy = (P.y - v.y) / dt, nvz = (P.z - v.z) / dt; if (Math.hypot(nvx, nvz) > 40 || Math.abs(nvy) > 40) { nvx = nvy = nvz = 0; }
+  const ax = (nvx - v.vx) / dt, ay = (nvy - v.vy) / dt, az = (nvz - v.vz) / dt; v.x = P.x; v.y = P.y; v.z = P.z; v.vx = nvx; v.vy = nvy; v.vz = nvz;
+  const aF = clamp(ax * fx + az * fz, -60, 60), aS = clamp(ax * fz - az * fx, -60, 60), vF = nvx * fx + nvz * fz, aY = clamp(ay, -60, 60);
+  const sp = Math.hypot(nvx, nvz), step = Math.sin((P.phase || 0) * 2) * Math.min(1, sp / 5);
+  const n = Math.max(1, Math.ceil(dt / 0.008)), h2 = Math.min(dt, 0.1) / n;
+  for (const s of CUST.swing) {
+    if (!s.on()) continue;
+    // lag behind acceleration, trail back with speed (air drag), bounce with each step, flare up on jumps
+    let tx = s.base + aF * s.gain + Math.max(0, vF) * s.gain * (s.hem ? 1.6 : 0.9) + step * (s.hem ? 0.05 : 0.08) - Math.min(0, aY) * s.gain * 0.3;
+    let tz = -aS * s.gain;
+    if (s.hem) { tx = Math.min(tx, s.max); tx = Math.max(tx, -s.max * 0.4); }
+    for (let i = 0; i < n; i++) { s.vx += (s.k * (tx - s.ax) - s.c * s.vx) * h2; s.vz += (s.k * (tz - s.az) - s.c * s.vz) * h2; s.ax += s.vx * h2; s.az += s.vz * h2; }
+    s.ax = clamp(s.ax, -s.max, s.max); s.az = clamp(s.az, -s.max, s.max);
+    // the hem flares outward (backward tilt shows as the skirt kicking back)
+    s.g.rotation.x = s.hem ? -s.ax * 0.6 : s.ax; s.g.rotation.z = s.hem ? -s.az * 0.5 : s.az;
+    if (s.hem) { const f = 1 + Math.min(0.25, Math.abs(s.ax) * 0.5 + Math.abs(s.az) * 0.3); s.g.scale.set(f, 1, f); }
+  }
+  // hair / cap / headphones bob on a soft spring
+  const w = CUST.wob; w.v += (-260 * w.y - 14 * w.v - aY * 0.006 - step * 0.6) * Math.min(dt, 0.05); w.y += w.v * Math.min(dt, 0.05); w.y = clamp(w.y, -0.025, 0.025);
+  for (const k in CUST.styles) CUST.styles[k].position.y = w.y; if (CUST.hairBack) CUST.hairBack.position.y = w.y * 0.6; PM.cap.position.y = w.y * 0.8; CUST.acc.headphones.position.y = w.y * 0.8;
+}
+// ---------- the customizer screen ----------
+function custOpen() {
+  let b = $('custBox'); if (!b) { b = document.createElement('div'); b.className = 'overlay'; b.id = 'custBox'; b.hidden = true; b.style.cssText = 'z-index:61;background:transparent;justify-content:flex-end;align-items:center;padding:20px'; b.innerHTML = '<div class="card" style="width:min(400px,100%);max-height:90vh;overflow:auto;background:rgba(10,14,22,.92)"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Customize</h2><button class="btn" id="custClose">Done</button></div><p style="margin:4px 0 8px;color:#94a3b8;font-size:13px">Free to change any time. Outfits from the shop only change your clothes.</p><div id="custBody"></div></div>'; document.body.appendChild(b);
+    $('custClose').onclick = () => { b.hidden = true; GAME.modal = false; CUST.view = false; }; }
+  CUST.view = true; GAME.modal = true; try { document.exitPointerLock(); } catch (e) { } b.hidden = false; custRender();
+}
+function custRender() {
+  const body = $('custBody'); if (!body) return; body.innerHTML = '';
+  const sec = t => { const h = document.createElement('div'); h.textContent = t; h.style.cssText = 'font-weight:700;margin:12px 0 6px;color:#e2e8f0'; body.appendChild(h); const r = document.createElement('div'); r.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px'; body.appendChild(r); return r; };
+  const sw = (row, col, on, f, label) => { const s = document.createElement('button'); s.className = 'btn'; s.style.cssText = 'width:34px;height:34px;padding:0;border-radius:50%;min-width:0;border:3px solid ' + (on ? '#36e0d6' : 'rgba(255,255,255,.15)') + ';background:' + (col || 'repeating-linear-gradient(45deg,#334155 0 5px,#1e293b 5px 10px)'); s.title = label || col || 'Match outfit'; s.onclick = () => { f(); custApply(); }; row.appendChild(s); };
+  const chip = (row, label, on, f) => { const s = document.createElement('button'); s.className = 'btn' + (on ? ' primary' : ''); s.textContent = label; s.style.padding = '6px 10px'; s.onclick = () => { f(); custApply(); }; row.appendChild(s); };
+  let r = sec('Skin tone'); for (const c of LOOKOPT.skin) sw(r, c, LOOK.skin === c, () => LOOK.skin = c);
+  r = sec('Hair style'); for (const [k, n] of LOOKOPT.style) chip(r, n, LOOK.style === k, () => LOOK.style = k);
+  r = sec('Hair color'); for (const c of LOOKOPT.hair) sw(r, c, LOOK.hair === c, () => LOOK.hair = c);
+  r = sec('Beard'); for (const [k, n] of LOOKOPT.beard) chip(r, n, LOOK.beard === k, () => LOOK.beard = k);
+  r = sec('Shoes (striped = match outfit)'); for (const c of LOOKOPT.shoes) sw(r, c, LOOK.shoes === c, () => LOOK.shoes = c);
+  r = sec('Cap'); chip(r, LOOK.cap ? 'Cap on' : 'Cap off', LOOK.cap, () => LOOK.cap = !LOOK.cap);
+  r = sec('Cap color (striped = match outfit)'); for (const c of LOOKOPT.cap) sw(r, c, LOOK.capCol === c, () => { LOOK.capCol = c; LOOK.cap = true; });
+  r = sec('Accessories');
+  for (const [k, n] of [['glasses', '🕶 Sunglasses'], ['chain', '📿 Gold chain'], ['watch', '⌚ Gold watch'], ['headphones', '🎧 Headphones'], ['backpack', '🎒 Backpack']]) chip(r, n + (LOOK[k] ? ' ✓' : ''), LOOK[k], () => LOOK[k] = !LOOK[k]);
+  r = sec(''); chip(r, 'Reset look', false, () => Object.assign(LOOK, LOOK_DEF));
+}
+function custApply() { lookSave(); applyOutfit(); custRender(); try { AUDIO.click && AUDIO.click(); } catch (e) { } try { mpSend && MP.on && mpSend(mpState()); } catch (e) { } }
+{ const mb = $('mShop'); if (mb) { const c = document.createElement('button'); c.className = 'btn'; c.id = 'mCustom'; c.textContent = 'Customize'; mb.parentNode.insertBefore(c, mb.nextSibling); c.addEventListener('click', () => { AUDIO.init(); custOpen(); }); c.insertAdjacentHTML('afterbegin', '<span class="ic">🧍</span>'); } }
+APPS.splice(1, 0, { name: 'Customize', col: '#f472b6', fn: () => { closePhone(); custOpen(); } });
+{ const _fa = fpActive; fpActive = function () { return !CUST.view && _fa(); }; }
+// a camera that shows you from the front while the customizer is open
+{ const _uc = updateCamera; updateCamera = function (dt) { _uc(dt); if (!CUST.view || !PM || !PM.root || PLAYER.car) return; const P = PLAYER, h = P.h || 0; camera.position.set(P.x + Math.sin(h) * 2.6 - Math.cos(h) * 0.9, P.y + 1.55, P.z + Math.cos(h) * 2.6 + Math.sin(h) * 0.9); camera.lookAt(P.x - Math.cos(h) * 0.45, P.y + 1.15, P.z + Math.sin(h) * 0.45); }; }
+// multiplayer: friends see your skin, hair, cap and glasses
+{ const _ms = mpState; mpState = function (t) { const d = _ms.apply(this, arguments); d.lk = [LOOK.skin, LOOK.hair, LOOK.shoes, LOOK.cap ? (LOOK.capCol || '-') : '', LOOK.glasses ? 1 : 0].join('|'); return d; }; }
+{ const _ma = mpApply; mpApply = function (r, d) { const o = r.o; _ma.apply(this, arguments); if (d.lk && (d.lk !== r.lk || o !== r.o)) { r.lk = d.lk; const [sk, hr, sh, cp, gl] = d.lk.split('|'), m = r.H.mats, oo = OUTFITS[r.o % OUTFITS.length] || {}; const ok = c => /^#[0-9a-f]{6}$/i.test(c);
+  if (ok(sk)) m.skin.color.set(sk); if (ok(hr)) m.hair.color.set(hr); if (ok(sh)) m.shoes.color.set(sh); r.H.cap.visible = cp !== ''; if (ok(cp)) m.cap.color.set(cp); else m.cap.color.set(oo.cap || '#1f2937'); r.H.glasses.visible = gl === '1';
+  const top = r.H.body.children.find(x => x.isMesh && x.material === m.hair); if (top) top.visible = cp === ''; } }; }
+setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 500);
+// ================= Livelier people: no walking through walls, things to do, lots more lines =================
+// more lines for the old reactions
+SAY.hands.push('Please, I have a goldfish to feed!', 'Take my sandwich, not me!', "I didn't see anything!", 'My wallet is in my other pants!', 'This is not how I wanted my day to go.', 'Okay, you win, you win!');
+SAY.flee.push('Not today!', 'Mama!', 'I left the oven on anyway!', 'Every man for himself!', 'Why is it always me?!', 'I am too young for this!', 'Cardio time!');
+SAY.fight.push('Bring it!', "You're gonna regret that!", 'My uncle taught me karate!', "Let's dance, tough guy!", 'Hold my coffee.', 'Wrong guy, buddy!');
+SAY.shot.push('Fireworks? In the daytime?', 'Everybody down!', 'Was that a car backfiring?', 'Not in my neighborhood!', 'Somebody stop him!');
+SAY.speed.push('This is not a racetrack!', 'My life flashed before my eyes!', 'Learn to drive!', 'Slow down, champ!', 'I almost dropped my coffee!', 'Are you crazy?!');
+SAY.horn.push('Patience, my friend.', 'Beep beep yourself!', 'I am walking as fast as I can!', 'Okay, Mr. Important.');
+SAY.car.push('I want one of those!', 'How much did that cost?!', 'Clean wheels, bro!', 'Goals right there.', 'Take me for a ride!', 'That engine sounds crazy!');
+SAY.move.push('Teach me that!', 'Bro is a ninja!', 'Somebody film this!', 'You do this every day?', 'Okay, superhero!', "That's insane!");
+SAY.hi.default.push('Yo!', 'Sup, man?', 'Beautiful weather today.', 'Hey, nice outfit!', 'Long time no see!', 'Peace!', 'Nice to meet you.', 'Have a good one!', 'How is your day?', 'Looking sharp!', 'Hey neighbor!', 'Salam!', 'Wassup!');
+SAY.hit.push('Ouch, man!', 'Watch it!', 'Rude!', 'Hey, that hurt!', 'Unbelievable.');
+// lines for the things they do
+const ACTLINES = {
+  text: ['lol', 'No way he said that 😂', 'Who texts like this?', 'Battery at 2%…', 'Group chat is wild today.', 'Ok ok, sending it now.', 'Brb.'],
+  call: ["Yeah, I'm on my way.", 'Bro, you will not believe this.', 'Mom, I already ate!', 'Can you hear me now?', 'I said pepperoni, not pineapple!', 'Five minutes, I promise.', 'Hello? Hello?', 'Tell him I said hi.', 'Wait, say that again?'],
+  stretch: ['Ahh, that feels good.', 'Leg day was a mistake.', 'Gotta stay loose.', 'My back is cracking!'],
+  dance: ['Can you hear the music?', 'This is my song!', 'Watch these moves!', 'Dance with me!', 'Feeling good today!'],
+  wave: ['Over here!', 'Hey! Hey!', 'Taxi!', 'Is that you, Karim?'],
+  tie: ['Stupid shoelace.', 'Double knot this time.', 'Hold on, my lace…'],
+  pushup: ['Forty one… forty two…', 'No pain, no gain!', 'Summer body loading.', 'One more!'],
+  sit: ['Just enjoying the view.', 'Peace and quiet.', 'Nice spot, right?', 'Taking a break.'],
+  photo: ['Smile!', 'This is going on my story.', 'Perfect lighting.', 'One more, one more!', 'Say cheese!'],
+  laugh: ['Hahaha!', 'Stop, I can not breathe!', 'That is so funny!', 'Ha! Classic.'],
+  box: ['Float like a butterfly!', 'Jab, jab, cross!', 'Training for the big fight.', 'You want some of this?'],
+  look: ['Where did I park?', 'Hmm, which way is the beach?', 'I think I am lost.', 'Was it left or right?'],
+  watch: ['I am so late!', 'He is never on time.', 'Where is the bus?', 'Already this late?'],
+  scratch: ['Hmm…', 'What was I doing again?', 'I forgot why I came here.', 'Let me think.'],
+  yoga: ['Inner peace.', 'Breathe in… breathe out.', 'Namaste.', 'Balance is everything.'],
+  cheer: ['Let’s gooo!', 'Yes! Yes! Yes!', 'We won!', 'Best day ever!'],
+  argue: ['That is MY parking spot!', 'You owe me twenty bucks!', 'Messi is better!', 'No, Ronaldo is better!', 'You ate my fries!', 'Pineapple belongs on pizza!', 'You are wrong and you know it!', 'Says who?!', 'I was here first!', 'Unbelievable!', 'Whatever, man.', 'Prove it!'],
+};
+const ACTS = ['text', 'call', 'stretch', 'dance', 'wave', 'tie', 'pushup', 'sit', 'photo', 'laugh', 'box', 'look', 'watch', 'scratch', 'yoga', 'cheer', 'argue', 'argue', 'call', 'text', 'look', 'dance'];
+const ACTP = [], LIFE = { t: 0 };
+function actStart(p, kind, dur, face) {
+  p.act = { k: kind, prev: p.beach ? 'beach' : 'walk', t: dur, t0: GAME.t, seed: Math.random() * 6.28, h: face != null ? face : p.h, talk: GAME.t + 0.6 + Math.random() * 2 };
+  p.state = 'act'; if (p.beach) p.walking = false; ACTP.push(p);
+}
+function actEnd(p) { if (!p.act) return; if (p.state === 'act') { p.state = p.act.prev; if (p.beach) { p.walking = false; p.wait = rr(1, 4); } } p.act = null; p.nextAct = GAME.t + rr(12, 45); }
+function lifeFrame(dt) {
+  const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z, t = GAME.t;
+  // start new things to do
+  if (ACTP.length < 22) for (const p of PEDS) {
+    if (!p.active || p.fixed || p.crash || p.act || !p.persona) continue;
+    if (!(p.state === 'walk' || (p.state === 'beach' && !p.walking))) continue;
+    if (p.nextAct == null) { p.nextAct = t + rr(2, 20); continue; }
+    if (t < p.nextAct) continue;
+    const d = Math.hypot(p.x - px, p.z - pz); if (d > 110) { p.nextAct = t + rr(5, 20); continue; }
+    let kind = pick(ACTS), dur = rr(5, 13);
+    if (p.beach && (kind === 'tie' || kind === 'watch')) kind = 'sit';
+    if (kind === 'argue') {
+      const q = PEDS.find(o => o !== p && o.active && !o.fixed && !o.act && !o.crash && o.persona && (o.state === 'walk' || (o.state === 'beach' && !o.walking)) && Math.hypot(o.x - p.x, o.z - p.z) < 7);
+      if (!q) kind = 'laugh'; else {
+        const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, hp = Math.atan2(q.x - p.x, q.z - p.z); dur = rr(8, 15);
+        actStart(p, 'argue', dur, hp); actStart(q, 'argue', dur, hp + Math.PI); p.act.pair = q; q.act.pair = p; q.act.talk = p.act.talk + 1.6; void mx; void mz; break;
+      }
+    }
+    actStart(p, kind, dur); break;
+  }
+  // run them
+  for (let i = ACTP.length - 1; i >= 0; i--) {
+    const p = ACTP[i], a = p.act;
+    if (!p.active || !a || p.state !== 'act') { if (a && p.state !== 'act') { p.act = null; p.nextAct = t + rr(15, 45); } ACTP.splice(i, 1); continue; }
+    a.t -= dt; p.h = a.h + (a.k === 'look' ? Math.sin((t - a.t0) * 0.9 + a.seed) * 0.9 : a.k === 'call' ? Math.sin((t - a.t0) * 0.6) * 0.5 : a.k === 'photo' ? Math.sin((t - a.t0) * 0.5) * 0.6 : 0);
+    const d = Math.hypot(p.x - px, p.z - pz);
+    if (t > a.talk && d < 22) { a.talk = t + (a.k === 'argue' ? 3.2 : rr(5, 9)); if (Math.random() < (a.k === 'argue' ? 0.95 : 0.6)) { p.sayCd = 0; sayLine(p, pick(ACTLINES[a.k] || ['…']), a.k === 'argue' ? 'mad' : ''); } }
+    if (a.t <= 0) { actEnd(p); ACTP.splice(i, 1); }
+  }
+  // nobody walks through walls
+  LIFE.t += dt; if (LIFE.t < 0.05) return; LIFE.t = 0;
+  for (const p of PEDS) {
+    if (!p.active || p.fixed) continue;
+    const st = p.state; if (!(st === 'walk' || st === 'flee' || st === 'return' || st === 'beach' || st === 'fight' || st === 'crowd' || st === 'cross')) continue;
+    const q = { x: p.x, z: p.z }; pushCircle(q, 0.26, p.y + 0.35, p.y + 1.6);
+    if (PUSH.hit && PUSH.depth > 0.02) {
+      p.x = q.x; p.z = q.z;
+      if (st === 'walk' || st === 'flee') { if (!p.wallT || t - p.wallT > 1.2) { p.dir = -(p.dir || 1); p.wallT = t; } }
+      else if (st === 'beach') { p.walking = false; p.wait = rr(1, 3); }
+      else if (st === 'return') { p.stuck = (p.stuck || 0) + 1; if (p.stuck > 60) { p.stuck = 0; pathPos(p.blk, p.p, _p); p.x = _p.x; p.z = _p.z; p.state = 'walk'; } }
+    }
+  }
+}
+{ const _up = updatePeds; updatePeds = function (dt, t, px, pz) { _up(dt, t, px, pz); try { lifeFrame(dt); } catch (e) { LIFE.err = String(e.stack).slice(0, 300); } }; }
+// cars and gunshots still scare people who are busy doing something
+{ const _sp = scarePeds; scarePeds = function (x, z, r) { for (const q of ACTP) if (Math.hypot(q.x - x, q.z - z) < r) actEnd(q); return _sp.apply(this, arguments); }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (GAME.shotT && GAME.t - GAME.shotT < 0.05) { const P = PLAYER; for (const q of ACTP.slice()) if (Math.hypot(q.x - P.x, q.z - P.z) < 25) { actEnd(q); if (!q.beach && q.persona && q.persona.temper !== 'brave') { q.state = 'flee'; q.fleeT = 5; } } } }; }
+// poses for each activity, drawn over the normal walk pose
+const _lb = new THREE.Matrix4(), _lm = new THREE.Matrix4(), _lq = new THREE.Quaternion(), _le = new THREE.Euler(), _lv = new THREE.Vector3(), _ls = new THREE.Vector3();
+function lifePose(p, T) {
+  const k = p.act.k, s = p.act.seed, o = { by: 0, bp: 0, yaw: 0, roll: 0, arm: [[-0.05, -0.08], [-0.05, 0.08]], leg: [0, 0] };
+  const S = Math.sin;
+  switch (k) {
+    case 'text': o.arm = [[-0.95, 0.32], [-0.95, -0.32]]; o.bp = 0.1; break;
+    case 'call': o.arm = [[-2.55, -0.2], [-0.15, 0.1]]; break;
+    case 'stretch': o.arm = [[-3.0 + S(T * 1.5) * 0.1, -0.25 - S(T * 1.2) * 0.2], [-3.0 + S(T * 1.5) * 0.1, 0.25 - S(T * 1.2) * 0.2]]; o.roll = S(T * 1.2) * 0.16; break;
+    case 'dance': o.by = Math.abs(S(T * 6 + s)) * 0.08; o.yaw = S(T * 3 + s) * 0.5; o.arm = [[-1.2 + S(T * 6) * 0.8, -0.5], [-1.2 - S(T * 6) * 0.8, 0.5]]; o.leg = [S(T * 6) * 0.4, -S(T * 6) * 0.4]; o.roll = S(T * 3) * 0.08; break;
+    case 'cheer': o.by = Math.abs(S(T * 7)) * 0.22; o.arm = [[-2.9, -0.45 - S(T * 7) * 0.15], [-2.9, 0.45 + S(T * 7) * 0.15]]; break;
+    case 'wave': o.arm = [[-2.85, -0.3 - S(T * 9) * 0.35], [-0.05, 0.08]]; break;
+    case 'tie': o.by = -0.42; o.bp = 0.75; o.leg = [-1.25, 0.35]; o.arm = [[-1.25, 0.1], [-1.35, -0.1]]; break;
+    case 'pushup': { const u = S(T * 3.2) * 0.5 + 0.5; o.bp = 1.42; o.by = 0.2 + u * 0.12; o.arm = [[-1.6 + u * 0.25, 0.05], [-1.6 + u * 0.25, -0.05]]; break; }
+    case 'sit': o.by = -0.62; o.bp = -0.18; o.leg = [-1.45, -1.5]; o.arm = [[0.45, -0.25], [0.45, 0.25]]; break;
+    case 'photo': o.arm = [[-1.55, 0.28], [-1.55, -0.28]]; break;
+    case 'laugh': o.bp = -0.1 + S(T * 11) * 0.07; o.by = Math.abs(S(T * 11)) * 0.02; o.arm = [[-0.45, 0.38], [-0.45, -0.38]]; break;
+    case 'box': { const j = S(T * 9 + s); o.by = Math.abs(S(T * 5)) * 0.05; o.yaw = S(T * 2) * 0.2; o.arm = [[j > 0 ? -1.6 : -0.75, 0.15], [j < 0 ? -1.6 : -0.75, -0.15]]; o.leg = [-0.15, 0.15]; break; }
+    case 'look': o.arm = [[-0.1, -0.1], [-0.1, 0.1]]; break;
+    case 'watch': o.arm = [[-0.05, -0.08], [-1.45, -0.55]]; o.bp = 0.08; break;
+    case 'scratch': o.arm = [[-2.75 + S(T * 12) * 0.05, -0.55], [-0.05, 0.08]]; break;
+    case 'yoga': o.arm = [[-3.05, 0.04], [-3.05, -0.04]]; o.leg = [0, -0.55]; o.by = Math.abs(S(T * 0.8)) * 0.01; break;
+    case 'argue': o.arm = [[-1.0 + S(T * 7 + s) * 0.7, -0.4], [-1.0 + S(T * 6.3 + s + 2) * 0.7, 0.4]]; o.bp = 0.12 + S(T * 3 + s) * 0.05; o.yaw = S(T * 2.3 + s) * 0.15; break;
+  }
+  return o;
+}
+{ const _pmx = pedMatrices; pedMatrices = function () {
+  _pmx();
+  for (const p of ACTP) { if (!p.active || p.state !== 'act' || !p.act) continue; const i = p.idx, T = GAME.t - p.act.t0, o = lifePose(p, T);
+    _le.set(o.bp, (p.h || 0) + o.yaw, o.roll, 'YXZ'); _lq.setFromEuler(_le); _lv.set(p.x, p.y + o.by, p.z); _ls.setScalar(p.scale || 1); _lb.compose(_lv, _lq, _ls);
+    PIM.torso.setMatrixAt(i, _lb); PIM.head.setMatrixAt(i, _lb); PIM.hair.setMatrixAt(i, _lb);
+    for (let s = 0; s < 2; s++) { const sg = s ? 1 : -1;
+      _le.set(o.leg[s], 0, 0, 'XYZ'); _lq.setFromEuler(_le); _lv.set(0.1 * sg, 0.92, 0); _lm.compose(_lv, _lq, _one).premultiply(_lb); PIM.leg.setMatrixAt(i * 2 + s, _lm);
+      const ar = o.arm[s]; _le.set(ar[0], 0, ar[1], 'XYZ'); _lq.setFromEuler(_le); _lv.set(0.255 * sg, 1.47, 0); _lm.compose(_lv, _lq, _one).premultiply(_lb); PIM.arm.setMatrixAt(i * 2 + s, _lm); } }
+  for (const k in PIM) PIM[k].instanceMatrix.needsUpdate = true;
+}; }
+// ================= Batch 3: lucky spin, street races, world events, pets, air time cash =================
+RACES.forEach(r => r.reward *= 2500); // the old checkpoint races pay like the rest of the game now ($1M-2.25M, gold x2)
+function f3Toast(t, d) { toast(t, d || 3); }
+// ---------- free lucky spin every 3 hours (U) ----------
+const SPIN = { last: store.get('spinLast', 0), CD: 3 * 3600 * 1000, busy: false,
+  prizes: [['$250K', 250000, 30, '#334155'], ['$500K', 500000, 24, '#0ea5e9'], ['$1M', 1e6, 18, '#22c55e'], ['$2.5M', 2.5e6, 12, '#a855f7'], ['$5M', 5e6, 7, '#f97316'], ['$10M', 1e7, 4.5, '#ef4444'], ['$25M', 2.5e7, 2.5, '#ec4899'], ['JACKPOT $100M', 1e8, 0.6, '#ffd166']] };
+function spinReady() { return Date.now() - SPIN.last >= SPIN.CD; }
+function spinLeft() { const ms = Math.max(0, SPIN.CD - (Date.now() - SPIN.last)), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return h + 'h ' + m + 'm ' + s + 's'; }
+function spinOpen() {
+  const b = uiPanel('spinBox', '🎡 Lucky Spin'); const body = b.querySelector('.pbody'), msg = b.querySelector('.pmsg'); body.innerHTML = '';
+  msg.textContent = spinReady() ? 'Your free spin is ready!' : 'Next free spin in ' + spinLeft() + '.';
+  const cv = document.createElement('canvas'); cv.width = cv.height = 360; cv.style.cssText = 'display:block;margin:6px auto;max-width:100%'; body.appendChild(cv);
+  const btn = document.createElement('button'); btn.className = 'btn primary'; btn.textContent = spinReady() ? 'SPIN!' : 'Come back later'; btn.disabled = !spinReady(); btn.style.cssText = 'display:block;margin:8px auto;font-size:18px;padding:10px 30px'; body.appendChild(btn);
+  const P = SPIN.prizes, n = P.length, x = cv.getContext('2d'); let ang = 0;
+  const draw = () => { x.clearRect(0, 0, 360, 360); x.save(); x.translate(180, 180); x.rotate(ang);
+    for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 165, a0, a1); x.fillStyle = P[i][3]; x.fill(); x.strokeStyle = '#0b1020'; x.lineWidth = 3; x.stroke();
+      x.save(); x.rotate((a0 + a1) / 2); x.fillStyle = i === n - 1 ? '#111' : '#fff'; x.font = 'bold ' + (i === n - 1 ? 13 : 17) + 'px system-ui'; x.textAlign = 'right'; x.fillText(P[i][0], 155, 6); x.restore(); }
+    x.restore(); x.beginPath(); x.arc(180, 180, 22, 0, 7); x.fillStyle = '#0b1020'; x.fill(); x.fillStyle = '#ffd166'; x.beginPath(); x.moveTo(345, 180); x.lineTo(372, 166); x.lineTo(372, 194); x.fill(); };
+  draw();
+  btn.onclick = () => { if (!spinReady() || SPIN.busy) return; SPIN.busy = true; btn.disabled = true; SPIN.last = Date.now(); store.set('spinLast', SPIN.last);
+    let tot = 0; for (const p of P) tot += p[2]; let r = Math.random() * tot, k = 0; for (; k < n - 1; k++) { r -= P[k][2]; if (r <= 0) break; }
+    // pointer sits at angle 0 (right side): land the middle of slice k there
+    const target = Math.PI * 8 - (k + 0.5) / n * Math.PI * 2 + (Math.random() - 0.5) * (Math.PI * 2 / n) * 0.6, t0 = performance.now(), D = 4200;
+    const tick = () => { const u = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - u, 4); ang = target * e; draw(); try { if (Math.random() < 0.3 * (1 - u)) AUDIO.click && AUDIO.click(); } catch (er) { }
+      if (u < 1) requestAnimationFrame(tick); else { SPIN.busy = false; payExact(P[k][1], 'Lucky spin'); try { xpAdd(60); } catch (er) { } msg.textContent = (k === n - 1 ? '💰💰 JACKPOT!!! ' : 'You won ') + P[k][0] + '! Next free spin in 3 hours.'; btn.textContent = 'Come back later'; try { AUDIO.cash && AUDIO.cash(); } catch (er) { } } };
+    tick(); };
+}
+SPIN.hud = (() => { const d = document.createElement('div'); d.id = 'spinHud'; d.style.cssText = 'position:fixed;left:18px;bottom:215px;z-index:5;background:rgba(10,14,22,.78);border:1px solid #ffd166;color:#ffd166;font:700 13px system-ui;padding:6px 10px;border-radius:10px;pointer-events:none'; d.textContent = '🎡 Free spin ready! Press U'; d.hidden = true; document.body.appendChild(d); return d; })();
+addEventListener('keydown', e => { if (e.code === 'KeyU' && !e.repeat && GAME.running && !isTyping()) spinOpen(); });
+// ---------- pickups (used by world events) ----------
+const PICK = { list: [], g: {}, m: {} };
+function pickMesh(kind) {
+  if (!PICK.g.cash) { PICK.g.cash = boxGeo(-0.2, -0.06, -0.12, 0.2, 0.06, 0.12); PICK.m.cash = new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#0a5c26', emissiveIntensity: 0.6 }); PICK.g.star = new THREE.OctahedronGeometry(0.32); PICK.m.star = new THREE.MeshStandardMaterial({ color: '#ffd166', emissive: '#a86b00', emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 });
+    PICK.g.chest = mergeGeos([boxGeo(-0.45, 0, -0.3, 0.45, 0.45, 0.3), boxGeo(-0.47, 0.42, -0.32, 0.47, 0.6, 0.32)]); PICK.m.chest = new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.8 }); PICK.g.beam = new THREE.CylinderGeometry(0.5, 0.5, 60, 10, 1, true); PICK.m.beam = new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }); }
+  const m = new THREE.Mesh(PICK.g[kind], PICK.m[kind]); m.castShadow = kind === 'chest'; scene.add(m); return m;
+}
+function pickAdd(kind, x, z, val, life, label) { const y = Math.max(0.05, groundAt(x, z, 30, 40)); const m = pickMesh(kind); m.position.set(x, y + (kind === 'chest' ? 0 : 0.8), z); const it = { kind, m, x, y, z, val, t: life, label, ph: Math.random() * 6 }; PICK.list.push(it); return it; }
+function pickFrame(dt) {
+  const P = PLAYER, c = P.car, px = c ? c.x : P.x, py = c ? c.y : P.y, pz = c ? c.z : P.z;
+  for (let i = PICK.list.length - 1; i >= 0; i--) { const it = PICK.list[i]; it.t -= dt; it.ph += dt;
+    if (it.kind !== 'chest') { it.m.rotation.y += dt * 2.5; it.m.position.y = it.y + 0.8 + Math.sin(it.ph * 3) * 0.15; }
+    const d = Math.hypot(it.x - px, it.z - pz);
+    if (d < (c ? 2.6 : 1.5) && Math.abs(py - it.y) < 3) { payExact(it.val, it.label || 'Pickup'); try { AUDIO.cash && AUDIO.cash(); } catch (e) { } if (it.kind === 'chest') f3Toast('🏴‍☠️ Treasure! +' + fmt$(it.val), 4); it.t = 0; }
+    if (it.t <= 0) { scene.remove(it.m); if (it.beam) scene.remove(it.beam); PICK.list.splice(i, 1); }
+  }
+}
+// ---------- random world events ----------
+const EVT = { next: 0, cur: null, xp2: 0 };
+function evtSpot(minD, maxD) { const P = PLAYER; for (let k = 0; k < 40; k++) { const n = NODES[(Math.random() * NODES.length) | 0], d = Math.hypot(n.x - P.x, n.z - P.z); if (d > minD && d < maxD) return n; } return NODES[(Math.random() * NODES.length) | 0]; }
+function evtStart(kind) {
+  const P = PLAYER; kind = kind || pick(['cash', 'cash', 'chest', 'thief', 'stars', 'xp']);
+  if (kind === 'cash') { const n = evtSpot(30, 160); for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, r = 2 + Math.random() * 13; pickAdd('cash', n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, 40000 + ((Math.random() * 110) | 0) * 1000, 100, 'Spilled cash'); }
+    const bm = pickMesh('beam'); bm.position.set(n.x, 30, n.z); const it = PICK.list[PICK.list.length - 1]; it.beam = bm; f3Toast('💸 An armored truck crashed! Cash is all over the road. Follow the gold beam!', 6); EVT.cur = { kind, t: 100 }; }
+  else if (kind === 'chest') { const x = 268 + Math.random() * 40, z = clamp(P.z + (Math.random() - 0.5) * 300, -240, 240); const it = pickAdd('chest', x, z, 2e6 + ((Math.random() * 6) | 0) * 1e6, 180, 'Treasure chest'); const bm = pickMesh('beam'); bm.position.set(x, 30, z); it.beam = bm; f3Toast('🏴‍☠️ A treasure chest washed up on the beach! Find the gold beam before someone else does.', 6); EVT.cur = { kind, t: 180 }; }
+  else if (kind === 'stars') { for (let i = 0; i < 8; i++) { const n = evtSpot(15, 140); const it = pickAdd('star', n.x + (Math.random() - 0.5) * 20, n.z + (Math.random() - 0.5) * 20, 500000, 150, 'Fallen star'); const bm = pickMesh('beam'); bm.position.set(it.x, 30, it.z); it.beam = bm; } f3Toast('🌠 A meteor shower dropped 8 golden stars around the city! $500K each.', 6); EVT.cur = { kind, t: 150 }; }
+  else if (kind === 'xp') { EVT.xp2 = 180; f3Toast('⚡ DOUBLE XP for 3 minutes! Go go go!', 5); EVT.cur = { kind, t: 180 }; }
+  else if (kind === 'thief') { const cands = PEDS.filter(p => p.active && !p.fixed && !p.beach && p.state === 'walk' && Math.hypot(p.x - P.x, p.z - P.z) > 25 && Math.hypot(p.x - P.x, p.z - P.z) < 90); if (!cands.length) return evtStart('cash');
+    const p = pick(cands); if (p.act) actEnd(p); p.state = 'flee'; p.fleeT = 999; p.thief = true; const mk = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 4), new THREE.MeshBasicMaterial({ color: '#ff3d5a' })); mk.rotation.x = Math.PI; scene.add(mk);
+    EVT.cur = { kind, t: 120, p, mk }; f3Toast('🚨 BOUNTY: A thief just robbed a store! Catch the guy with the red marker for $3,000,000!', 6); }
+  EVT.next = GAME.t + 150 + Math.random() * 120;
+}
+function evtFrame(dt) {
+  if (!EVT.next) EVT.next = GAME.t + 60 + Math.random() * 60;
+  if (EVT.xp2 > 0) EVT.xp2 -= dt;
+  const e = EVT.cur;
+  if (e) { e.t -= dt;
+    if (e.kind === 'thief') { const p = e.p, P = PLAYER; if (p.active && p.thief) { e.mk.position.set(p.x, p.y + 2.5 + Math.sin(GAME.t * 5) * 0.1, p.z); e.mk.rotation.y += dt * 3; if (p.state !== 'down') { p.state = 'flee'; p.fleeT = 999; }
+        if (!P.car && Math.hypot(p.x - P.x, p.z - P.z) < 1.8 || p.state === 'down') { p.thief = false; p.state = 'hands'; p.handsT = 3; p.fleeT = 0; payExact(3e6, 'Bounty'); try { xpAdd(150); } catch (er) { } f3Toast('🚔 Caught him! Bounty paid: $3,000,000', 4); try { sayLine(p, 'Okay, okay, I give up!', 'scared'); } catch (er) { } e.t = 0; } }
+      else e.t = 0;
+      if (e.t <= 0) { if (p.thief) { p.thief = false; p.fleeT = 3; f3Toast('The thief got away… next time!', 3); } scene.remove(e.mk); } }
+    if (e.t <= 0) EVT.cur = null; }
+  else if (GAME.t > EVT.next) evtStart();
+}
+{ const _xa = xpAdd; xpAdd = function (n) { return _xa.call(this, EVT.xp2 > 0 ? n * 2 : n); }; }
+// ---------- street races ----------
+const SRACE = { on: null, best: store.get('raceBest', {}), meshes: [] };
+const SRACES = [{ id: 'harbor', name: 'Harbor Sprint', seed: 11, cps: 8 }, { id: 'downtown', name: 'Downtown Dash', seed: 29, cps: 11 }, { id: 'grand', name: 'Grand Coralina Tour', seed: 53, cps: 16 }, { id: 'midnight', name: 'Midnight Run', seed: 87, cps: 13 }];
+const SRACEPAY = { harbor: 1.5e6, downtown: 2.5e6, grand: 5e6, midnight: 3.5e6 };
+function sraceRoute(rc, sx, sz) {
+  let s = rc.seed * 7919; const rn = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  let best = 0, bd = 1e9; NODES.forEach((n, k) => { const d = Math.hypot(n.x - sx, n.z - sz); if (d < bd) { bd = d; best = k; } });
+  let i = NODES[best].i, j = NODES[best].j, pi = -1, pj = -1; const out = [];
+  for (let c = 0; c < rc.cps; c++) { const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i + a, j + b]).filter(([a, b]) => a >= 0 && a < 6 && b >= 0 && b < 6 && !(a === pi && b === pj));
+    const [ni, nj] = opts[(rn() * opts.length) | 0]; pi = i; pj = j; i = ni; j = nj; out.push({ x: R[i], z: R[j] }); }
+  return out;
+}
+function sraceOpen() {
+  const b = uiPanel('raceBox', '🏁 Street Races'), body = b.querySelector('.pbody'); b.querySelector('.pmsg').textContent = PLAYER.car ? 'Pick a race. It starts right where you are. Hit every checkpoint before the clock runs out!' : 'Get in a car first, then open Races from your phone.'; body.innerHTML = '';
+  for (const rc of SRACES) { const bt = SRACE.best[rc.id]; body.appendChild(uiRow('<b>' + rc.name + '</b><br><span style="color:#94a3b8">' + rc.cps + ' checkpoints · best ' + (bt ? bt.toFixed(1) + 's' : 'none') + '</span>', 'Win ' + fmt$(SRACEPAY[rc.id]) + ' (gold ×2)', 'Race', () => { b.hidden = true; GAME.modal = false; resume(); sraceStart(rc); }, !PLAYER.car || SRACE.on)); }
+}
+function sraceStart(rc) {
+  const c = PLAYER.car; if (!c) return f3Toast('You need a car to race.');
+  const pts = sraceRoute(rc, c.x, c.z); let dist = Math.hypot(pts[0].x - c.x, pts[0].z - c.z); for (let k = 1; k < pts.length; k++) dist += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.35, 8, 28), new THREE.MeshBasicMaterial({ color: '#ffd166' })), beam = pickMesh('beam'); beam.material = beam.material.clone(); beam.material.color.set('#36e0d6'); beam.scale.set(2, 1, 2); scene.add(ring);
+  SRACE.on = { rc, pts, k: 0, t: 0, lim: dist / 24 + 12, gold: dist / 34 + 6, ring, beam, cd: 3 };
+  const hud = $('raceHud') || (() => { const d = document.createElement('div'); d.id = 'raceHud'; d.style.cssText = 'position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(10,14,22,.82);color:#fff;font:800 18px system-ui;padding:8px 16px;border-radius:12px;border:1px solid #36e0d6;pointer-events:none;text-align:center'; document.body.appendChild(d); return d; })(); hud.hidden = false;
+  f3Toast('🏁 ' + rc.name + '! 3… 2… 1…', 3);
+}
+function sraceEnd(won) {
+  const r = SRACE.on; if (!r) return; scene.remove(r.ring); scene.remove(r.beam); SRACE.on = null; $('raceHud').hidden = true;
+  if (!won) { f3Toast('⏱ Out of time! Try again from your phone.', 4); return; }
+  const gold = r.t <= r.gold, pay = SRACEPAY[r.rc.id] * (gold ? 2 : 1), best = SRACE.best[r.rc.id]; payExact(pay, 'Street race'); try { xpAdd(gold ? 300 : 150); statAdd('races'); } catch (e) { }
+  if (!best || r.t < best) { SRACE.best[r.rc.id] = r.t; store.set('raceBest', SRACE.best); }
+  f3Toast((gold ? '🥇 GOLD! ' : '🏁 Finished! ') + r.t.toFixed(1) + 's · +' + fmt$(pay) + (!best || r.t < best ? ' · NEW BEST!' : ''), 5);
+}
+function sraceFrame(dt) {
+  const r = SRACE.on; if (!r) return; const c = PLAYER.car; if (!c) return sraceEnd(false);
+  if (r.cd > 0) { r.cd -= dt; $('raceHud').textContent = r.cd > 0 ? 'GET READY ' + Math.ceil(r.cd) : 'GO!'; }
+  else r.t += dt;
+  const p = r.pts[r.k], prev = r.k ? r.pts[r.k - 1] : { x: c.x, z: c.z };
+  r.ring.position.set(p.x, 3.4, p.z); r.ring.rotation.y = Math.atan2(p.x - prev.x, p.z - prev.z); r.beam.position.set(p.x, 30, p.z); r.ring.material.color.set(r.k === r.pts.length - 1 ? '#22c55e' : '#ffd166');
+  if (r.cd <= 0) { $('raceHud').textContent = '🏁 ' + (r.k + 1) + '/' + r.pts.length + ' · ' + r.t.toFixed(1) + 's / ' + r.lim.toFixed(0) + 's' + (r.t <= r.gold ? ' · 🥇 pace' : '');
+    if (Math.hypot(c.x - p.x, c.z - p.z) < 7) { r.k++; try { AUDIO.click && AUDIO.click(); } catch (e) { } if (r.k >= r.pts.length) return sraceEnd(true); }
+    if (r.t > r.lim) sraceEnd(false); }
+}
+// ---------- pets ----------
+const PETS = [{ id: 'pup', name: 'Pup', price: 2.5e6, col: '#c08552' }, { id: 'cat', name: 'Cat', price: 2.5e6, col: '#f59e0b' }, { id: 'husky', name: 'Husky', price: 7.5e6, col: '#e5e7eb' }, { id: 'parrot', name: 'Parrot', price: 1e7, col: '#22c55e' }, { id: 'goldpup', name: 'Golden Pup', price: 5e7, col: '#ffd166' }];
+const PET = { own: store.get('petsOwn', []), cur: store.get('petCur', ''), obj: null, x: 0, y: 0, z: 0, h: 0, ph: 0, find: 0, bark: 0 };
+function petBuild(id) {
+  if (PET.obj) { scene.remove(PET.obj.root); PET.obj = null; } if (!id) return; const d = PETS.find(p => p.id === id); if (!d) return;
+  const gold = id === 'goldpup', mat = new THREE.MeshStandardMaterial({ color: d.col, roughness: gold ? 0.2 : 0.8, metalness: gold ? 1 : 0, emissive: gold ? '#4a3000' : '#000' }), dark = new THREE.MeshStandardMaterial({ color: '#1a1a1a' });
+  const root = new THREE.Group(), o = { root, legs: [], tail: null, wings: [] }, add = (g, m, par) => { const x = new THREE.Mesh(g, m); x.castShadow = true; (par || root).add(x); return x; };
+  if (id === 'parrot') {
+    add(new THREE.SphereGeometry(0.12, 10, 8).scale(1, 1.3, 1), mat); add(new THREE.SphereGeometry(0.08, 10, 8).translate(0, 0.17, 0.03), mat); add(new THREE.ConeGeometry(0.03, 0.07, 6).rotateX(Math.PI / 2).translate(0, 0.16, 0.12), new THREE.MeshStandardMaterial({ color: '#f59e0b' }));
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(0.1 * s, 0.05, 0); root.add(w); add(boxGeo(0, -0.02, -0.08, 0.2, 0.0, 0.08).translate(s < 0 ? -0.2 : 0, 0, 0), new THREE.MeshStandardMaterial({ color: '#2563eb' }), w); o.wings.push(w); }
+    add(boxGeo(-0.04, -0.2, -0.16, 0.04, -0.12, -0.02), new THREE.MeshStandardMaterial({ color: '#ef4444' }));
+  } else {
+    const cat = id === 'cat', sc = id === 'husky' ? 1.25 : cat ? 0.8 : 1;
+    add(new THREE.CapsuleGeometry(0.14, 0.32, 4, 10).rotateX(Math.PI / 2).translate(0, 0.32, 0), mat);
+    add(new THREE.SphereGeometry(0.13, 12, 10).translate(0, 0.48, 0.28), mat);
+    if (!cat) add(boxGeo(-0.06, 0.4, 0.34, 0.06, 0.48, 0.46), mat); add(new THREE.SphereGeometry(0.025, 6, 6).translate(0, 0.46, cat ? 0.4 : 0.47), dark);
+    for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.02, 6, 6).translate(0.05 * s, 0.52, 0.39), dark); add(new THREE.ConeGeometry(0.05, cat ? 0.1 : 0.12, 4).rotateZ(cat ? 0 : 0.5 * s).translate(0.08 * s, 0.62, 0.26), mat); }
+    for (const [lx, lz] of [[-0.08, 0.18], [0.08, 0.18], [-0.08, -0.18], [0.08, -0.18]]) { const g = new THREE.Group(); g.position.set(lx, 0.26, lz); root.add(g); add(new THREE.CylinderGeometry(0.035, 0.03, 0.26, 6).translate(0, -0.13, 0), mat, g); o.legs.push(g); }
+    const t = new THREE.Group(); t.position.set(0, 0.38, -0.3); root.add(t); add(new THREE.CylinderGeometry(0.025, 0.015, cat ? 0.34 : 0.22, 6).translate(0, (cat ? 0.17 : 0.11), 0), mat, t); t.rotation.x = cat ? -0.5 : -0.9; o.tail = t;
+    root.scale.setScalar(sc);
+  }
+  scene.add(root); PET.obj = o; const P = PLAYER; PET.x = P.x - 1; PET.z = P.z - 1; PET.y = P.y;
+}
+function petFrame(dt) {
+  const o = PET.obj; if (!o) return; const P = PLAYER, c = P.car, fly = PET.cur === 'parrot';
+  o.root.visible = !c; if (c) { PET.x = c.x; PET.z = c.z; PET.y = c.y; return; }
+  const tx = P.x - Math.sin(P.h || 0) * 1.3 + Math.cos(P.h || 0) * 0.9, tz = P.z - Math.cos(P.h || 0) * 1.3 - Math.sin(P.h || 0) * 0.9, dx = tx - PET.x, dz = tz - PET.z, d = Math.hypot(dx, dz);
+  if (d > 30 || Math.abs(P.y - PET.y) > 6) { PET.x = tx; PET.z = tz; PET.y = P.y; }
+  let sp = 0; if (d > 0.4) { sp = Math.min(d * 2.2, 11); PET.x += dx / d * sp * dt; PET.z += dz / d * sp * dt; PET.h = Math.atan2(dx, dz); } else PET.h += Math.atan2(Math.sin((P.h || 0) - PET.h), Math.cos((P.h || 0) - PET.h)) * Math.min(1, dt * 3);
+  if (!fly) { const q = { x: PET.x, z: PET.z }; pushCircle(q, 0.2, PET.y + 0.1, PET.y + 0.6); PET.x = q.x; PET.z = q.z; }
+  const g = fly ? P.y + 1.9 + Math.sin(GAME.t * 2) * 0.15 : groundAt(PET.x, PET.z, Math.max(PET.y, P.y) + 0.8, 0.6); PET.y = fly ? damp(PET.y, g, 4, dt) : (Math.abs(g - PET.y) > 3 ? P.y : damp(PET.y, g, 14, dt));
+  PET.ph += dt * (4 + sp * 2); o.root.position.set(PET.x, PET.y, PET.z); o.root.rotation.y = PET.h;
+  o.legs.forEach((l, i) => { l.rotation.x = Math.sin(PET.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * Math.min(1, sp / 2); });
+  if (o.tail) o.tail.rotation.z = Math.sin(GAME.t * (sp > 0.5 ? 8 : 14)) * 0.5; o.wings.forEach((w, i) => { w.rotation.z = Math.sin(GAME.t * 18) * 0.7 * (i ? -1 : 1); });
+  // pets sometimes sniff out money
+  PET.find -= dt; if (PET.find <= 0) { if (PET.find > -1) { const amt = (PET.cur === 'goldpup' ? 2e6 : 2e5) + ((Math.random() * 8) | 0) * (PET.cur === 'goldpup' ? 5e5 : 1e5); payExact(amt, 'Pet found cash'); f3Toast((PET.cur === 'parrot' ? '🦜' : PET.cur === 'cat' ? '🐱' : '🐶') + ' Your ' + PETS.find(p => p.id === PET.cur).name.toLowerCase() + ' found ' + fmt$(amt) + '!', 3.5); }
+    PET.find = 120 + Math.random() * 120; }
+}
+function petOpen() {
+  const b = uiPanel('petBox', '🐾 Pets'), body = b.querySelector('.pbody'), msg = b.querySelector('.pmsg'); msg.textContent = 'Pets follow you everywhere and sniff out cash every few minutes. Golden Pup finds way more.'; body.innerHTML = '';
+  for (const p of PETS) { const own = PET.own.includes(p.id), cur = PET.cur === p.id, lk = { husky: 4, parrot: 6, goldpup: 12 }[p.id] || 0, lv = (typeof PROG !== 'undefined' && PROG.lvl) || 99;
+    body.appendChild(uiRow('<b>' + p.name + '</b>' + (cur ? ' <span style="color:#36e0d6">(with you)</span>' : ''), own ? 'Owned' : fmt$(p.price), lv < lk && !own ? '🔒 Level ' + lk : cur ? 'Send home' : own ? 'Take along' : 'Adopt', () => {
+      if (cur) { PET.cur = ''; } else if (own) { PET.cur = p.id; } else { if (MONEY.v < p.price) { msg.textContent = 'Not enough money yet.'; return; } addMoney(-p.price, 'Pet'); PET.own.push(p.id); PET.cur = p.id; store.set('petsOwn', PET.own); }
+      store.set('petCur', PET.cur); petBuild(PET.cur); PET.find = 60; petOpen(); }, lv < lk && !own)); }
+}
+APPS.splice(2, 0, { name: 'Lucky Spin', col: '#ffd166', fn: () => { closePhone(); spinOpen(); } }, { name: 'Street Races', col: '#36e0d6', fn: () => { closePhone(); sraceOpen(); } }, { name: 'Pets', col: '#f97316', fn: () => { closePhone(); petOpen(); } });
+setTimeout(() => { try { if (PET.cur) petBuild(PET.cur); PET.find = 90; } catch (e) { } }, 1500);
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { pickFrame(dt); evtFrame(dt); sraceFrame(dt); petFrame(dt); SPIN.hud.hidden = !(GAME.running && spinReady()); } catch (e) { console.warn(String(e.stack).slice(0, 300)); } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { LOOK, CUST, custOpen, custApply, lookVis, ACTP, LIFE, lifeFrame, actStart, actPose, SPIN, spinOpen, EVT, evtStart, PICK, SRACE, sraceStart, SRACES, PET, petBuild, petOpen, PEDS, PM: () => PM }); }, 1600);
+// ================= Detailed gun models + a real thobe and shmagh =================
+const GM = (() => {
+  const S = (c, m, r) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r });
+  return { steel: S('#2a2d33', 0.75, 0.32), poly: S('#15171b', 0.1, 0.75), black: S('#0b0c0e', 0.4, 0.5), wood: S('#7a4520', 0.05, 0.6), chrome: S('#c9ced6', 1, 0.18), gold: Object.assign(S('#ffc83d', 1, 0.2), { emissive: new THREE.Color('#3a2400') }), olive: S('#4b5a36', 0.15, 0.7), tan: S('#a8875a', 0.1, 0.7), ammo: S('#3f4f2a', 0.2, 0.7), brass: S('#c99a3a', 0.9, 0.3), lens: Object.assign(new THREE.MeshStandardMaterial({ color: '#111', emissive: new THREE.Color('#ff2020'), emissiveIntensity: 0.9 }), {}) };
+})();
+const gB = (x0, y0, z0, x1, y1, z1) => boxGeo(x0, y0, z0, x1, y1, z1);
+const gC = (r, z0, z1, y, x, n, r2) => new THREE.CylinderGeometry(r2 != null ? r2 : r, r, z1 - z0, n || 12).rotateX(Math.PI / 2).translate(x || 0, y || 0, (z0 + z1) / 2);
+const gTilt = (g, a, y, z) => g.translate(0, -y, -z).rotateX(a).translate(0, y, z);
+const gGuard = (y, z, r) => new THREE.TorusGeometry(r || 0.022, 0.0035, 6, 14, Math.PI).rotateX(Math.PI).rotateY(Math.PI / 2).translate(0, y, z);
+const gMag = (y, z, n, seg, w, d, bend) => { const out = []; let yy = y, zz = z, a = 0; for (let i = 0; i < n; i++) { const g = gB(-w, -seg, -d, w, 0, d); g.rotateX(a); g.translate(0, yy, zz); out.push(g); yy -= Math.cos(a) * seg * 0.98; zz += Math.sin(a) * seg * 0.98; a += bend; } return out; };
+function gunModel(id) {
+  const grp = new THREE.Group(), parts = {}, put = (mat, list) => { const m = new THREE.Mesh(mergeGeos(list), mat); m.castShadow = true; grp.add(m); return m; };
+  const L = k => parts[k] || (parts[k] = []);
+  if (id === 'pistol') {
+    L('steel').push(gB(-0.0145, 0.0, -0.022, 0.0145, 0.034, 0.168));
+    for (let i = 0; i < 6; i++) L('black').push(gB(-0.0152, 0.008, -0.016 + i * 0.007, 0.0152, 0.03, -0.013 + i * 0.007));
+    L('black').push(gB(-0.0145, 0.016, 0.06, 0.0152, 0.028, 0.09)); // ejection port
+    L('poly').push(gB(-0.013, -0.022, -0.016, 0.013, 0.0, 0.152), gTilt(gB(-0.0135, -0.125, -0.024, 0.0135, -0.005, 0.024), 0.24, 0, 0), gGuard(-0.022, 0.05), gB(-0.012, -0.03, 0.1, 0.012, -0.022, 0.15));
+    L('black').push(gC(0.0075, 0.165, 0.172, 0.019), gB(-0.003, 0.034, 0.152, 0.003, 0.042, 0.162), gB(-0.009, 0.034, -0.02, 0.009, 0.043, -0.01), gB(-0.003, -0.036, 0.04, 0.003, -0.02, 0.046), gTilt(gB(-0.014, -0.133, -0.03, 0.014, -0.122, 0.026), 0.24, 0, 0));
+  } else if (id === 'revolver') {
+    L('chrome').push(gC(0.0115, 0.035, 0.205, 0.014, 0, 14), gB(-0.0055, 0.022, 0.035, 0.0055, 0.031, 0.205), gC(0.0075, 0.035, 0.12, -0.006), gB(-0.012, -0.022, -0.035, 0.012, 0.03, 0.04), gC(0.025, -0.016, 0.034, 0.004, 0, 14), gGuard(-0.022, 0.025));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; L('black').push(gC(0.0045, 0.03, 0.036, 0.004 + Math.sin(a) * 0.0145, Math.cos(a) * 0.0145, 6)); L('steel').push(gC(0.004, -0.014, 0.03, 0.004 + Math.sin(a + 0.52) * 0.0245, Math.cos(a + 0.52) * 0.0245, 5)); }
+    L('steel').push(gB(-0.004, 0.026, -0.05, 0.004, 0.046, -0.03), gB(-0.003, 0.03, 0.19, 0.003, 0.042, 0.2), gB(-0.003, -0.036, 0.012, 0.003, -0.018, 0.018));
+    L('black').push(gC(0.006, 0.204, 0.207, 0.014, 0, 10));
+    L('wood').push(gTilt(gB(-0.0145, -0.115, -0.05, 0.0145, -0.012, -0.006), 0.38, -0.01, -0.03), gTilt(gB(-0.016, -0.12, -0.054, 0.016, -0.1, -0.006), 0.38, -0.01, -0.03));
+  } else if (id === 'shotgun') {
+    L('steel').push(gB(-0.018, -0.016, -0.045, 0.018, 0.036, 0.125), gC(0.0115, 0.12, 0.56, 0.022, 0, 14), gC(0.0125, 0.12, 0.49, -0.003, 0, 12), gB(-0.004, 0.032, 0.12, 0.004, 0.036, 0.55), gGuard(-0.016, 0.02, 0.024));
+    L('black').push(gC(0.008, 0.556, 0.562, 0.022, 0, 10), gB(-0.003, -0.034, 0.01, 0.003, -0.016, 0.017), new THREE.SphereGeometry(0.004, 6, 6).translate(0, 0.038, 0.55), gB(-0.0185, 0.0, 0.03, 0.0186, 0.024, 0.09));
+    const fore = gC(0.021, 0.2, 0.37, -0.001, 0, 14); fore.scale(0.95, 1, 1); L('wood').push(fore);
+    for (let i = 0; i < 7; i++) L('black').push(gC(0.0215, 0.215 + i * 0.02, 0.22 + i * 0.02, -0.001, 0, 14));
+    L('wood').push(gTilt(gB(-0.015, -0.055, -0.14, 0.015, 0.02, -0.04), -0.18, 0, -0.04), gB(-0.02, -0.095, -0.36, 0.02, 0.028, -0.13));
+    L('black').push(gB(-0.0205, -0.098, -0.375, 0.0205, 0.031, -0.358));
+  } else if (id === 'hawk') {
+    L('gold').push(gB(-0.0175, 0.0, -0.032, 0.0175, 0.046, 0.21), gB(-0.016, -0.026, -0.022, 0.016, 0.0, 0.17), gGuard(-0.026, 0.055, 0.025), gB(-0.0045, 0.03, -0.06, 0.0045, 0.05, -0.034));
+    for (let i = 0; i < 8; i++) L('black').push(gB(-0.0182, 0.01, -0.026 + i * 0.006, 0.0182, 0.038, -0.023 + i * 0.006));
+    L('black').push(gB(-0.009, 0.046, 0.0, 0.009, 0.054, 0.19), gB(-0.0176, 0.022, 0.07, 0.0183, 0.04, 0.11), gC(0.009, 0.208, 0.212, 0.028, 0, 10), gB(-0.003, -0.04, 0.042, 0.003, -0.022, 0.05));
+    L('poly').push(gTilt(gB(-0.0185, -0.14, -0.03, 0.0185, -0.008, 0.032), 0.2, 0, 0));
+    L('gold').push(gTilt(gB(-0.0172, -0.15, -0.035, 0.0172, -0.135, 0.034), 0.2, 0, 0));
+  } else if (id === 'smg') {
+    L('steel').push(gC(0.022, -0.09, 0.2, 0.032, 0, 14), gC(0.0085, 0.24, 0.31, 0.03, 0, 10), gC(0.012, 0.0, 0.22, 0.058, 0, 10), new THREE.TorusGeometry(0.016, 0.0035, 6, 12).translate(0, 0.064, 0.215));
+    L('poly').push(gB(-0.024, -0.004, 0.11, 0.024, 0.04, 0.245));
+    for (let i = 0; i < 6; i++) L('black').push(gB(-0.0245, 0.005, 0.12 + i * 0.02, 0.0245, 0.03, 0.128 + i * 0.02));
+    L('black').push(gC(0.011, 0.3, 0.33, 0.03, 0, 8), gC(0.012, -0.06, -0.04, 0.062, 0, 10).rotateZ(0), ...gMag(0.0, 0.05, 5, 0.03, 0.011, 0.017, 0.12), gTilt(gB(-0.014, -0.105, -0.04, 0.014, 0.01, 0.0), 0.3, 0.01, -0.02), gGuard(0.005, 0.02), gB(-0.003, -0.012, 0.014, 0.003, 0.004, 0.02));
+    for (const s of [-1, 1]) L('steel').push(gC(0.004, -0.29, -0.08, 0.03, 0.016 * s, 6));
+    L('poly').push(gB(-0.026, -0.04, -0.31, 0.026, 0.055, -0.285));
+  } else if (id === 'rifle') {
+    L('poly').push(gB(-0.017, 0.0, -0.065, 0.017, 0.042, 0.125), gB(-0.016, -0.032, -0.055, 0.016, 0.0, 0.1), gB(-0.014, -0.06, 0.03, 0.014, -0.032, 0.085));
+    L('olive').push(gC(0.025, 0.125, 0.37, 0.02, 0, 8), ...gMag(-0.04, 0.045, 6, 0.028, 0.0115, 0.021, 0.07), gTilt(gB(-0.0145, -0.11, -0.05, 0.0145, 0.0, -0.012), 0.38, 0, -0.03), gB(-0.021, -0.045, -0.33, 0.021, 0.045, -0.2), gB(-0.018, 0.045, -0.3, 0.018, 0.058, -0.21));
+    L('black').push(gB(-0.0095, 0.042, -0.065, 0.0095, 0.047, 0.37));
+    for (let z = -0.06; z < 0.365; z += 0.013) L('black').push(gB(-0.0095, 0.047, z, 0.0095, 0.053, z + 0.007));
+    for (const s of [-1, 1]) for (let z = 0.14; z < 0.36; z += 0.03) L('black').push(gB(s > 0 ? 0.024 : -0.0265, 0.012, z, s > 0 ? 0.0265 : -0.024, 0.028, z + 0.018));
+    L('steel').push(gC(0.0085, 0.37, 0.52, 0.02, 0, 10), gB(-0.0105, 0.008, 0.43, 0.0105, 0.034, 0.45), gB(-0.0035, 0.034, 0.436, 0.0035, 0.07, 0.446), gC(0.0115, 0.505, 0.55, 0.02, 0, 6), gC(0.0145, -0.23, -0.06, 0.022, 0, 12), gB(-0.012, 0.03, -0.082, 0.012, 0.042, -0.064), gGuard(-0.032, 0.0, 0.02));
+    L('black').push(gC(0.019, -0.01, 0.1, 0.082, 0, 16), gB(-0.008, 0.052, 0.0, 0.008, 0.064, 0.012), gB(-0.008, 0.052, 0.08, 0.008, 0.064, 0.092), gB(-0.022, -0.048, -0.338, 0.022, 0.048, -0.33), gB(-0.003, -0.045, -0.008, 0.003, -0.03, -0.002));
+    L('lens').push(gC(0.014, 0.099, 0.101, 0.082, 0, 14));
+  } else if (id === 'minigun') {
+    const spin = new THREE.Group(); spin.position.set(0, 0, 0); grp.add(spin); parts._spin = spin;
+    const bl = [];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bl.push(gC(0.0085, 0.08, 0.6, Math.sin(a) * 0.03, Math.cos(a) * 0.03, 8)); }
+    bl.push(gC(0.046, 0.3, 0.32, 0, 0, 16), gC(0.046, 0.55, 0.57, 0, 0, 16), gC(0.04, 0.08, 0.11, 0, 0, 16));
+    const sm = new THREE.Mesh(mergeGeos(bl), GM.steel); sm.castShadow = true; spin.add(sm);
+    const bores = []; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bores.push(gC(0.0055, 0.598, 0.602, Math.sin(a) * 0.03, Math.cos(a) * 0.03, 6)); } spin.add(new THREE.Mesh(mergeGeos(bores), GM.black));
+    L('black').push(gC(0.056, -0.14, 0.085, 0, 0, 16), gB(-0.04, 0.035, -0.12, 0.04, 0.085, 0.04), gB(-0.07, -0.09, -0.2, -0.06, 0.06, -0.19), gB(0.06, -0.09, -0.2, 0.07, 0.06, -0.19), gB(-0.07, -0.09, -0.2, 0.07, -0.08, -0.19), gB(-0.07, 0.05, -0.2, 0.07, 0.06, -0.19));
+    L('steel').push(new THREE.TorusGeometry(0.05, 0.007, 6, 14, Math.PI).rotateY(Math.PI / 2).translate(0, 0.085, -0.03), gC(0.06, -0.15, -0.14, 0, 0, 16));
+    L('ammo').push(gB(0.03, -0.33, -0.12, 0.16, -0.14, 0.08));
+    for (let i = 0; i < 9; i++) L('brass').push(gB(0.045 + Math.sin(i * 0.3) * 0.01, -0.14 + i * 0.016, -0.03, 0.065 + Math.sin(i * 0.3) * 0.01, -0.13 + i * 0.016, 0.03));
+  }
+  for (const k in parts) if (k[0] !== '_') put(GM[k], parts[k]);
+  grp.userData.spin = parts._spin || null; return grp;
+}
+const GUNSC = { pistol: 1, revolver: 1.05, shotgun: 1, hawk: 1.12, smg: 1.05, rifle: 1, minigun: 1 };
+// swap the old box guns for detailed ones on every person (you, cops, crowds, friends)
+function gunDetail(H) {
+  if (!H || !H.pistol || H.gunsX) return; H.gunsX = {};
+  for (const [slot, cont, def] of [[1, H.pistol, 'pistol'], [2, H.smg, 'smg']]) { cont.geometry = new THREE.BufferGeometry(); cont.material = new THREE.MeshBasicMaterial({ visible: false }); cont.castShadow = false;
+    const ids = H === PM ? GUNS.filter(g => g.slot === slot).map(g => g.id) : [def];
+    for (const id of ids) { const m = gunModel(id); m.scale.setScalar(GUNSC[id] || 1); m.visible = id === def; cont.add(m); H.gunsX[id] = m; } }
+}
+{ const _mh = makeHuman; makeHuman = function (o) { const H = _mh.apply(this, arguments); try { gunDetail(H); } catch (e) { } return H; }; }
+gunApply = function () {
+  if (!PM || !PM.pistol) return; gunDetail(PM); PM.pistol.scale.setScalar(1);
+  for (const slot of [1, 2]) { const cur = gunCur(slot).id; for (const g of GUNS) if (g.slot === slot && PM.gunsX[g.id]) PM.gunsX[g.id].visible = g.id === cur; }
+  WEAP[1].name = gunCur(1).name; WEAP[2].name = gunCur(2).name;
+  const sp = $('wheel') ? $('wheel').querySelectorAll('.wslot span') : []; if (sp[1]) sp[1].textContent = WEAP[1].name; if (sp[2]) sp[2].textContent = WEAP[2].name;
+};
+setTimeout(() => { try { gunApply(); } catch (e) { } }, 600);
+// minigun barrels spin up while you shoot
+const MINIG = { w: 0 };
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const m = PM && PM.gunsX && PM.gunsX.minigun; if (!m || !m.visible) return; const want = (typeof firing !== 'undefined' && firing && PLAYER.weapon === 2) ? 40 : 0; MINIG.w += (want - MINIG.w) * Math.min(1, dt * 3); m.userData.spin.rotation.z += MINIG.w * dt; }; }
+// ---------- thobe + shmagh ----------
+{ const d = OUTFITS.find(o => /thobe/i.test(o.name)); if (d) { d.thobe = 1; d.shm = 'red'; } }
+OUTFITS.push({ name: 'Classic thobe', price: 1.25e7, shirt: '#ffffff', pants: '#ffffff', shoes: '#3b2a1a', hair: '#151515', skin: '#c68e63', thobe: 1, shm: 'white' },
+  { name: 'Royal bisht', price: 6e7, shirt: '#f8fafc', pants: '#f8fafc', shoes: '#111111', hair: '#151515', skin: '#c68e63', thobe: 1, shm: 'red', bisht: 1 },
+  { name: 'Winter thobe', price: 2e7, shirt: '#3f3a36', pants: '#3f3a36', shoes: '#111111', hair: '#151515', skin: '#c68e63', thobe: 1, shm: 'red' });
+const THB = { built: null };
+function shmTex(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128);
+  if (kind === 'red') { x.fillStyle = '#c1121f'; for (let i = 0; i < 128; i += 16) for (let j = 0; j < 128; j += 16) { x.fillRect(i, j, 8, 8); x.fillRect(i + 9, j + 9, 3, 3); } for (let i = 0; i < 128; i += 16) { x.fillRect(i + 3, 0, 2, 128); x.fillRect(0, i + 3, 128, 2); } }
+  else { x.fillStyle = '#eef0f3'; for (let i = 0; i < 128; i += 4) x.fillRect(0, i, 128, 1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
+}
+function thobeBuild() {
+  if (!PM || !PM.body || THB.built === PM) return; THB.built = PM; const B = PM.body, add = (g, m, par) => { const o = new THREE.Mesh(g, m); o.castShadow = true; (par || B).add(o); return o; };
+  const up = new THREE.LatheGeometry([[0.06, 1.545], [0.12, 1.53], [0.18, 1.48], [0.2, 1.4], [0.19, 1.25], [0.19, 1.1], [0.2, 0.99]].map(([r, y]) => new THREE.Vector2(r, y)), 18); up.scale(1, 1, 0.72);
+  THB.top = add(up, PM.mats.shirt); THB.top.material = PM.mats.shirt;
+  THB.placket = add(mergeGeos([gB(-0.012, 1.25, 0.138, 0.012, 1.53, 0.146), ...[0, 1, 2].map(i => new THREE.SphereGeometry(0.006, 6, 6).translate(0, 1.32 + i * 0.07, 0.148))]), new THREE.MeshStandardMaterial({ color: '#d8d8d8', roughness: 0.5 }));
+  THB.collar = add(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 14, 1, true).translate(0, 1.55, 0), PM.mats.shirt);
+  const pv = new THREE.Group(); pv.position.set(0, 1.0, 0); B.add(pv); const sk = new THREE.LatheGeometry([[0.2, 0.0], [0.215, -0.2], [0.24, -0.5], [0.265, -0.8], [0.275, -0.9]].map(([r, y]) => new THREE.Vector2(r, y)), 18, 0, Math.PI * 2); sk.scale(1, 1, 0.78);
+  const skm = new THREE.Mesh(sk, PM.mats.shirt); skm.castShadow = true; pv.add(skm); THB.skirt = pv; THB.swing = { g: pv, k: 60, c: 6, gain: 0.012, max: 0.22, ax: 0, az: 0, vx: 0, vz: 0, base: 0, hem: true, on: () => !!(OUTFITS[PLAYER.outfit] || {}).thobe }; if (CUST.swing) CUST.swing.push(THB.swing);
+  // bisht: open black cloak with gold trim
+  const bm = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.75, side: THREE.DoubleSide }), gm = GM.gold;
+  const bg = new THREE.LatheGeometry([[0.13, 1.54], [0.21, 1.47], [0.235, 1.3], [0.25, 1.0], [0.29, 0.5], [0.3, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 20, Math.PI * 0.62, Math.PI * 1.76); bg.scale(1, 1, 0.8);
+  THB.bisht = add(bg, bm); THB.trim = add(mergeGeos([-1, 1].map(s => { const a = Math.PI * 0.62 + (s > 0 ? Math.PI * 1.76 : 0); return new THREE.CylinderGeometry(0.012, 0.012, 1.3, 6).translate(0, 0.88, 0).applyMatrix4(new THREE.Matrix4().makeTranslation(Math.sin(a) * 0.255, 0, Math.cos(a) * 0.205)); })), gm);
+  // shmagh: cloth over the head, falling to the shoulders and down the back; black agal on top
+  THB.texR = shmTex('red'); THB.texW = shmTex('white'); THB.cloth = new THREE.MeshStandardMaterial({ map: THB.texR, roughness: 0.85, side: THREE.DoubleSide });
+  const head = new THREE.SphereGeometry(0.152, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.56); head.scale(1, 1.05, 1.06); head.translate(0, 1.69, -0.005);
+  const sides = [-1, 1].map(s => { const g = new THREE.PlaneGeometry(0.12, 0.3, 1, 4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const yy = p.getY(i), k = (0.15 - yy) / 0.3; p.setX(i, p.getX(i) + k * 0.03 * s); p.setZ(i, p.getZ(i) - k * 0.02); } g.rotateY(Math.PI / 2); g.translate(0.153 * s + 0.01 * s, 1.55, 0.02); return g; });
+  const fronts = [-1, 1].map(s => { const g = new THREE.PlaneGeometry(0.1, 0.26, 1, 3); g.rotateX(-0.15); g.translate(0.11 * s, 1.33, 0.13); return g; });
+  const neck = new THREE.CylinderGeometry(0.16, 0.2, 0.12, 18, 1, true); neck.scale(1, 1, 0.82); neck.translate(0, 1.5, -0.01);
+  THB.shm = add(mergeGeos([head, ...sides, ...fronts, neck]), THB.cloth);
+  const bp = new THREE.Group(); bp.position.set(0, 1.7, -0.13); B.add(bp); const back = new THREE.PlaneGeometry(0.3, 0.46, 2, 5); { const p = back.attributes.position; for (let i = 0; i < p.count; i++) { const yy = p.getY(i); p.setZ(i, -Math.abs(p.getX(i)) * 0.25 - (0.23 - yy) * 0.06); p.setX(i, p.getX(i) * (1 + (0.23 - yy) * 0.6)); } } back.translate(0, -0.23, -0.02);
+  const bk = new THREE.Mesh(back, THB.cloth); bk.castShadow = true; bp.add(bk); THB.back = bp; THB.bswing = { g: bp, k: 40, c: 4, gain: 0.03, max: 0.6, ax: 0, az: 0, vx: 0, vz: 0, base: 0.05, on: () => !!(OUTFITS[PLAYER.outfit] || {}).thobe }; if (CUST.swing) CUST.swing.push(THB.bswing);
+  THB.agal = add(mergeGeos([0, 1].map(i => new THREE.TorusGeometry(0.118, 0.011, 8, 22).rotateX(Math.PI / 2 - 0.12).translate(0, 1.77 + i * 0.02, -0.01))), GM.black);
+  FPV.head = null; FPV.belly = null; FPV.was = null;
+}
+function thobeVis() {
+  if (!PM || !PM.body) return; thobeBuild(); const o = OUTFITS[PLAYER.outfit] || {}, on = !!o.thobe, fp = typeof fpActive === 'function' && fpActive();
+  THB.top.visible = THB.placket.visible = THB.collar.visible = THB.skirt.visible = on; THB.bisht.visible = THB.trim.visible = on && !!o.bisht;
+  THB.shm.visible = THB.agal.visible = on && !fp; THB.back.visible = on && !fp; THB.cloth.map = o.shm === 'white' ? THB.texW : THB.texR; THB.cloth.needsUpdate = true;
+  if (CUST.acc && CUST.acc.hem) CUST.acc.hem.visible = !on && !(fp && SET.fpBelly === 'hide');
+  if (on) { PM.cap.visible = false; for (const k in CUST.styles) CUST.styles[k].visible = false; if (CUST.hairBack) CUST.hairBack.visible = false; if (CUST.acc.headphones) CUST.acc.headphones.visible = false; }
+}
+{ const _lv = lookVis; lookVis = function () { _lv.apply(this, arguments); try { thobeVis(); } catch (e) { } }; }
+// legs swing less inside a long thobe so they stay under the cloth
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); const o = OUTFITS[PLAYER.outfit] || {}; if (!o.thobe || !PM || !PM.limbs || PLAYER.swim) return; for (const s of [-1, 1]) { const L = PM.limbs[s]; L.hip.rotation.x *= 0.55; L.knee.rotation.x *= 0.7; } }; }
+setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 700);
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { THB, GUN, gunApply, OUTFITS, applyOutfit, MINIG, gunModel }); }, 1700);
 }
 </script>
 </body></html>
