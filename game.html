@@ -13885,6 +13885,33 @@ const FACES = (() => { const w = []; w.push(new THREE.ConeGeometry(0.019, 0.055,
 function faceAdd(H) { if (!H || !H.body || H.face) return; const add = (g, m) => { const o = new THREE.Mesh(g, m); H.body.add(o); return o; }; H.face = [add(FACEG, FACEM), add(FACEB, H.mats.hair), add(FACES, H.mats.skin)]; }
 { const _mh = makeHuman; makeHuman = function () { const H = _mh.apply(this, arguments); try { faceAdd(H); } catch (e) { } return H; }; }
 setTimeout(() => { try { faceAdd(PM); FPV.head = null; FPV.belly = null; FPV.was = null; } catch (e) { } }, 1000);
+// ================= More realistic buildings: roof parapets, AC units with fans, vents, water tanks, antennas, satellite dishes, skylights =================
+function roofDetail() {
+  if (ROOFX.done || !WORLD.buildings.length) return false; ROOFX.done = true;
+  let s = 4242; const rn = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const con = [], met = [], dark = [];
+  for (const b of WORLD.buildings) {
+    const y = 0.15 + b.h, w = b.x1 - b.x0, d = b.z1 - b.z0; if (w < 4 || d < 4 || b.h < 3) continue; const t = 0.25, ph = 0.55;
+    con.push(boxGeo(b.x0, y, b.z0, b.x1, y + ph, b.z0 + t), boxGeo(b.x0, y, b.z1 - t, b.x1, y + ph, b.z1), boxGeo(b.x0, y, b.z0, b.x0 + t, y + ph, b.z1), boxGeo(b.x1 - t, y, b.z0, b.x1, y + ph, b.z1));
+    con.push(boxGeo(b.x0 - 0.12, y - 0.25, b.z0 - 0.12, b.x1 + 0.12, y - 0.05, b.z1 + 0.12));
+    const n = Math.min(6, 1 + Math.floor(w * d / 120));
+    for (let i = 0; i < n; i++) { const cx = b.x0 + 1.5 + rn() * (w - 3), cz = b.z0 + 1.5 + rn() * (d - 3), k = rn();
+      if (k < 0.55) { met.push(boxGeo(cx - 0.6, y, cz - 0.5, cx + 0.6, y + 0.9, cz + 0.5)); dark.push(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 14).translate(cx, y + 0.92, cz), boxGeo(cx - 0.62, y + 0.2, cz - 0.52, cx + 0.62, y + 0.24, cz + 0.52)); }
+      else if (k < 0.75) { met.push(new THREE.CylinderGeometry(0.18, 0.18, 1.4, 10).translate(cx, y + 0.7, cz), new THREE.ConeGeometry(0.3, 0.25, 10).translate(cx, y + 1.5, cz)); }
+      else { con.push(boxGeo(cx - 1, y, cz - 0.8, cx + 1, y + 0.35, cz + 0.8)); dark.push(boxGeo(cx - 0.9, y + 0.35, cz - 0.7, cx + 0.9, y + 0.4, cz + 0.7)); } }
+    if (rn() < 0.35 && w > 8 && d > 8) { const cx = b.x0 + 2.5 + rn() * (w - 5), cz = b.z0 + 2.5 + rn() * (d - 5);
+      dark.push(new THREE.CylinderGeometry(1.1, 1.1, 2.2, 16).translate(cx, y + 2.6, cz), new THREE.ConeGeometry(1.2, 0.7, 16).translate(cx, y + 4.05, cz));
+      for (const [a, c] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) met.push(boxGeo(cx + a - 0.06, y, cz + c - 0.06, cx + a + 0.06, y + 1.5, cz + c + 0.06)); met.push(new THREE.CylinderGeometry(1.15, 1.15, 0.1, 16).translate(cx, y + 1.5, cz)); }
+    if (rn() < 0.5) { const cx = b.x0 + 1 + rn() * (w - 2), cz = b.z0 + 1 + rn() * (d - 2), H = 3 + rn() * 5; dark.push(new THREE.CylinderGeometry(0.05, 0.08, H, 6).translate(cx, y + H / 2, cz), boxGeo(cx - 0.5, y + H * 0.7, cz - 0.02, cx + 0.5, y + H * 0.7 + 0.04, cz + 0.02), boxGeo(cx - 0.35, y + H * 0.85, cz - 0.02, cx + 0.35, y + H * 0.85 + 0.04, cz + 0.02)); }
+    if (rn() < 0.4) { const cx = b.x0 + 1.2 + rn() * (w - 2.4), cz = b.z0 + 1.2 + rn() * (d - 2.4); const dish = new THREE.SphereGeometry(0.55, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.32); dish.rotateX(-1.0); dish.translate(cx, y + 1.0, cz); met.push(dish, new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6).translate(cx, y + 0.45, cz)); }
+  }
+  const mk = (list, mat) => { if (!list.length) return; for (let i = 0; i < list.length; i += 400) { const m = new THREE.Mesh(mergeGeos(list.slice(i, i + 400)), mat); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); } };
+  mk(con, new THREE.MeshStandardMaterial({ color: '#c9c4bb', roughness: 0.9 })); mk(met, new THREE.MeshStandardMaterial({ color: '#b8bec6', metalness: 0.6, roughness: 0.4 })); mk(dark, new THREE.MeshStandardMaterial({ color: '#3a3f47', metalness: 0.3, roughness: 0.6 }));
+  return true;
+}
+const ROOFX = { done: false };
+{ const iv = setInterval(() => { try { if (roofDetail()) clearInterval(iv); } catch (e) { ROOFX.err = String(e.stack); clearInterval(iv); } }, 500); }
+setTimeout(() => { if (window.__coralina) window.__coralina.ROOFX = ROOFX; }, 1700);
 }
 </script>
 </body></html>
