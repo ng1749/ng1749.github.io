@@ -12554,6 +12554,7 @@ function bwvSet(v) { SET.fp = v; const cb = $('fpmode'); if (cb) cb.checked = v;
 { const _bs = bwStart; bwStart = function () { const was = SET.fp; const r = _bs.apply(this, arguments); if (BW.on && BWV.saved == null) { BWV.saved = !!was; bwvSet(false); } return r; }; }
 { const _be = bwEnd; bwEnd = function () { const r = _be.apply(this, arguments); if (BWV.saved != null) { bwvSet(BWV.saved); BWV.saved = null; } return r; }; }
 // ---------- more clothes ----------
+for (const o of OUTFITS) o.price *= 100000;
 OUTFITS.push(
   { name: 'Street hoodie', price: 800, shirt: '#374151', pants: '#111827', shoes: '#f5f5f5', hair: '#151515', skin: '#c68e63', cap: '#ef4444' },
   { name: 'Football kit', price: 1100, shirt: '#2563eb', pants: '#ffffff', shoes: '#111111', hair: '#1b1410', skin: '#8a5636' },
@@ -12564,15 +12565,16 @@ OUTFITS.push(
   { name: 'Black tux', price: 8000, shirt: '#0b0f17', pants: '#0b0f17', shoes: '#0b0f17', hair: '#151515', skin: '#d9a27a', glasses: 1 },
   { name: 'Diamond drip', price: 25000, shirt: '#bfe9ff', pants: '#e0f2fe', shoes: '#ffffff', hair: '#e5e7eb', skin: '#8a5636', cap: '#bfe9ff', glasses: 1 }
 );
+for (let i = OUTFITS.length - 8; i < OUTFITS.length; i++) OUTFITS[i].price *= 100000;
 // ---------- guns ----------
 const GUNS = [
   { id: 'pistol', name: 'Pistol', slot: 1, price: 0, rate: 0.28, dmg: 34, col: 0x1f2937, sc: 1 },
-  { id: 'revolver', name: 'Revolver', slot: 1, price: 3000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
-  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 8000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
-  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 15000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
+  { id: 'revolver', name: 'Revolver', slot: 1, price: 50000000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
+  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 150000000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
+  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 600000000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
   { id: 'smg', name: 'SMG', slot: 2, price: 0, rate: 0.09, dmg: 12, col: 0x1f2937, sc: 1 },
-  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 12000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
-  { id: 'minigun', name: 'Minigun', slot: 2, price: 60000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
+  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 300000000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
+  { id: 'minigun', name: 'Minigun', slot: 2, price: 2000000000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
 ];
 const GUN = { own: store.get('gunsOwned', ['pistol', 'smg']), sel: Object.assign({ 1: 'pistol', 2: 'smg' }, store.get('gunSel', {})), fired: false };
 function gunById(id) { return GUNS.find(g => g.id === id); }
@@ -12591,7 +12593,7 @@ function gunApply() {
 { const _uw = updateWeapons; updateWeapons = function (dt) { if (GUN.fired) { GUN.fired = false; fireCd = gunCur(PLAYER.weapon === 2 ? 2 : 1).rate; } return _uw(dt); }; }
 setTimeout(gunApply, 300);
 // ---------- cars ----------
-const CARPRICE = { sedan: 5000, van: 4000, suv: 12000, rayo: 25000, marlin: 35000, brisa: 50000, vento: 90000 };
+const CARPRICE = { van: 20000000, sedan: 30000000, suv: 80000000, rayo: 150000000, marlin: 300000000, brisa: 600000000, vento: 1500000000 };
 const STARTCAR = 'rayo';
 let CARSOWN = store.get('carsOwned', null);
 if (!Array.isArray(CARSOWN)) { CARSOWN = NEWP ? [STARTCAR] : Object.keys(MODELS); store.set('carsOwned', CARSOWN); }
@@ -12658,6 +12660,140 @@ addEventListener('keydown', e => { if (!TUT.on || e.repeat || (typeof isTyping =
 // ask once, on the first Play, only for new players
 if (NEWP) $('play').addEventListener('click', () => { if (TUT.asked) return; TUT.asked = true; setTimeout(() => coopDialog('Welcome to Coralina!', 'Want a quick tutorial? It shows the controls, how to make money and how to buy stuff.', 'Yes, show me', 'No thanks', () => tutStart(), () => store.set('tutSeen', 1)), 600); });
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GUN, GUNS, gunCur, gunApply, CARSOWN, SHOP, TUT, tutStart, tutNext, NEWP, BWV, carDeliver }); }, 1500);
+// ================= Progression: earnings x5, levels + XP, daily reward streak, daily challenges, achievements, Progress screen (J / phone app) =================
+const PROG = Object.assign({ xp: 0, lvl: 1, streak: 0, lastDay: '', ach: {}, st: {} }, store.get('prog', {}));
+const PST = Object.assign({ earned: 0, walk: 0, drive: 0, jumps: 0, slides: 0, goals: 0, baskets: 0, strikes: 0, splash: 0, wallruns: 0, zips: 0, kills: 0, swishes: 0, stars5: 0, maxStars: 0, days: 0, chal: 0, fish: 0, shells: 0, races: 0, biz: 0 }, PROG.st);
+PROG.st = PST;
+const PROGX = { pay: false, saveT: 0, ui: null, hud: null };
+function progSave() { store.set('prog', PROG); }
+// ---------- earnings stay as they are (EARN_MULT 1); rewards from this file are paid exactly ----------
+const EARN_MULT = 1;
+{ const _am = addMoney; addMoney = function (n, why) { if (n > 0 && !PROGX.pay) { n *= EARN_MULT; PST.earned += n; chalAdd('earn', n); } return _am.call(this, n, why); }; }
+function payExact(n, why) { PROGX.pay = true; try { addMoney(n, why); } finally { PROGX.pay = false; } }
+// ---------- levels ----------
+function lvlNeed(l) { return Math.round(120 * Math.pow(l, 1.55)); }
+function lvlReward(l) { return 2000000 * l; }
+function xpAdd(n) {
+  PROG.xp += Math.max(0, Math.round(n));
+  while (PROG.xp >= lvlNeed(PROG.lvl)) { PROG.xp -= lvlNeed(PROG.lvl); PROG.lvl++; const r = lvlReward(PROG.lvl); payExact(r, 'Level ' + PROG.lvl);
+    toast('⭐ LEVEL UP! You are level ' + PROG.lvl + ' · +$' + r.toLocaleString('en-US') + (LOCKS_AT[PROG.lvl] ? ' · unlocked: ' + LOCKS_AT[PROG.lvl].join(', ') : ''), 4); try { AUDIO.ding(); } catch (e) { } GAME.sshake = 0.15; }
+  progHud(); PROGX.dirty = true;
+}
+// earning money also earns XP
+{ const _am = addMoney; addMoney = function (n, why) { const r = _am.apply(this, arguments); if (n > 0 && !PROGX.pay) xpAdd(Math.min(600, Math.max(5, Math.log10(n + 1) * 40))); return r; }; }
+// level locks for shop items
+const LOCKS = { revolver: 2, shotgun: 4, rifle: 6, hawk: 8, minigun: 15, rayo: 3, marlin: 5, suv: 2, brisa: 8, vento: 12 };
+const LOCKS_AT = {}; for (const [k, l] of Object.entries(LOCKS)) { const nm = (typeof gunById === 'function' && gunById(k)) ? gunById(k).name : (MODELS[k] ? MODELS[k].name : k); (LOCKS_AT[l] = LOCKS_AT[l] || []).push(nm); }
+{ const _rs = renderShop; renderShop = function () { const r = _rs.apply(this, arguments); if (SHOP.tab === 'clothes') return r;
+  for (const c of $('shopList').children) { const nm = c.children[1].textContent; const key = Object.keys(LOCKS).find(k => (gunById(k) && gunById(k).name === nm) || (MODELS[k] && MODELS[k].name === nm)); if (!key) continue;
+    const owned = (gunById(key) && GUN.own.includes(key)) || CARSOWN.includes(key); if (owned || PROG.lvl >= LOCKS[key]) continue; const b = c.children[3]; b.textContent = '🔒 Level ' + LOCKS[key]; b.disabled = true; c.style.opacity = 0.6; }
+  return r; }; }
+// ---------- HUD: level bar under the money ----------
+function progHud() {
+  if (!PROGX.hud) { const h = document.createElement('div'); h.id = 'lvlHud'; h.style.cssText = 'position:fixed;right:18px;top:152px;z-index:4;width:170px;font:700 11px Inter,system-ui,sans-serif;color:#e6edf7;text-align:right;pointer-events:none;text-shadow:0 1px 2px #000'; h.innerHTML = '<div><span id="lvlN"></span> <span id="lvlStreak" style="color:#ffb13d"></span></div><div style="height:6px;background:rgba(255,255,255,.18);border-radius:4px;margin-top:3px;overflow:hidden"><i id="lvlBar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#36e0d6,#a855f7)"></i></div>'; document.body.appendChild(h); PROGX.hud = h; }
+  $('lvlN').textContent = 'LV ' + PROG.lvl + ' · ' + PROG.xp + '/' + lvlNeed(PROG.lvl) + ' XP'; $('lvlStreak').textContent = PROG.streak > 1 ? '🔥' + PROG.streak : ''; $('lvlBar').style.width = (PROG.xp / lvlNeed(PROG.lvl) * 100).toFixed(1) + '%';
+  PROGX.hud.hidden = !GAME.started || !$('hud') || $('hud').hidden;
+}
+// ---------- daily reward + streak ----------
+function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dailyCheck() {
+  const today = dayKey(); if (PROG.lastDay === today) return;
+  const y = new Date(); y.setDate(y.getDate() - 1); PROG.streak = PROG.lastDay === dayKey(y) ? PROG.streak + 1 : 1; PROG.lastDay = today; PST.days++;
+  const day = ((PROG.streak - 1) % 7) + 1, cash = day === 7 ? 50000000 : 2500000 * day * (1 + Math.floor((PROG.streak - 1) / 7) * 0.5);
+  setTimeout(() => coopDialog('🎁 Daily reward · Day ' + PROG.streak, 'Streak: ' + PROG.streak + ' day' + (PROG.streak > 1 ? 's' : '') + ' in a row. Today you get $' + Math.round(cash).toLocaleString('en-US') + ' and 300 XP.' + (day < 7 ? ' Day 7 pays $50,000,000!' : ' Jackpot day!') + ' Come back tomorrow or the streak resets.', 'Collect', 'Collect',
+    () => { payExact(Math.round(cash), 'Daily reward'); xpAdd(300); }, () => { payExact(Math.round(cash), 'Daily reward'); xpAdd(300); }), 1800);
+  chalNewDay(); progSave();
+}
+// ---------- daily challenges ----------
+const CHAL_POOL = [
+  { k: 'earn', n: 250000, t: 'Earn $250,000' }, { k: 'earn', n: 1000000, t: 'Earn $1,000,000' },
+  { k: 'walk', n: 1500, t: 'Run 1.5 km on foot' }, { k: 'drive', n: 8000, t: 'Drive 8 km' },
+  { k: 'jumps', n: 40, t: 'Jump 40 times' }, { k: 'slides', n: 15, t: 'Slide 15 times' },
+  { k: 'goals', n: 3, t: 'Score 3 football goals' }, { k: 'baskets', n: 6, t: 'Make 6 basketball shots' },
+  { k: 'strikes', n: 2, t: 'Bowl 2 strikes' }, { k: 'splash', n: 3, t: 'Ride 3 waterpark slides' },
+  { k: 'wallruns', n: 12, t: 'Wallrun 12 times' }, { k: 'zips', n: 3, t: 'Zip with the grappling hook 3 times' },
+  { k: 'stars3', n: 1, t: 'Reach 3 wanted stars' }, { k: 'escape', n: 2, t: 'Escape the police twice' },
+  { k: 'fish', n: 5, t: 'Catch 5 fish' }, { k: 'shells', n: 2, t: 'Find 2 golden shells' }
+];
+function chalNewDay() {
+  let seed = 0; for (const ch of dayKey()) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; const rnd2 = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pool = CHAL_POOL.filter(c => (c.k !== 'fish' || typeof FISH !== 'undefined') && (c.k !== 'shells' || typeof SHELLS2 !== 'undefined')); const pick3 = [];
+  while (pick3.length < 3 && pool.length) { const i = Math.floor(rnd2() * pool.length); const c = pool.splice(i, 1)[0]; if (pick3.some(p => p.k === c.k)) continue; pick3.push({ k: c.k, n: c.n, t: c.t, p: 0, done: false, pay: 10000000 + Math.round(rnd2() * 4) * 5000000 }); }
+  PROG.chal = { day: dayKey(), list: pick3 }; progSave();
+}
+function chalAdd(k, n) {
+  const C = PROG.chal; if (!C || C.day !== dayKey()) return;
+  for (const c of C.list) { if (c.done || c.k !== k) continue; c.p = Math.min(c.n, c.p + (n || 1));
+    if (c.p >= c.n) { c.done = true; PST.chal++; payExact(c.pay, 'Challenge'); xpAdd(500); toast('✅ CHALLENGE DONE: ' + c.t + ' · +$' + c.pay.toLocaleString('en-US') + ' +500 XP', 4); try { AUDIO.ding(); } catch (e) { }
+      if (C.list.every(x => x.done)) setTimeout(() => { payExact(50000000, 'All challenges'); xpAdd(1500); toast('🏅 All 3 daily challenges done! Bonus +$50,000,000', 4); }, 4200); } }
+  PROGX.dirty = true;
+}
+function statAdd(k, n) { PST[k] = (PST[k] || 0) + (n || 1); chalAdd(k, n || 1); PROGX.dirty = true; }
+// ---------- watching the game for events ----------
+const PW = { x: 0, z: 0, cx: 0, cz: 0, ground: true, slide: false, wr: false, zip: '', fb: 0, bb: 0, ride: false, stars: 0, init: false };
+{ const _t = toast; toast = function (m) { try { const s = String(m);
+  if (/STRIKE/.test(s) && !/Dahoom|🎳/.test(s)) statAdd('strikes');
+  if (/swish/i.test(s) && /\$/.test(s)) statAdd('swishes');
+} catch (e) { } return _t.apply(this, arguments); }; }
+function progWatch(dt) {
+  const P = PLAYER; if (!GAME.started) return;
+  if (!PW.init) { PW.init = true; PW.x = P.x; PW.z = P.z; }
+  const d = Math.hypot(P.x - PW.x, P.z - PW.z); PW.x = P.x; PW.z = P.z;
+  if (d < 30) { if (P.car) { PST.drive += d; chalAdd('drive', d); } else if (P.ground && !P.swim) { PST.walk += d; chalAdd('walk', d); } }
+  if (PW.ground && !P.ground && P.vy > 3 && !P.car) statAdd('jumps'); PW.ground = P.ground;
+  const sl = P.slide > 0; if (sl && !PW.slide) statAdd('slides'); PW.slide = sl;
+  if (typeof WR !== 'undefined') { if (WR.on && !PW.wr) statAdd('wallruns'); PW.wr = WR.on; }
+  if (typeof GR !== 'undefined') { if (GR.mode === 'zip' && PW.zip !== 'zip') statAdd('zips'); PW.zip = GR.mode; }
+  if (typeof FB !== 'undefined' && FB.on && FB.score) { if (FB.score[0] > PW.fb) statAdd('goals', FB.score[0] - PW.fb); PW.fb = FB.score[0]; } else PW.fb = 0;
+  if (typeof SPORT !== 'undefined') { const s = SPORT.streak || 0; if (s > (PW.bb || 0)) statAdd('baskets'); PW.bb = s; }
+  if (typeof WP !== 'undefined') { const r = !!WP.ride; if (PW.ride && !r) statAdd('splash'); PW.ride = r; }
+  const st = WANT.stars | 0; if (st >= 3 && PW.stars < 3) chalAdd('stars3', 1); if (st >= 5 && PW.stars < 5) PST.stars5++; if (PW.stars > 0 && st === 0 && !JAIL.active && !GAME.ending) { chalAdd('escape', 1); PST.escapes2 = (PST.escapes2 || 0) + 1; } PW.stars = st; PST.maxStars = Math.max(PST.maxStars, st);
+  if (typeof PVP !== 'undefined') PST.kills = Math.max(PST.kills, PVP.kills | 0);
+}
+// ---------- achievements ----------
+const ACH = [];
+function achTier(id, name, key, tiers, cash, unit) { tiers.forEach((n, i) => ACH.push({ id: id + i, name: name + (tiers.length > 1 ? ' ' + 'I II III IV V'.split(' ')[i] : ''), desc: (unit || ((x) => x))(n), test: () => (PST[key] || 0) >= n, cash: cash * (i + 1) * 100 })); }
+achTier('earn', 'Money maker', 'earned', [1e5, 1e6, 1e7, 1e8, 1e9], 50000, n => 'Earn $' + n.toLocaleString('en-US') + ' in total');
+achTier('walk', 'Marathon', 'walk', [1000, 10000, 42195], 40000, n => 'Run ' + (n / 1000).toFixed(1) + ' km on foot');
+achTier('drive', 'Road trip', 'drive', [5000, 50000, 200000], 40000, n => 'Drive ' + n / 1000 + ' km');
+achTier('jump', 'Bunny hop', 'jumps', [100, 1000, 5000], 25000, n => 'Jump ' + n + ' times');
+achTier('slide', 'Slide king', 'slides', [50, 500], 30000, n => 'Slide ' + n + ' times');
+achTier('goal', 'Striker', 'goals', [1, 10, 50], 60000, n => 'Score ' + n + ' football goal' + (n > 1 ? 's' : ''));
+achTier('bask', 'Hooper', 'baskets', [1, 25, 100], 60000, n => 'Make ' + n + ' basketball shot' + (n > 1 ? 's' : ''));
+achTier('swish', 'Nothing but net', 'swishes', [1, 10], 100000, n => 'Hit ' + n + ' swish' + (n > 1 ? 'es' : ''));
+achTier('strike', 'Pin crusher', 'strikes', [1, 20], 60000, n => 'Bowl ' + n + ' strike' + (n > 1 ? 's' : ''));
+achTier('splash', 'Water baby', 'splash', [1, 25], 50000, n => 'Ride ' + n + ' waterpark slide' + (n > 1 ? 's' : ''));
+achTier('wr', 'Parkour', 'wallruns', [1, 50, 300], 50000, n => 'Wallrun ' + n + ' time' + (n > 1 ? 's' : ''));
+achTier('zip', 'Spider', 'zips', [1, 50], 50000, n => 'Zip ' + n + ' time' + (n > 1 ? 's' : '') + ' with the hook');
+achTier('kill', 'Hitman', 'kills', [1, 10, 100], 80000, n => 'Kill ' + n + ' player' + (n > 1 ? 's' : '') + ' in multiplayer');
+achTier('star', 'Most wanted', 'maxStars', [3, 5], 75000, n => 'Reach ' + n + ' wanted stars');
+achTier('day', 'Regular', 'days', [3, 7, 30], 100000, n => 'Play on ' + n + ' different days');
+achTier('chal', 'Challenger', 'chal', [3, 15, 60], 80000, n => 'Finish ' + n + ' daily challenges');
+ACH.push({ id: 'lvl10', name: 'Big shot', desc: 'Reach level 10', test: () => PROG.lvl >= 10, cash: 50000000 }, { id: 'lvl25', name: 'Legend', desc: 'Reach level 25', test: () => PROG.lvl >= 25, cash: 200000000 },
+  { id: 'mil', name: 'Millionaire', desc: 'Have $1,000,000 at once', test: () => MONEY.v >= 1e6, cash: 1000000 }, { id: 'bil', name: 'Billionaire', desc: 'Have $1,000,000,000 at once', test: () => MONEY.v >= 1e9, cash: 100000000 });
+function achCheck() { for (const a of ACH) { if (PROG.ach[a.id] || !a.test()) continue; PROG.ach[a.id] = Date.now(); payExact(a.cash, 'Achievement'); xpAdd(400); toast('🏆 ACHIEVEMENT: ' + a.name + ' · ' + a.desc + ' · +$' + a.cash.toLocaleString('en-US'), 4.5); try { AUDIO.ding(); } catch (e) { } progSave(); break; } }
+// ---------- the Progress screen ----------
+function progOpen(tab) {
+  if (!PROGX.ui) { const b = document.createElement('div'); b.className = 'overlay'; b.id = 'progBox'; b.hidden = true; b.style.zIndex = 60; b.innerHTML = '<div class="card" style="width:min(820px,100%);max-height:86vh;overflow:auto"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Progress</h2><button class="btn" id="progClose">Close</button></div><div id="progTabs" style="display:flex;gap:8px;margin:10px 0"></div><div id="progBody"></div></div>'; document.body.appendChild(b); PROGX.ui = b;
+    $('progClose').onclick = progClose; for (const [k, l] of [['me', '⭐ Level & streak'], ['chal', '✅ Daily challenges'], ['ach', '🏆 Achievements']]) { const t = document.createElement('button'); t.className = 'btn'; t.dataset.k = k; t.textContent = l; t.onclick = () => progRender(k); $('progTabs').appendChild(t); } }
+  GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } PROGX.ui.hidden = false; progRender(tab || 'me');
+}
+function progClose() { PROGX.ui.hidden = true; GAME.modal = false; resume(); }
+function progRender(k) {
+  PROGX.tab = k; for (const t of $('progTabs').children) t.classList.toggle('primary', t.dataset.k === k);
+  const B = $('progBody'), row = (a, b, done, pct) => '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;margin:4px 0;border-radius:10px;background:' + (done ? 'rgba(34,197,94,.15)' : 'rgba(255,255,255,.05)') + '"><span>' + a + (pct != null ? '<div style="height:5px;width:220px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:4px"><i style="display:block;height:100%;width:' + pct + '%;background:#36e0d6;border-radius:3px"></i></div>' : '') + '</span><b style="white-space:nowrap">' + b + '</b></div>';
+  if (k === 'me') { const nx = Object.keys(LOCKS_AT).map(Number).filter(l => l > PROG.lvl).sort((a, b) => a - b)[0];
+    B.innerHTML = row('Level ' + PROG.lvl, PROG.xp + ' / ' + lvlNeed(PROG.lvl) + ' XP', false, PROG.xp / lvlNeed(PROG.lvl) * 100) + row('Next level reward', '$' + lvlReward(PROG.lvl + 1).toLocaleString('en-US')) + (nx ? row('Next unlock at level ' + nx, LOCKS_AT[nx].join(', ')) : '') + row('Daily streak 🔥', PROG.streak + ' day' + (PROG.streak === 1 ? '' : 's')) + row('Money earned (all time)', '$' + Math.round(PST.earned).toLocaleString('en-US')) + row('Distance on foot / driving', (PST.walk / 1000).toFixed(1) + ' km / ' + (PST.drive / 1000).toFixed(1) + ' km') + row('Achievements', Object.keys(PROG.ach).length + ' / ' + ACH.length) + '<p style="color:#94a3b8;font-size:12px">Everything you earn also gives XP.</p>'; }
+  else if (k === 'chal') { const C = PROG.chal; B.innerHTML = (C && C.list ? C.list.map(c => row((c.done ? '✅ ' : '') + c.t, c.done ? 'Done' : '$' + c.pay.toLocaleString('en-US'), c.done, c.p / c.n * 100)).join('') : '') + '<p style="color:#94a3b8;font-size:12px">New challenges every day. Finish all 3 for a $50,000,000 bonus.</p>'; }
+  else B.innerHTML = ACH.map(a => row((PROG.ach[a.id] ? '🏆 ' : '🔒 ') + '<b>' + a.name + '</b><br><small style="color:#94a3b8">' + a.desc + '</small>', '$' + a.cash.toLocaleString('en-US'), !!PROG.ach[a.id])).join('');
+}
+APPS.splice(0, 0, { name: 'Progress', col: '#a855f7', fn: () => { closePhone(); progOpen('me'); } });
+addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && GAME.running && !(typeof isTyping === 'function' && isTyping())) { e.preventDefault(); progOpen('me'); } });
+// ---------- tick ----------
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (!GAME.started) return; try { progWatch(dt); } catch (e) { }
+  PROGX.saveT += dt; if (PROGX.saveT > 1) { PROGX.saveT = 0; achCheck(); if (PROGX.dirty) { PROGX.dirty = false; progSave(); progHud(); if (PROGX.ui && !PROGX.ui.hidden) progRender(PROGX.tab); } else if (PROGX.hud) PROGX.hud.hidden = !GAME.running && !$('menu').hidden; } }; }
+$('play').addEventListener('click', () => { setTimeout(() => { if (!PROG.chal || PROG.chal.day !== dayKey()) chalNewDay(); dailyCheck(); progHud(); }, 400); });
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { PROG, PST, xpAdd, chalAdd, statAdd, progOpen, ACH, dailyCheck, payExact, LOCKS, addMoney: (n, w) => addMoney(n, w) }); }, 1500);
 }
 </script>
 </body></html>
