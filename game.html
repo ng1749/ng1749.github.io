@@ -10413,7 +10413,7 @@ setTimeout(() => { if (window.__coralina) window.__coralina.stepG = d => step(d)
   }
 }; }
 // ================= Swish bonus + a real 2v2 basketball match in the Deep End annex =================
-// ---------- swish: nothing but net (no rim, no backboard) pays $500,000,000 ----------
+// ---------- swish: nothing but net (no rim, no backboard) pays $3,500,000 ----------
 { const _sc = staticCollide; staticCollide = function (b) { const h = _sc(b); if (h && b.shot) b.shot.touched = true; return h; }; }
 { const _cb = checkBasket; checkBasket = function (b, py) {
   let H = null; for (const h of HOOPS) if (py > h.y && b.y <= h.y && Math.hypot(b.x - h.x, b.z - h.z) < 0.2) { H = h; break; }
@@ -10421,7 +10421,7 @@ setTimeout(() => { if (window.__coralina) window.__coralina.stepG = d => step(d)
   _cb(b, py);
   if (!H) return;
   if (sh && !sh.dunk && !sh.touched && GAME.t - sh.t < 4) {
-    addMoney(500000000, 'SWISH!'); toast('SWISH! Nothing but net. +$500,000,000', 3.2); AUDIO.ding(); GAME.sshake = 0.2;
+    addMoney(3500000, 'SWISH!'); toast('SWISH! Nothing but net. +$3,500,000', 3.2); AUDIO.ding(); GAME.sshake = 0.2;
   }
   if (BB.on && b === BB.ball && H.bb !== undefined) bbScored(H.bb, sh ? sh.pts : (bbPts || 2), sh ? (UNAME.v || 'You') : null);
   b.bbPts = 0; b.bbTeam = undefined;
@@ -12554,7 +12554,7 @@ function bwvSet(v) { SET.fp = v; const cb = $('fpmode'); if (cb) cb.checked = v;
 { const _bs = bwStart; bwStart = function () { const was = SET.fp; const r = _bs.apply(this, arguments); if (BW.on && BWV.saved == null) { BWV.saved = !!was; bwvSet(false); } return r; }; }
 { const _be = bwEnd; bwEnd = function () { const r = _be.apply(this, arguments); if (BWV.saved != null) { bwvSet(BWV.saved); BWV.saved = null; } return r; }; }
 // ---------- more clothes ----------
-for (const o of OUTFITS) o.price *= 100000;
+for (const o of OUTFITS) o.price *= 2000;
 OUTFITS.push(
   { name: 'Street hoodie', price: 800, shirt: '#374151', pants: '#111827', shoes: '#f5f5f5', hair: '#151515', skin: '#c68e63', cap: '#ef4444' },
   { name: 'Football kit', price: 1100, shirt: '#2563eb', pants: '#ffffff', shoes: '#111111', hair: '#1b1410', skin: '#8a5636' },
@@ -12563,18 +12563,33 @@ OUTFITS.push(
   { name: 'Camo cargo', price: 2200, shirt: '#4d5a2e', pants: '#6b5b3a', shoes: '#3f2e1d', hair: '#1b1410', skin: '#d9a27a', cap: '#4d5a2e' },
   { name: 'Neon racer', price: 4000, shirt: '#22d3ee', pants: '#a855f7', shoes: '#22d3ee', hair: '#151515', skin: '#f1c7a5', glasses: 1 },
   { name: 'Black tux', price: 8000, shirt: '#0b0f17', pants: '#0b0f17', shoes: '#0b0f17', hair: '#151515', skin: '#d9a27a', glasses: 1 },
-  { name: 'Diamond drip', price: 25000, shirt: '#bfe9ff', pants: '#e0f2fe', shoes: '#ffffff', hair: '#e5e7eb', skin: '#8a5636', cap: '#bfe9ff', glasses: 1 }
+  { name: 'Diamond drip', shine: 'diamond', price: 25000, shirt: '#bfe9ff', pants: '#e0f2fe', shoes: '#ffffff', hair: '#e5e7eb', skin: '#8a5636', cap: '#bfe9ff', glasses: 1 }
 );
-for (let i = OUTFITS.length - 8; i < OUTFITS.length; i++) OUTFITS[i].price *= 100000;
+for (let i = OUTFITS.length - 8; i < OUTFITS.length; i++) OUTFITS[i].price *= 2000;
+{ const gb = OUTFITS.find(o => o.name === 'Golden boss'); if (gb) gb.shine = 'gold'; }
+// shiny outfits: diamond sparkles, gold gleams
+const SHINE = { pts: null, t: 0 };
+{ const _ao = applyOutfit; applyOutfit = function () { const r = _ao.apply(this, arguments); const o = OUTFITS[PLAYER.outfit] || {}, M2 = PM.mats;
+  for (const k of ['shirt', 'pants', 'shoes', 'cap']) { const m = M2[k]; if (!m) continue;
+    if (o.shine === 'diamond') { m.metalness = 0.95; m.roughness = 0.08; m.emissive && m.emissive.set('#7fd8ff'); m.emissiveIntensity = 0.35; }
+    else if (o.shine === 'gold' && k !== 'pants') { m.metalness = 1; m.roughness = 0.18; m.emissive && m.emissive.set('#5a3a00'); m.emissiveIntensity = 0.25; }
+    else { m.metalness = 0; m.roughness = k === 'shoes' ? 0.5 : 0.7; m.emissive && m.emissive.set('#000000'); m.emissiveIntensity = 1; } m.needsUpdate = true; }
+  return r; }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); const o = OUTFITS[PLAYER.outfit] || {}, on = o.shine === 'diamond' && !PLAYER.car;
+  if (on && !SHINE.pts) { const g = new THREE.BufferGeometry(), n = 26; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); SHINE.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xe8fbff, size: 0.16, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.translate(16, 16); for (let k = 0; k < 4; k++) { x.rotate(Math.PI / 4); x.beginPath(); x.moveTo(0, -15); x.lineTo(2, 0); x.lineTo(0, 15); x.lineTo(-2, 0); x.fill(); } const gr = x.createRadialGradient(0, 0, 0, 0, 0, 6); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(-8, -8, 16, 16); return new THREE.CanvasTexture(c); })() })); SHINE.pts.frustumCulled = false; scene.add(SHINE.pts); SHINE.seed = Array.from({ length: n }, () => [Math.random() * 6.28, 0.25 + Math.random() * 1.45, 0.2 + Math.random() * 0.2, Math.random() * 6.28]); }
+  if (!SHINE.pts) return; SHINE.pts.visible = on; if (!on) return; SHINE.t += dt; const a = SHINE.pts.geometry.attributes.position.array, P = PLAYER;
+  SHINE.seed.forEach((s, i) => { const tw = Math.sin(SHINE.t * 7 + s[3]) > 0.3; a[i * 3] = P.x + Math.cos(s[0] + SHINE.t * 0.8) * s[2]; a[i * 3 + 1] = tw ? P.y + s[1] : -999; a[i * 3 + 2] = P.z + Math.sin(s[0] + SHINE.t * 0.8) * s[2]; });
+  SHINE.pts.geometry.attributes.position.needsUpdate = true; }; }
+setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 400);
 // ---------- guns ----------
 const GUNS = [
   { id: 'pistol', name: 'Pistol', slot: 1, price: 0, rate: 0.28, dmg: 34, col: 0x1f2937, sc: 1 },
-  { id: 'revolver', name: 'Revolver', slot: 1, price: 50000000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
-  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 150000000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
-  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 600000000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
+  { id: 'revolver', name: 'Revolver', slot: 1, price: 1000000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
+  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 3000000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
+  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 12000000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
   { id: 'smg', name: 'SMG', slot: 2, price: 0, rate: 0.09, dmg: 12, col: 0x1f2937, sc: 1 },
-  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 300000000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
-  { id: 'minigun', name: 'Minigun', slot: 2, price: 2000000000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
+  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 6000000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
+  { id: 'minigun', name: 'Minigun', slot: 2, price: 40000000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
 ];
 const GUN = { own: store.get('gunsOwned', ['pistol', 'smg']), sel: Object.assign({ 1: 'pistol', 2: 'smg' }, store.get('gunSel', {})), fired: false };
 function gunById(id) { return GUNS.find(g => g.id === id); }
@@ -12583,6 +12598,7 @@ function gunApply() {
   if (!PM || !PM.pistol) return;
   for (const [slot, mesh] of [[1, PM.pistol], [2, PM.smg]]) { const g = gunCur(slot); if (!mesh.userData.own) { mesh.material = mesh.material.clone(); mesh.userData.own = 1; } mesh.material.color.setHex(g.col); mesh.material.metalness = g.id === 'hawk' ? 0.8 : 0.3; mesh.scale.setScalar(g.sc); }
   WEAP[1].name = gunCur(1).name; WEAP[2].name = gunCur(2).name;
+  const sp = $('wheel') ? $('wheel').querySelectorAll('.wslot span') : []; if (sp[1]) sp[1].textContent = WEAP[1].name; if (sp[2]) sp[2].textContent = WEAP[2].name;
 }
 { const _f = fire; fire = function () {
   const g = gunCur(PLAYER.weapon === 2 ? 2 : 1);
@@ -12593,7 +12609,7 @@ function gunApply() {
 { const _uw = updateWeapons; updateWeapons = function (dt) { if (GUN.fired) { GUN.fired = false; fireCd = gunCur(PLAYER.weapon === 2 ? 2 : 1).rate; } return _uw(dt); }; }
 setTimeout(gunApply, 300);
 // ---------- cars ----------
-const CARPRICE = { van: 20000000, sedan: 30000000, suv: 80000000, rayo: 150000000, marlin: 300000000, brisa: 600000000, vento: 1500000000 };
+const CARPRICE = { van: 400000, sedan: 600000, suv: 1600000, rayo: 3000000, marlin: 6000000, brisa: 12000000, vento: 30000000 };
 const STARTCAR = 'rayo';
 let CARSOWN = store.get('carsOwned', null);
 if (!Array.isArray(CARSOWN)) { CARSOWN = NEWP ? [STARTCAR] : Object.keys(MODELS); store.set('carsOwned', CARSOWN); }
@@ -12672,7 +12688,7 @@ const EARN_MULT = 1;
 function payExact(n, why) { PROGX.pay = true; try { addMoney(n, why); } finally { PROGX.pay = false; } }
 // ---------- levels ----------
 function lvlNeed(l) { return Math.round(120 * Math.pow(l, 1.55)); }
-function lvlReward(l) { return 2000000 * l; }
+function lvlReward(l) { return 100000 * l; }
 function xpAdd(n) {
   PROG.xp += Math.max(0, Math.round(n));
   while (PROG.xp >= lvlNeed(PROG.lvl)) { PROG.xp -= lvlNeed(PROG.lvl); PROG.lvl++; const r = lvlReward(PROG.lvl); payExact(r, 'Level ' + PROG.lvl);
@@ -12699,8 +12715,8 @@ function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + (d.getM
 function dailyCheck() {
   const today = dayKey(); if (PROG.lastDay === today) return;
   const y = new Date(); y.setDate(y.getDate() - 1); PROG.streak = PROG.lastDay === dayKey(y) ? PROG.streak + 1 : 1; PROG.lastDay = today; PST.days++;
-  const day = ((PROG.streak - 1) % 7) + 1, cash = day === 7 ? 50000000 : 2500000 * day * (1 + Math.floor((PROG.streak - 1) / 7) * 0.5);
-  setTimeout(() => coopDialog('🎁 Daily reward · Day ' + PROG.streak, 'Streak: ' + PROG.streak + ' day' + (PROG.streak > 1 ? 's' : '') + ' in a row. Today you get $' + Math.round(cash).toLocaleString('en-US') + ' and 300 XP.' + (day < 7 ? ' Day 7 pays $50,000,000!' : ' Jackpot day!') + ' Come back tomorrow or the streak resets.', 'Collect', 'Collect',
+  const day = ((PROG.streak - 1) % 7) + 1, cash = day === 7 ? 5000000 : 250000 * day * (1 + Math.floor((PROG.streak - 1) / 7) * 0.5);
+  setTimeout(() => coopDialog('🎁 Daily reward · Day ' + PROG.streak, 'Streak: ' + PROG.streak + ' day' + (PROG.streak > 1 ? 's' : '') + ' in a row. Today you get $' + Math.round(cash).toLocaleString('en-US') + ' and 300 XP.' + (day < 7 ? ' Day 7 pays $5,000,000!' : ' Jackpot day!') + ' Come back tomorrow or the streak resets.', 'Collect', 'Collect',
     () => { payExact(Math.round(cash), 'Daily reward'); xpAdd(300); }, () => { payExact(Math.round(cash), 'Daily reward'); xpAdd(300); }), 1800);
   chalNewDay(); progSave();
 }
@@ -12718,14 +12734,14 @@ const CHAL_POOL = [
 function chalNewDay() {
   let seed = 0; for (const ch of dayKey()) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0; const rnd2 = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const pool = CHAL_POOL.filter(c => (c.k !== 'fish' || typeof FISH !== 'undefined') && (c.k !== 'shells' || typeof SHELLS2 !== 'undefined')); const pick3 = [];
-  while (pick3.length < 3 && pool.length) { const i = Math.floor(rnd2() * pool.length); const c = pool.splice(i, 1)[0]; if (pick3.some(p => p.k === c.k)) continue; pick3.push({ k: c.k, n: c.n, t: c.t, p: 0, done: false, pay: 10000000 + Math.round(rnd2() * 4) * 5000000 }); }
+  while (pick3.length < 3 && pool.length) { const i = Math.floor(rnd2() * pool.length); const c = pool.splice(i, 1)[0]; if (pick3.some(p => p.k === c.k)) continue; pick3.push({ k: c.k, n: c.n, t: c.t, p: 0, done: false, pay: 500000 + Math.round(rnd2() * 4) * 250000 }); }
   PROG.chal = { day: dayKey(), list: pick3 }; progSave();
 }
 function chalAdd(k, n) {
   const C = PROG.chal; if (!C || C.day !== dayKey()) return;
   for (const c of C.list) { if (c.done || c.k !== k) continue; c.p = Math.min(c.n, c.p + (n || 1));
     if (c.p >= c.n) { c.done = true; PST.chal++; payExact(c.pay, 'Challenge'); xpAdd(500); toast('✅ CHALLENGE DONE: ' + c.t + ' · +$' + c.pay.toLocaleString('en-US') + ' +500 XP', 4); try { AUDIO.ding(); } catch (e) { }
-      if (C.list.every(x => x.done)) setTimeout(() => { payExact(50000000, 'All challenges'); xpAdd(1500); toast('🏅 All 3 daily challenges done! Bonus +$50,000,000', 4); }, 4200); } }
+      if (C.list.every(x => x.done)) setTimeout(() => { payExact(3000000, 'All challenges'); xpAdd(1500); toast('🏅 All 3 daily challenges done! Bonus +$3,000,000', 4); }, 4200); } }
   PROGX.dirty = true;
 }
 function statAdd(k, n) { PST[k] = (PST[k] || 0) + (n || 1); chalAdd(k, n || 1); PROGX.dirty = true; }
@@ -12752,7 +12768,7 @@ function progWatch(dt) {
 }
 // ---------- achievements ----------
 const ACH = [];
-function achTier(id, name, key, tiers, cash, unit) { tiers.forEach((n, i) => ACH.push({ id: id + i, name: name + (tiers.length > 1 ? ' ' + 'I II III IV V'.split(' ')[i] : ''), desc: (unit || ((x) => x))(n), test: () => (PST[key] || 0) >= n, cash: cash * (i + 1) * 100 })); }
+function achTier(id, name, key, tiers, cash, unit) { tiers.forEach((n, i) => ACH.push({ id: id + i, name: name + (tiers.length > 1 ? ' ' + 'I II III IV V'.split(' ')[i] : ''), desc: (unit || ((x) => x))(n), test: () => (PST[key] || 0) >= n, cash: cash * (i + 1) * 2 })); }
 achTier('earn', 'Money maker', 'earned', [1e5, 1e6, 1e7, 1e8, 1e9], 50000, n => 'Earn $' + n.toLocaleString('en-US') + ' in total');
 achTier('walk', 'Marathon', 'walk', [1000, 10000, 42195], 40000, n => 'Run ' + (n / 1000).toFixed(1) + ' km on foot');
 achTier('drive', 'Road trip', 'drive', [5000, 50000, 200000], 40000, n => 'Drive ' + n / 1000 + ' km');
@@ -12769,8 +12785,8 @@ achTier('kill', 'Hitman', 'kills', [1, 10, 100], 80000, n => 'Kill ' + n + ' pla
 achTier('star', 'Most wanted', 'maxStars', [3, 5], 75000, n => 'Reach ' + n + ' wanted stars');
 achTier('day', 'Regular', 'days', [3, 7, 30], 100000, n => 'Play on ' + n + ' different days');
 achTier('chal', 'Challenger', 'chal', [3, 15, 60], 80000, n => 'Finish ' + n + ' daily challenges');
-ACH.push({ id: 'lvl10', name: 'Big shot', desc: 'Reach level 10', test: () => PROG.lvl >= 10, cash: 50000000 }, { id: 'lvl25', name: 'Legend', desc: 'Reach level 25', test: () => PROG.lvl >= 25, cash: 200000000 },
-  { id: 'mil', name: 'Millionaire', desc: 'Have $1,000,000 at once', test: () => MONEY.v >= 1e6, cash: 1000000 }, { id: 'bil', name: 'Billionaire', desc: 'Have $1,000,000,000 at once', test: () => MONEY.v >= 1e9, cash: 100000000 });
+ACH.push({ id: 'lvl10', name: 'Big shot', desc: 'Reach level 10', test: () => PROG.lvl >= 10, cash: 2000000 }, { id: 'lvl25', name: 'Legend', desc: 'Reach level 25', test: () => PROG.lvl >= 25, cash: 10000000 },
+  { id: 'mil', name: 'Millionaire', desc: 'Have $1,000,000 at once', test: () => MONEY.v >= 1e6, cash: 250000 }, { id: 'bil', name: 'Billionaire', desc: 'Have $1,000,000,000 at once', test: () => MONEY.v >= 1e9, cash: 20000000 });
 function achCheck() { for (const a of ACH) { if (PROG.ach[a.id] || !a.test()) continue; PROG.ach[a.id] = Date.now(); payExact(a.cash, 'Achievement'); xpAdd(400); toast('🏆 ACHIEVEMENT: ' + a.name + ' · ' + a.desc + ' · +$' + a.cash.toLocaleString('en-US'), 4.5); try { AUDIO.ding(); } catch (e) { } progSave(); break; } }
 // ---------- the Progress screen ----------
 function progOpen(tab) {
@@ -12784,7 +12800,7 @@ function progRender(k) {
   const B = $('progBody'), row = (a, b, done, pct) => '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;margin:4px 0;border-radius:10px;background:' + (done ? 'rgba(34,197,94,.15)' : 'rgba(255,255,255,.05)') + '"><span>' + a + (pct != null ? '<div style="height:5px;width:220px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:4px"><i style="display:block;height:100%;width:' + pct + '%;background:#36e0d6;border-radius:3px"></i></div>' : '') + '</span><b style="white-space:nowrap">' + b + '</b></div>';
   if (k === 'me') { const nx = Object.keys(LOCKS_AT).map(Number).filter(l => l > PROG.lvl).sort((a, b) => a - b)[0];
     B.innerHTML = row('Level ' + PROG.lvl, PROG.xp + ' / ' + lvlNeed(PROG.lvl) + ' XP', false, PROG.xp / lvlNeed(PROG.lvl) * 100) + row('Next level reward', '$' + lvlReward(PROG.lvl + 1).toLocaleString('en-US')) + (nx ? row('Next unlock at level ' + nx, LOCKS_AT[nx].join(', ')) : '') + row('Daily streak 🔥', PROG.streak + ' day' + (PROG.streak === 1 ? '' : 's')) + row('Money earned (all time)', '$' + Math.round(PST.earned).toLocaleString('en-US')) + row('Distance on foot / driving', (PST.walk / 1000).toFixed(1) + ' km / ' + (PST.drive / 1000).toFixed(1) + ' km') + row('Achievements', Object.keys(PROG.ach).length + ' / ' + ACH.length) + '<p style="color:#94a3b8;font-size:12px">Everything you earn also gives XP.</p>'; }
-  else if (k === 'chal') { const C = PROG.chal; B.innerHTML = (C && C.list ? C.list.map(c => row((c.done ? '✅ ' : '') + c.t, c.done ? 'Done' : '$' + c.pay.toLocaleString('en-US'), c.done, c.p / c.n * 100)).join('') : '') + '<p style="color:#94a3b8;font-size:12px">New challenges every day. Finish all 3 for a $50,000,000 bonus.</p>'; }
+  else if (k === 'chal') { const C = PROG.chal; B.innerHTML = (C && C.list ? C.list.map(c => row((c.done ? '✅ ' : '') + c.t, c.done ? 'Done' : '$' + c.pay.toLocaleString('en-US'), c.done, c.p / c.n * 100)).join('') : '') + '<p style="color:#94a3b8;font-size:12px">New challenges every day. Finish all 3 for a $3,000,000 bonus.</p>'; }
   else B.innerHTML = ACH.map(a => row((PROG.ach[a.id] ? '🏆 ' : '🔒 ') + '<b>' + a.name + '</b><br><small style="color:#94a3b8">' + a.desc + '</small>', '$' + a.cash.toLocaleString('en-US'), !!PROG.ach[a.id])).join('');
 }
 APPS.splice(0, 0, { name: 'Progress', col: '#a855f7', fn: () => { closePhone(); progOpen('me'); } });
@@ -12794,6 +12810,113 @@ addEventListener('keydown', e => { if (e.code === 'KeyJ' && !e.repeat && GAME.ru
   PROGX.saveT += dt; if (PROGX.saveT > 1) { PROGX.saveT = 0; achCheck(); if (PROGX.dirty) { PROGX.dirty = false; progSave(); progHud(); if (PROGX.ui && !PROGX.ui.hidden) progRender(PROGX.tab); } else if (PROGX.hud) PROGX.hud.hidden = !GAME.running && !$('menu').hidden; } }; }
 $('play').addEventListener('click', () => { setTimeout(() => { if (!PROG.chal || PROG.chal.day !== dayKey()) chalNewDay(); dailyCheck(); progHud(); }, 400); });
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { PROG, PST, xpAdd, chalAdd, statAdd, progOpen, ACH, dailyCheck, payExact, LOCKS, addMoney: (n, w) => addMoney(n, w) }); }, 1500);
+// ================= Batch 2: hidden golden shells, better fishing + fish book, businesses with passive income, car tuning =================
+// ---------- shared panel ----------
+function uiPanel(id, title) {
+  let b = $(id); if (!b) { b = document.createElement('div'); b.className = 'overlay'; b.id = id; b.hidden = true; b.style.zIndex = 60; b.innerHTML = '<div class="card" style="width:min(820px,100%);max-height:86vh;overflow:auto"><div class="row" style="justify-content:space-between"><h2 style="margin:0"></h2><button class="btn">Close</button></div><p class="pmsg" style="margin:6px 0;color:#94a3b8"></p><div class="pbody"></div></div>'; document.body.appendChild(b);
+    b.querySelector('.btn').onclick = () => { b.hidden = true; GAME.modal = false; resume(); }; }
+  b.querySelector('h2').textContent = title; GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } b.hidden = false; return b;
+}
+function uiRow(left, right, btn, onclick, disabled) { const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;margin:5px 0;border-radius:10px;background:rgba(255,255,255,.05)'; r.innerHTML = '<span style="flex:1"></span><b style="white-space:nowrap"></b>'; r.children[0].innerHTML = left; r.children[1].innerHTML = right || ''; if (btn) { const b = document.createElement('button'); b.className = 'btn' + (disabled ? '' : ' primary'); b.textContent = btn; b.disabled = !!disabled; b.onclick = onclick; r.appendChild(b); } return r; }
+const fmt$ = n => '$' + Math.round(n).toLocaleString('en-US');
+// ---------- golden shells: 50 hidden around the city ----------
+const SHELLS2 = { list: [], found: new Set(store.get('shells', [])), meshes: [], built: false };
+function shellSpots() {
+  let s = 1234567; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; const out = [];
+  // rooftops (grapple up!)
+  const bl = WORLD.buildings.filter(b => b.h > 6 && b.h < 160 && (b.x1 - b.x0) > 6 && (b.z1 - b.z0) > 6);
+  for (let i = 0; i < 18 && bl.length; i++) { const b = bl.splice(Math.floor(r() * bl.length), 1)[0], x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2; const y = groundAt(x, z, b.h + 2, 0); if (y > 3) out.push([x, y, z, 'roof']); }
+  // street corners and alleys
+  for (let i = 0; out.length < 38 && i < 200; i++) { const ix = Math.floor(r() * 6), x = R[ix] + (r() - 0.5) * 8, z = -230 + r() * 460; const y = groundAt(x, z, 2, 0); if (y > -1 && y < 1) out.push([x, y, z, 'street']); }
+  // beach, pier, waterpark, secret club, penthouse
+  out.push([292, 0, -120, 'beach'], [305, 0, 30, 'beach'], [318, 0, 210, 'beach'], [373, 0.6, -201, 'pier'], [414, 15.2, 135.4, 'tower'], [362, 1.2, 98, 'waterpark'], [420, 1.2, 168, 'splash pad']);
+  out.push([162, -16, -30, 'club'], [226, -16, 30, 'club'], [244, -16, 14, 'club'], [200, -60 + 0.2, 0, 'lava'], [-196, 0.15, 12, 'police']);
+  return out.slice(0, 50);
+}
+function shellBuild() {
+  if (SHELLS2.built) return; SHELLS2.built = true; SHELLS2.list = shellSpots();
+  const g = new THREE.SphereGeometry(0.32, 14, 10); g.scale(1, 0.62, 1.15); const mat = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 1, roughness: 0.2, emissive: 0x6a4500, emissiveIntensity: 0.8 });
+  SHELLS2.list.forEach((p, i) => { if (SHELLS2.found.has(i)) { SHELLS2.meshes.push(null); return; } const m = new THREE.Mesh(g, mat); m.position.set(p[0], p[1] + 0.6, p[2]); scene.add(m); SHELLS2.meshes.push(m); });
+}
+{ const _bj = buildJobs; buildJobs = function () { _bj(); setTimeout(shellBuild, 50); }; }
+function shellFrame(dt) {
+  if (!SHELLS2.built) return; const P = PLAYER, t = GAME.t;
+  SHELLS2.meshes.forEach((m, i) => { if (!m) return; const dx = m.position.x - P.x, dz = m.position.z - P.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) { m.visible = false; return; } m.visible = true; m.rotation.y = t * 2; m.position.y = SHELLS2.list[i][1] + 0.6 + Math.sin(t * 2.5 + i) * 0.12;
+    if (dx * dx + dz * dz < 2.6 && Math.abs(m.position.y - 0.6 - P.y) < 2) { scene.remove(m); SHELLS2.meshes[i] = null; SHELLS2.found.add(i); store.set('shells', [...SHELLS2.found]); const n = SHELLS2.found.size;
+      payExact(250000, 'Golden shell'); xpAdd(250); statAdd('shells'); try { AUDIO.ding(); } catch (e) { } toast('🐚 Golden shell ' + n + ' / 50 · +$250,000', 3);
+      if (n === 50) setTimeout(() => { payExact(25000000, 'All 50 shells'); const ix = OUTFITS.findIndex(o => o.name === 'Golden shell suit'); if (ix >= 0 && !OWNED.includes(ix)) { OWNED.push(ix); store.set('owned', OWNED); } toast('🏆 ALL 50 GOLDEN SHELLS! +$25,000,000 and the Golden shell suit (in the shop, free).', 6); }, 3200); } });
+}
+OUTFITS.push({ name: 'Golden shell suit', shine: 'gold', price: 999999999999, shirt: '#ffc83d', pants: '#ffc83d', shoes: '#ffc83d', hair: '#151515', skin: '#c68e63', cap: '#ffc83d', glasses: 1 });
+// ---------- fishing: more fish, rare ones, a fish book ----------
+FISH.length = 0;
+FISH.push(['Sardine', 40000, 26], ['Red Snapper', 80000, 20], ['Sea Bass', 120000, 14], ['Mahi-mahi', 200000, 11], ['Barracuda', 300000, 8], ['Tuna', 450000, 7], ['Swordfish', 700000, 5], ['Hammerhead Shark', 1200000, 3], ['Golden Koi', 2000000, 2], ['Giant Squid', 3500000, 1.2], ['Rainbow Marlin', 6000000, 0.6], ['Ancient Coelacanth', 12000000, 0.2]);
+const FBOOK = Object.assign({}, store.get('fishBook', {}));
+const FISHW = { n: STATS.fish || 0 };
+function fishWatch() { if ((STATS.fish || 0) > FISHW.n) { FISHW.n = STATS.fish; const f = MINI.last; if (f) { const first = !FBOOK[f[0]]; FBOOK[f[0]] = (FBOOK[f[0]] || 0) + 1; store.set('fishBook', FBOOK); statAdd('fish'); xpAdd(first ? 300 : 60);
+  if (first) toast('📖 New fish for your book: ' + f[0] + '! (' + Object.keys(FBOOK).length + ' / ' + FISH.length + ')', 3); if (f[2] <= 1.2) toast('🌟 RARE CATCH: ' + f[0] + '! ' + fmt$(f[1]), 4);
+  if (Object.keys(FBOOK).length === FISH.length && !store.get('fishAll', 0)) { store.set('fishAll', 1); payExact(20000000, 'Fish book'); toast('🏆 Fish book complete! +$20,000,000', 5); } } } }
+// ---------- businesses ----------
+const BIZDEF = [
+  { id: 'wash', name: '🚿 Sparkle Car Wash', price: 2000000, inc: 40000 },
+  { id: 'juice', name: '🥤 Mango Juice Bar', price: 6000000, inc: 130000 },
+  { id: 'arcade', name: '🕹️ Pixel Arcade', price: 15000000, inc: 350000 },
+  { id: 'gym', name: '🏋️ Iron Gym', price: 25000000, inc: 600000 },
+  { id: 'club', name: '🪩 Neon Nightclub', price: 40000000, inc: 1000000 },
+  { id: 'dealer', name: '🚗 Coral Motors Dealership', price: 80000000, inc: 2100000 },
+  { id: 'tower', name: '🏙️ Coralina Sky Tower', price: 150000000, inc: 4000000 }
+];
+const BIZ = Object.assign({}, store.get('biz', {})); // id -> { lvl, safe, t }
+function bizInc(d) { const b = BIZ[d.id]; return b ? d.inc * (1 + 0.7 * (b.lvl - 1)) : 0; }
+function bizUpCost(d) { return Math.round(d.price * 0.6 * BIZ[d.id].lvl); }
+function bizTick() { const now = Date.now(); for (const d of BIZDEF) { const b = BIZ[d.id]; if (!b) continue; const mins = (now - b.t) / 60000; if (mins <= 0) continue; b.safe = Math.min(bizInc(d) * 180, b.safe + bizInc(d) * mins); b.t = now; } store.set('biz', BIZ); }
+function bizTotal() { let s = 0; for (const d of BIZDEF) if (BIZ[d.id]) s += BIZ[d.id].safe; return s; }
+function bizOpen() {
+  bizTick(); const P = uiPanel('bizBox', 'Businesses'), body = P.querySelector('.pbody'); body.innerHTML = '';
+  const ipm = BIZDEF.reduce((s, d) => s + bizInc(d), 0); P.querySelector('.pmsg').textContent = 'Your businesses earn money every minute, even while you are offline (up to 3 hours in the safe). Income: ' + fmt$(ipm) + ' / min.';
+  body.appendChild(uiRow('<b>💰 Collect everything</b>', fmt$(bizTotal()), 'Collect', () => { const t = bizTotal(); if (t < 1) return; for (const d of BIZDEF) if (BIZ[d.id]) BIZ[d.id].safe = 0; store.set('biz', BIZ); payExact(t, 'Businesses'); xpAdd(Math.min(800, t / 20000)); try { AUDIO.ding(); } catch (e) { } bizOpen(); }, bizTotal() < 1));
+  for (const d of BIZDEF) { const b = BIZ[d.id];
+    if (!b) body.appendChild(uiRow('<b>' + d.name + '</b><br><small style="color:#94a3b8">Earns ' + fmt$(d.inc) + ' / min</small>', fmt$(d.price), 'Buy', () => { if (MONEY.v < d.price) { P.querySelector('.pmsg').textContent = 'You need ' + fmt$(d.price - MONEY.v) + ' more.'; return; } addMoney(-d.price, d.name); BIZ[d.id] = { lvl: 1, safe: 0, t: Date.now() }; statAdd('biz'); store.set('biz', BIZ); toast('🏢 You now own ' + d.name + '!', 3); bizOpen(); }));
+    else body.appendChild(uiRow('<b>' + d.name + ' · Lv ' + b.lvl + '</b><br><small style="color:#94a3b8">' + fmt$(bizInc(d)) + ' / min · safe ' + fmt$(b.safe) + '</small>', b.lvl < 5 ? 'Upgrade ' + fmt$(bizUpCost(d)) : 'MAX', b.lvl < 5 ? 'Upgrade' : null, () => { const c = bizUpCost(d); if (MONEY.v < c) { P.querySelector('.pmsg').textContent = 'You need ' + fmt$(c - MONEY.v) + ' more.'; return; } addMoney(-c, 'Upgrade'); bizTick(); b.lvl++; store.set('biz', BIZ); toast(d.name + ' upgraded to level ' + b.lvl + '!', 2.5); bizOpen(); }));
+  }
+}
+// ---------- car tuning ----------
+const TUNE = Object.assign({}, store.get('tune', {})); // model key -> { eng, nitro, neon, spoiler }
+const TUNEDEF = [
+  { k: 'eng', name: '🔧 Engine stage', max: 3, cost: l => [1000000, 3000000, 8000000][l], desc: '+12% top speed and +18% acceleration each stage' },
+  { k: 'nitro', name: '🔥 Nitro (hold Shift)', max: 1, cost: () => 5000000, desc: 'A big boost for 3 seconds, recharges in 8 s' },
+  { k: 'neon', name: '💡 Neon underglow', max: 1, cost: () => 1500000, desc: 'Glowing lights under the car' },
+  { k: 'spoiler', name: '🏁 Racing spoiler', max: 1, cost: () => 800000, desc: 'A big wing on the back' }
+];
+const NOS = { charge: 1, t: 0, on: false, car: null };
+function tuneOf(c) { return TUNE[c.key] || (TUNE[c.key] = { eng: 0, nitro: 0, neon: 0, spoiler: 0 }); }
+function tuneApply(c) {
+  if (!c || !CARSOWN.includes(c.key)) return; const T = tuneOf(c), base = MODELS[c.key];
+  if (c.md === base) c.md = Object.assign({}, base); c.md.top = base.top * (1 + 0.12 * T.eng); c.md.acc = base.acc * (1 + 0.18 * T.eng);
+  if (T.neon && !c._neon) { const m = new THREE.Mesh(new THREE.PlaneGeometry(base.W * 0.95, base.L * 0.92), new THREE.MeshBasicMaterial({ color: pick([0x36e0d6, 0xff3d8b, 0xa855f7, 0x22c55e]), transparent: true, opacity: 0.75, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; c.mesh.add(m); c._neon = m; }
+  if (T.spoiler && !c._spoil) { const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4 }); const wing = new THREE.Mesh(new THREE.BoxGeometry(base.W * 0.95, 0.06, 0.45), mat); wing.position.set(0, 1.25, -base.L * 0.46); g.add(wing); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 0.12), mat); p.position.set(s * base.W * 0.3, 1.05, -base.L * 0.46); g.add(p); } c.mesh.add(g); c._spoil = g; }
+}
+function tuneOpen() {
+  const c = PLAYER.car, P = uiPanel('tuneBox', 'Car tuning'), body = P.querySelector('.pbody'); body.innerHTML = '';
+  if (!c || !CARSOWN.includes(c.key)) { P.querySelector('.pmsg').textContent = 'Get in a car you own first, then open Tuning from your phone.'; return; }
+  const T = tuneOf(c); P.querySelector('.pmsg').textContent = 'Tuning your ' + MODELS[c.key].name + '. Upgrades stay on this car model.';
+  for (const d of TUNEDEF) { const l = T[d.k], maxed = l >= d.max;
+    body.appendChild(uiRow('<b>' + d.name + (d.max > 1 ? ' ' + l + '/' + d.max : '') + '</b><br><small style="color:#94a3b8">' + d.desc + '</small>', maxed ? 'Installed' : fmt$(d.cost(l)), maxed ? null : 'Buy', () => { const cost = d.cost(l); if (MONEY.v < cost) { P.querySelector('.pmsg').textContent = 'You need ' + fmt$(cost - MONEY.v) + ' more.'; return; } addMoney(-cost, 'Tuning'); T[d.k]++; store.set('tune', TUNE); tuneApply(c); xpAdd(200); tuneOpen(); })); }
+}
+function nosFrame(dt) {
+  const c = PLAYER.car; if (c !== NOS.car) { NOS.car = c; if (c) tuneApply(c); }
+  if (!c || !TUNE[c.key] || !TUNE[c.key].nitro) { if (NOS.ui) NOS.ui.hidden = true; return; }
+  const want = (kd('ShiftLeft') || kd('ShiftRight')) && NOS.charge > 0.05;
+  if (want) { NOS.charge = Math.max(0, NOS.charge - dt / 3); const fx = Math.sin(c.h), fz = Math.cos(c.h), sp = Math.hypot(c.vx, c.vz); if (sp < c.md.top * 1.35) { c.vx += fx * 22 * dt; c.vz += fz * 22 * dt; } if (Math.random() < 0.6) FX.flash(c.x - fx * c.md.L * 0.55, c.y + 0.45, c.z - fz * c.md.L * 0.55); camera.fov = Math.min(camera.fov + dt * 30, 100); }
+  else NOS.charge = Math.min(1, NOS.charge + dt / 8);
+  if (!NOS.ui) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);width:160px;height:8px;background:rgba(255,255,255,.15);border-radius:5px;z-index:4;overflow:hidden'; d.innerHTML = '<i style="display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a18,#ffd166)"></i>'; document.body.appendChild(d); NOS.ui = d; }
+  NOS.ui.hidden = false; NOS.ui.firstChild.style.width = (NOS.charge * 100).toFixed(0) + '%';
+}
+// ---------- phone apps + tick ----------
+APPS.splice(1, 0, { name: 'Business', col: '#22c55e', fn: () => { closePhone(); bizOpen(); } }, { name: 'Tuning', col: '#ff7a18', fn: () => { closePhone(); tuneOpen(); } });
+{ let acc = 0; const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (!GAME.started) return; try { shellFrame(dt); nosFrame(dt); fishWatch(); } catch (e) { if (!SHELLS2.err) { SHELLS2.err = String(e && e.stack || e); console.warn(SHELLS2.err); } }
+  acc += dt; if (acc > 30) { acc = 0; bizTick(); const t = bizTotal(); if (t > 0 && Math.random() < 0.25) toast('💰 Your businesses have ' + fmt$(t) + ' waiting. Phone → Business to collect.', 3); } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { SHELLS2, FBOOK, BIZ, BIZDEF, bizOpen, bizTick, TUNE, tuneOpen, tuneApply, NOS }); }, 1500);
+{ const _pr = progRender; progRender = function (k) { _pr(k); if (k !== 'me') return; const B = $('progBody'); B.insertAdjacentHTML('beforeend', '<div style="display:flex;justify-content:space-between;padding:8px 10px;margin:4px 0;border-radius:10px;background:rgba(255,255,255,.05)"><span>🐚 Golden shells</span><b>' + SHELLS2.found.size + ' / 50</b></div><div style="display:flex;justify-content:space-between;padding:8px 10px;margin:4px 0;border-radius:10px;background:rgba(255,255,255,.05)"><span>📖 Fish book</span><b>' + Object.keys(FBOOK).length + ' / ' + FISH.length + '</b></div><div style="padding:8px 10px;color:#94a3b8;font-size:12px">' + FISH.map(f => (FBOOK[f[0]] ? '✅ ' + f[0] + ' ×' + FBOOK[f[0]] : '❔ ???')).join(' · ') + '</div>'); }; }
 }
 </script>
 </body></html>
