@@ -12467,9 +12467,11 @@ GAME.busted = () => endScene('BUSTED', '#36e0d6', () => { goToJail(); toast('Arr
 // Tap Space with a wall at your shoulder: run along it for up to ~3 s. Tap Space again to kick off.
 const WR = { on: false, t: 0, side: 0, nx: 0, nz: 0, dx: 0, dz: 0, cd: 0, lastSide: 0, told: false, tilt: 0 };
 function wrSolid(x, z, y) { const a = query(x, z, x, z); for (const b of a) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y0 <= y && b.y1 >= y) return true; return false; }
-function wrWall(P, dx, dz, s) { const sx = dz * s, sz = -dx * s, y = P.y + 1.0; // s=+1: wall on the left of travel? (sx,sz) is the probe direction
-  if (!wrSolid(P.x + sx * 1.05, P.z + sz * 1.05, y) || !wrSolid(P.x + sx * 1.05, P.z + sz * 1.05, y + 0.6)) return false;
-  return !wrSolid(P.x + dx * 0.7, P.z + dz * 0.7, y); }
+function wrWall(P, dx, dz, s) { const sx = dz * s, sz = -dx * s, y = P.y + 0.9; // side probe: the wall at your shoulder (s=+1 / -1 picks the side)
+  let hits = 0; for (const hy of [0, 0.35, 0.7]) { let hit = false; for (const off of [0, 0.3]) { const ox = P.x - dx * off, oz = P.z - dz * off;
+    if (wrSolid(ox + sx * 0.9, oz + sz * 0.9, y + hy) || wrSolid(ox + sx * 0.65, oz + sz * 0.65, y + hy) || (typeof rayCast === 'function' && rayCast(ox, y + hy, oz, sx, 0, sz, 1.15, false) < 1.1)) { hit = true; break; } } if (hit) hits++; }
+  if (hits < 2) return false;
+  return !wrSolid(P.x + dx * 0.55, P.z + dz * 0.55, y + 0.2); }
 function wrCan(P) { return !P.ground && !P.swim && !P.car && !P.chute && !P.skate && !(P.down > 0) && !ACT.on && !ANIM.on && !JAIL.active && !(typeof WP !== 'undefined' && WP.ride) && !(typeof GR !== 'undefined' && GR.mode); }
 function wrStop(cd) { WR.on = false; WR.cd = cd == null ? 0.25 : cd; }
 // tap Space with a wall at your shoulder to start (standing, running or in the air), tap Space again to kick off.
@@ -13695,7 +13697,7 @@ function modHairGeo() {
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
     const up = Math.max(0, dy); let r = 0.136 * (1.04 + up * 0.36 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.018 * Math.sin(phi * 23 + dy * 4));
-    const ybot = 1.738 - 0.068 * sm(0.14, 0.45, t) - 0.07 * sm(0.55, 1, t);
+    const ybot = 1.738 - 0.095 * sm(0.14, 0.42, t) - 0.05 * sm(0.6, 1, t);
     const strand = Math.floor((phi + Math.PI) * 9); const jag = (strand % 3 === 0 ? -0.018 : strand % 3 === 1 ? 0.004 : -0.008) * (1 - 0.4 * sm(0.4, 1, t));
     let y = cy + dy * r + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up, x = dx * r, z = dz * r - 0.012;
     if (y < ybot + jag) { const k = 0.97; y = ybot + jag; x = dx * 0.136 * 1.07 * k / Math.max(0.35, Math.sqrt(dx * dx + dz * dz)) * Math.sqrt(dx * dx + dz * dz); z = dz * 0.136 * 1.07 * k - 0.012; if (t < 0.2) z += 0.012; }
@@ -13921,6 +13923,45 @@ function roofDetail() {
 const ROOFX = { done: false };
 { const iv = setInterval(() => { try { if (roofDetail()) clearInterval(iv); } catch (e) { ROOFX.err = String(e.stack); clearInterval(iv); } }, 500); }
 setTimeout(() => { if (window.__coralina) window.__coralina.ROOFX = ROOFX; }, 1700);
+// ================= Baggy pants physics: the pant legs lag, swing and flutter around the legs =================
+const BAGGY = { s: { '-1': { a: 0, v: 0, b: 0, bv: 0, last: 0 }, '1': { a: 0, v: 0, b: 0, bv: 0, last: 0 } }, t: 0 };
+function pantsMeshes(s) { const L = PM && PM.limbs && PM.limbs[s]; if (!L) return []; const out = [];
+  for (const n of ['hip', 'knee']) for (const c of L[n].children) if (c.isMesh && c.material === PM.mats.pants) out.push([c, n]); return out; }
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); if (!PM || !PM.limbs || !(dt > 0)) return;
+  const P = PLAYER, sp = Math.min(12, Math.hypot(P.vx || 0, P.vz || 0)); BAGGY.t += dt; dt = Math.min(dt, 0.05);
+  for (const s of [-1, 1]) { const st = BAGGY.s[s], L = PM.limbs[s], hx = L.hip.rotation.x + L.knee.rotation.x * 0.5;
+    const w = (hx - st.last) / dt; st.last = hx;
+    // spring that trails the leg swing (front/back) and one for side sway
+    st.v += (-st.a * 140 - st.v * 9 - w * 1.6) * dt; st.a = clamp(st.a + st.v * dt, -0.32, 0.32);
+    const fallKick = P.ground ? 0 : clamp(-(P.vy || 0) * 0.02, -0.25, 0.25);
+    st.bv += (-st.b * 110 - st.bv * 7) * dt + (Math.random() - 0.5) * sp * 0.25 * dt * 60 * 0.02; st.b = clamp(st.b + st.bv * dt, -0.15, 0.15);
+    const flut = Math.sin(BAGGY.t * (14 + sp) + s) * 0.012 * sp / 8;
+    for (const [m, n] of pantsMeshes(s)) {
+      if (n === 'knee') { m.rotation.x = st.a * 0.9 + fallKick; m.rotation.z = st.b + flut * s; const pf = 1 + Math.abs(st.v) * 0.004 + flut; m.scale.set(pf, 1, 1 + (pf - 1) * 1.4); }
+      else { m.rotation.x = st.a * 0.35 + fallKick * 0.5; m.rotation.z = st.b * 0.5; }
+    } } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { BAGGY, pm: () => PM }); }, 1500);
+// ================= Aim down sights: hold right click with a gun out to zoom in =================
+const ADS = { held: false, k: 0, base: null, test: false };
+canvas.addEventListener('mousedown', e => { if (e.button === 2) ADS.held = true; });
+addEventListener('mouseup', e => { if (e.button === 2) ADS.held = false; });
+addEventListener('blur', () => { ADS.held = false; });
+function adsGun() { const w = PLAYER.weapon; return (w === 1 || w === 2 || w === 4) && !PLAYER.car && !PHONE.open; }
+{ const _uc = updateCamera; updateCamera = function (dt) {
+  if (ADS.base != null) camera.fov = ADS.base; // let the game's own fov smoothing run on the un-zoomed value
+  _uc(dt); ADS.base = camera.fov;
+  ADS.k = damp(ADS.k, (ADS.held || ADS.test) && adsGun() ? 1 : 0, 14, dt);
+  if (ADS.k > 0.002) { const fp = fpActive();
+    camera.fov = camera.fov * (1 - (fp ? 0.55 : 0.5) * ADS.k);
+    if (!fp) { const P = PLAYER, hx = P.x - Math.cos(CAM.yaw) * 0.45, hz = P.z + Math.sin(CAM.yaw) * 0.45, hy = P.y + 1.62;
+      camera.position.x += (hx - camera.position.x) * 0.35 * ADS.k; camera.position.z += (hz - camera.position.z) * 0.35 * ADS.k; camera.position.y += (hy - camera.position.y) * 0.25 * ADS.k; }
+    camera.updateProjectionMatrix(); }
+  const cr = $('cross'); if (cr) cr.style.transform = ADS.k > 0.05 ? 'translate(-50%,-50%) scale(' + (1 - 0.35 * ADS.k).toFixed(3) + ')' : '';
+}; }
+// steadier, slower look while aiming
+addEventListener('mousemove', e => { if (ADS.k < 0.05 || !GAME.running || PHONE.open || document.pointerLockElement !== canvas) return; const k = SET.sens * 0.45 * ADS.k;
+  CAM.yaw += e.movementX * 0.0026 * k * 0.8; CAM.pitch -= e.movementY * 0.0022 * k * 0.8 * (SET.invert ? -1 : 1); });
+setTimeout(() => { if (window.__coralina) window.__coralina.ADS = ADS; }, 1500);
 }
 </script>
 </body></html>
