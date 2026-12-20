@@ -12464,7 +12464,7 @@ GAME.busted = () => endScene('BUSTED', '#36e0d6', () => { goToJail(); toast('Arr
   if (st >= 5 && prev < 5 && !JAIL.active) { toast('astaghfirullah bro calm down daaaammm 😭', 4.5); GAME.sshake = 0.4; }
   prev = st; }; }
 // ---------- wallrunning ----------
-// Jump next to a wall while running forward (hold W): you run along it for up to ~1.7 s. Space kicks off the wall.
+// Tap Space with a wall at your shoulder: run along it for up to ~3 s. Tap Space again to kick off.
 const WR = { on: false, t: 0, side: 0, nx: 0, nz: 0, dx: 0, dz: 0, cd: 0, lastSide: 0, told: false, tilt: 0 };
 function wrSolid(x, z, y) { const a = query(x, z, x, z); for (const b of a) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y0 <= y && b.y1 >= y) return true; return false; }
 function wrWall(P, dx, dz, s) { const sx = dz * s, sz = -dx * s, y = P.y + 1.0; // s=+1: wall on the left of travel? (sx,sz) is the probe direction
@@ -12472,32 +12472,40 @@ function wrWall(P, dx, dz, s) { const sx = dz * s, sz = -dx * s, y = P.y + 1.0; 
   return !wrSolid(P.x + dx * 0.7, P.z + dz * 0.7, y); }
 function wrCan(P) { return !P.ground && !P.swim && !P.car && !P.chute && !P.skate && !(P.down > 0) && !ACT.on && !ANIM.on && !JAIL.active && !(typeof WP !== 'undefined' && WP.ride) && !(typeof GR !== 'undefined' && GR.mode); }
 function wrStop(cd) { WR.on = false; WR.cd = cd == null ? 0.25 : cd; }
+// tap Space with a wall at your shoulder to start (standing, running or in the air), tap Space again to kick off.
 { const _up = updatePlayer; updatePlayer = function (dt) {
   const P = PLAYER; WR.cd = Math.max(0, WR.cd - dt);
-  const spc = kd('Space') || WR.testSpace, jumpOff = WR.on && (WR.hold ? !spc : tap('Space'));
+  const tp = tap('Space') || WR.testTap; WR.testTap = false;
   _up(dt);
-  if (P.ground && !(spc && !WR.on)) { WR.lastSide = 0; if (WR.on) wrStop(0); return; }
-  const fwd = kd('KeyW') || kd('ArrowUp') || WR.testFwd, sp = Math.hypot(P.vx, P.vz);
+  const sp = Math.hypot(P.vx, P.vz);
   if (WR.on) {
     WR.t += dt;
-    if (jumpOff) { P.vx = WR.dx * Math.max(sp, 8) + WR.nx * 6.5; P.vz = WR.dz * Math.max(sp, 8) + WR.nz * 6.5; P.vy = 7.2; WR.lastSide = WR.side; wrStop(0.2); try { AUDIO.whoosh(); } catch (e) { } return; }
-    if (!wrCan(P) || !fwd || WR.t > (WR.hold ? 2.4 : 1.7) || !wrWall(P, WR.dx, WR.dz, WR.side)) { WR.lastSide = WR.side; wrStop(); return; }
-    const v = Math.max(8.5, sp); P.vx = WR.dx * v - WR.nx * 0.8; P.vz = WR.dz * v - WR.nz * 0.8;
-    P.vy = WR.t < 1.1 ? Math.max(P.vy, 0.6 - WR.t * 0.8) : Math.min(P.vy, -1.5); P.h = Math.atan2(WR.dx, WR.dz);
+    if (tp && WR.t > 0.12) { P.vx = WR.dx * Math.max(sp, 8) + WR.nx * 6.5; P.vz = WR.dz * Math.max(sp, 8) + WR.nz * 6.5; P.vy = 7.6; P.ground = false; WR.lastSide = WR.side; wrStop(0.25); WR.flip = 0.5; try { AUDIO.whoosh(); } catch (e) { } return; }
+    if (!wrCan2(P) || WR.t > 3.2 || !wrWall(P, WR.dx, WR.dz, WR.side)) { WR.lastSide = WR.side; wrStop(); return; }
+    const v = Math.max(9, sp); P.vx = WR.dx * v - WR.nx * 0.8; P.vz = WR.dz * v - WR.nz * 0.8;
+    P.vy = WR.t < 0.35 ? 3.2 : WR.t < 1.6 ? 0.9 - WR.t * 0.6 : -2.2; P.ground = false; P.h = Math.atan2(WR.dx, WR.dz);
     return;
   }
-  // easy start: shoulder on a wall + hold Space + walk forward (even from standing). Old way still works: run and jump along a wall.
-  const easy = spc && fwd;
-  if (WR.cd > 0 || !fwd || (!easy && (!wrCan(P) || sp < 4.2 || P.vy > 6))) return;
-  if (easy && (P.swim || P.car || P.chute || P.skate || P.down > 0 || ACT.on || ANIM.on || JAIL.active)) return;
-  const useFace = easy || sp < 4.2, dx = useFace ? Math.sin(P.h) : P.vx / sp, dz = useFace ? Math.cos(P.h) : P.vz / sp;
+  if (P.ground) WR.lastSide = 0;
+  if (!tp || WR.cd > 0 || !wrCan2(P)) return;
+  const dx = sp > 3 ? P.vx / sp : Math.sin(P.h), dz = sp > 3 ? P.vz / sp : Math.cos(P.h);
   for (const s of [1, -1]) { if (s === WR.lastSide) continue; if (wrWall(P, dx, dz, s)) {
-    WR.on = true; WR.hold = easy; WR.t = 0; WR.side = s; WR.dx = dx; WR.dz = dz; WR.nx = -dz * s; WR.nz = dx * s; P.vy = Math.max(Math.min(P.vy, 4), 2.6); P.ground = false; if (P.y < groundAt(P.x, P.z, P.y + 0.5, 0.4) + 0.3) P.y += 0.3;
-    if (!WR.told) { WR.told = true; toast(easy ? 'wallrun! keep holding space + w · let go of space to kick off' : 'wallrun! keep holding w · space to kick off the wall', 2.5); } try { AUDIO.whoosh(); } catch (e) { } break; } }
+    WR.on = true; WR.t = 0; WR.ph = 0; WR.side = s; WR.dx = dx; WR.dz = dz; WR.nx = -dz * s; WR.nz = dx * s; P.vy = 2.6; P.ground = false; if (P.y < groundAt(P.x, P.z, P.y + 0.5, 0.4) + 0.3) P.y += 0.35;
+    if (!WR.told) { WR.told = true; toast('wallrun! tap space again to kick off', 2.5); } try { AUDIO.whoosh(); } catch (e) { } break; } }
 }; }
+function wrCan2(P) { return !P.swim && !P.car && !P.chute && !P.skate && !(P.down > 0) && !ACT.on && !ANIM.on && !JAIL.active && !(typeof WP !== 'undefined' && WP.ride) && !(typeof GR !== 'undefined' && GR.mode); }
+// its own animation: fast sprint along the wall, wall-side hand dragging on the wall, other arm pumping, body leaning into the wall
 { const _ap = animatePlayer; animatePlayer = function (dt) { const P = PLAYER;
-  if (WR.on) { const g = P.ground, s = P.spd; P.ground = true; P.spd = Math.max(s || 0, 8); _ap(dt); P.ground = g; P.spd = s; } else _ap(dt);
-  WR.tilt = damp(WR.tilt, WR.on ? 0.45 * WR.side : 0, 10, dt); if (Math.abs(WR.tilt) > 0.005) PM.root.rotation.z = WR.tilt; else PM.root.rotation.z = 0;
+  _ap(dt);
+  WR.tilt = damp(WR.tilt, WR.on && !(typeof fpActive === "function" && fpActive()) ? -0.13 * WR.side : 0, 10, dt); PM.root.rotation.z = Math.abs(WR.tilt) > 0.005 ? WR.tilt : 0;
+  WR.flip = Math.max(0, (WR.flip || 0) - dt);
+  if (!WR.on && !(WR.flip > 0)) return;
+  const L = PM.limbs; if (!L) return;
+  if (WR.on) { WR.ph = (WR.ph || 0) + dt * 15; const c = Math.sin(WR.ph), w = WR.side, o = -w;
+    for (const k of [-1, 1]) { const q = k === 1 ? c : -c; L[k].hip.rotation.x = -0.2 + q * 1.0; L[k].hip.rotation.z = 0; L[k].knee.rotation.x = 0.4 + Math.max(0, -q) * 1.4 + Math.max(0, q) * 0.3; }
+    L[w].sh.rotation.x = -0.35 + Math.sin(WR.ph * 0.5) * 0.1; L[w].sh.rotation.z = 1.25 * w; L[w].el.rotation.x = -0.25;
+    L[o].sh.rotation.x = -c * 1.3; L[o].sh.rotation.z = 0.25 * o; L[o].el.rotation.x = -1.5;
+  } else { const k = 1 - WR.flip / 0.5; for (const s of [-1, 1]) { L[s].hip.rotation.x = -1.3 * Math.sin(k * Math.PI); L[s].knee.rotation.x = 2.0 * Math.sin(k * Math.PI); L[s].sh.rotation.x = -2.4 * Math.sin(k * Math.PI); L[s].sh.rotation.z = 0.3 * s; L[s].el.rotation.x = -0.3; } }
 }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WR, jailFine, wrWall }); }, 1500);
 // ================= Multiplayer PvP: guns and punches can kill other players =================
@@ -13678,7 +13686,7 @@ function evfxFrame(dt) {
 }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { evfxFrame(dt); } catch (e) { EVFX.err = String(e.stack).slice(0, 300); } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EVFX, evBannerShow }); }, 1700);
-// ================= Messy mod cut: shaggy textured top, fringe over the forehead, hair over the ears, long sideburns =================
+// ================= Messy mod cut: shaggy textured top, fringe over the forehead, hair over the ears =================
 LOOKOPT.style.splice(1, 0, ['mod', 'Messy mod']);
 function modHairGeo() {
   // one shaggy mop shell: full on top, a fringe down to the eyebrows, covering the ears, long at the nape, jagged strand tips all round
@@ -13686,17 +13694,15 @@ function modHairGeo() {
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
-    let r = 0.136 * (1.03 + Math.max(0, dy) * 0.24 + 0.045 * Math.sin(phi * 9) * Math.sin(dy * 8) + 0.03 * Math.sin(phi * 21 + dy * 6) * Math.max(0.3, dy));
+    const up = Math.max(0, dy); let r = 0.136 * (1.04 + up * 0.36 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.018 * Math.sin(phi * 23 + dy * 4));
     const ybot = 1.738 - 0.068 * sm(0.14, 0.45, t) - 0.07 * sm(0.55, 1, t);
     const strand = Math.floor((phi + Math.PI) * 9); const jag = (strand % 3 === 0 ? -0.018 : strand % 3 === 1 ? 0.004 : -0.008) * (1 - 0.4 * sm(0.4, 1, t));
-    let y = cy + dy * r + Math.max(0, dy) * 0.02, x = dx * r, z = dz * r - 0.012;
+    let y = cy + dy * r + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up, x = dx * r, z = dz * r - 0.012;
     if (y < ybot + jag) { const k = 0.97; y = ybot + jag; x = dx * 0.136 * 1.07 * k / Math.max(0.35, Math.sqrt(dx * dx + dz * dz)) * Math.sqrt(dx * dx + dz * dz); z = dz * 0.136 * 1.07 * k - 0.012; if (t < 0.2) z += 0.012; }
     p.setXYZ(i, x, y, z);
   }
   g.computeVertexNormals();
   const parts = [g];
-  // long sideburns hugging the face
-  for (const sd of [-1, 1]) { const b = new THREE.CylinderGeometry(0.016, 0.008, 0.075, 6); b.scale(0.35, 1, 1); b.rotateZ(sd * 0.1); b.translate(sd * 0.109, 1.64, 0.05); parts.push(b); }
   return mergeGeos(parts);
 }
 { const _cb = custBuild; custBuild = function () { const fresh = PM && CUST.built !== PM; _cb.apply(this, arguments); if ((fresh || !CUST.styles.mod) && PM && PM.body) { const m = new THREE.Mesh(modHairGeo(), PM.mats.hair); m.castShadow = true; PM.body.add(m); CUST.styles.mod = m; m.visible = false; FPV.head = null; FPV.belly = null; FPV.was = null; } }; }
