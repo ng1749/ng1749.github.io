@@ -12554,7 +12554,7 @@ function bwvSet(v) { SET.fp = v; const cb = $('fpmode'); if (cb) cb.checked = v;
 { const _bs = bwStart; bwStart = function () { const was = SET.fp; const r = _bs.apply(this, arguments); if (BW.on && BWV.saved == null) { BWV.saved = !!was; bwvSet(false); } return r; }; }
 { const _be = bwEnd; bwEnd = function () { const r = _be.apply(this, arguments); if (BWV.saved != null) { bwvSet(BWV.saved); BWV.saved = null; } return r; }; }
 // ---------- more clothes ----------
-for (const o of OUTFITS) o.price *= 2000;
+for (const o of OUTFITS) o.price *= 5000;
 OUTFITS.push(
   { name: 'Street hoodie', price: 800, shirt: '#374151', pants: '#111827', shoes: '#f5f5f5', hair: '#151515', skin: '#c68e63', cap: '#ef4444' },
   { name: 'Football kit', price: 1100, shirt: '#2563eb', pants: '#ffffff', shoes: '#111111', hair: '#1b1410', skin: '#8a5636' },
@@ -12565,7 +12565,7 @@ OUTFITS.push(
   { name: 'Black tux', price: 8000, shirt: '#0b0f17', pants: '#0b0f17', shoes: '#0b0f17', hair: '#151515', skin: '#d9a27a', glasses: 1 },
   { name: 'Diamond drip', shine: 'diamond', price: 25000, shirt: '#bfe9ff', pants: '#e0f2fe', shoes: '#ffffff', hair: '#e5e7eb', skin: '#8a5636', cap: '#bfe9ff', glasses: 1 }
 );
-for (let i = OUTFITS.length - 8; i < OUTFITS.length; i++) OUTFITS[i].price *= 2000;
+for (let i = OUTFITS.length - 8; i < OUTFITS.length; i++) OUTFITS[i].price *= 5000;
 { const gb = OUTFITS.find(o => o.name === 'Golden boss'); if (gb) gb.shine = 'gold'; }
 // shiny outfits: diamond sparkles, gold gleams
 const SHINE = { pts: null, t: 0 };
@@ -12584,12 +12584,12 @@ setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 400);
 // ---------- guns ----------
 const GUNS = [
   { id: 'pistol', name: 'Pistol', slot: 1, price: 0, rate: 0.28, dmg: 34, col: 0x1f2937, sc: 1 },
-  { id: 'revolver', name: 'Revolver', slot: 1, price: 1000000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
-  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 3000000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
-  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 12000000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
+  { id: 'revolver', name: 'Revolver', slot: 1, price: 2500000, rate: 0.6, dmg: 60, col: 0xb0b7c3, sc: 1.15 },
+  { id: 'shotgun', name: 'Shotgun', slot: 1, price: 7500000, rate: 0.85, dmg: 26, pellets: 5, col: 0x7c4a22, sc: 1.6 },
+  { id: 'hawk', name: 'Golden Hawk', slot: 1, price: 30000000, rate: 0.42, dmg: 80, col: 0xffc83d, sc: 1.3 },
   { id: 'smg', name: 'SMG', slot: 2, price: 0, rate: 0.09, dmg: 12, col: 0x1f2937, sc: 1 },
-  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 6000000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
-  { id: 'minigun', name: 'Minigun', slot: 2, price: 40000000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
+  { id: 'rifle', name: 'Assault Rifle', slot: 2, price: 15000000, rate: 0.12, dmg: 22, col: 0x4b5a36, sc: 1.35 },
+  { id: 'minigun', name: 'Minigun', slot: 2, price: 100000000, rate: 0.035, dmg: 10, col: 0x9ca3af, sc: 1.8 }
 ];
 const GUN = { own: store.get('gunsOwned', ['pistol', 'smg']), sel: Object.assign({ 1: 'pistol', 2: 'smg' }, store.get('gunSel', {})), fired: false };
 function gunById(id) { return GUNS.find(g => g.id === id); }
@@ -12609,7 +12609,7 @@ function gunApply() {
 { const _uw = updateWeapons; updateWeapons = function (dt) { if (GUN.fired) { GUN.fired = false; fireCd = gunCur(PLAYER.weapon === 2 ? 2 : 1).rate; } return _uw(dt); }; }
 setTimeout(gunApply, 300);
 // ---------- cars ----------
-const CARPRICE = { van: 400000, sedan: 600000, suv: 1600000, rayo: 3000000, marlin: 6000000, brisa: 12000000, vento: 30000000 };
+const CARPRICE = { van: 1000000, sedan: 1500000, suv: 4000000, rayo: 7500000, marlin: 15000000, brisa: 30000000, vento: 75000000 };
 const STARTCAR = 'rayo';
 let CARSOWN = store.get('carsOwned', null);
 if (!Array.isArray(CARSOWN)) { CARSOWN = NEWP ? [STARTCAR] : Object.keys(MODELS); store.set('carsOwned', CARSOWN); }
@@ -12865,6 +12865,7 @@ const BIZDEF = [
   { id: 'dealer', name: '🚗 Coral Motors Dealership', price: 80000000, inc: 2100000 },
   { id: 'tower', name: '🏙️ Coralina Sky Tower', price: 150000000, inc: 4000000 }
 ];
+for (const d of BIZDEF) d.price *= 2.5;
 const BIZ = Object.assign({}, store.get('biz', {})); // id -> { lvl, safe, t }
 function bizInc(d) { const b = BIZ[d.id]; return b ? d.inc * (1 + 0.7 * (b.lvl - 1)) : 0; }
 function bizUpCost(d) { return Math.round(d.price * 0.6 * BIZ[d.id].lvl); }
@@ -12882,10 +12883,10 @@ function bizOpen() {
 // ---------- car tuning ----------
 const TUNE = Object.assign({}, store.get('tune', {})); // model key -> { eng, nitro, neon, spoiler }
 const TUNEDEF = [
-  { k: 'eng', name: '🔧 Engine stage', max: 3, cost: l => [1000000, 3000000, 8000000][l], desc: '+12% top speed and +18% acceleration each stage' },
-  { k: 'nitro', name: '🔥 Nitro (hold Shift)', max: 1, cost: () => 5000000, desc: 'A big boost for 3 seconds, recharges in 8 s' },
-  { k: 'neon', name: '💡 Neon underglow', max: 1, cost: () => 1500000, desc: 'Glowing lights under the car' },
-  { k: 'spoiler', name: '🏁 Racing spoiler', max: 1, cost: () => 800000, desc: 'A big wing on the back' }
+  { k: 'eng', name: '🔧 Engine stage', max: 3, cost: l => [2500000, 7500000, 20000000][l], desc: '+12% top speed and +18% acceleration each stage' },
+  { k: 'nitro', name: '🔥 Nitro (hold Shift)', max: 1, cost: () => 12500000, desc: 'A big boost for 3 seconds, recharges in 8 s' },
+  { k: 'neon', name: '💡 Neon underglow', max: 1, cost: () => 4000000, desc: 'Glowing lights under the car' },
+  { k: 'spoiler', name: '🏁 Racing spoiler', max: 1, cost: () => 2000000, desc: 'A big wing on the back' }
 ];
 const NOS = { charge: 1, t: 0, on: false, car: null };
 function tuneOf(c) { return TUNE[c.key] || (TUNE[c.key] = { eng: 0, nitro: 0, neon: 0, spoiler: 0 }); }
