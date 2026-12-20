@@ -13217,23 +13217,23 @@ const EVT = { next: 0, cur: null, xp2: 0 };
 function evtSpot(minD, maxD) { const P = PLAYER; for (let k = 0; k < 40; k++) { const n = NODES[(Math.random() * NODES.length) | 0], d = Math.hypot(n.x - P.x, n.z - P.z); if (d > minD && d < maxD) return n; } return NODES[(Math.random() * NODES.length) | 0]; }
 function evtStart(kind) {
   const P = PLAYER; kind = kind || pick(['cash', 'cash', 'chest', 'thief', 'stars', 'xp']);
-  if (kind === 'cash') { const n = evtSpot(30, 160); for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, r = 2 + Math.random() * 13; pickAdd('cash', n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, 40000 + ((Math.random() * 110) | 0) * 1000, 100, 'Spilled cash'); }
+  if (kind === 'cash') { const n = evtSpot(30, 160); for (let i = 0; i < 22; i++) { const a = Math.random() * 6.28, r = 2 + Math.random() * 13; pickAdd('cash', n.x + Math.cos(a) * r, n.z + Math.sin(a) * r, 200000 + ((Math.random() * 56) | 0) * 10000, 100, 'Spilled cash'); }
     const bm = pickMesh('beam'); bm.position.set(n.x, 30, n.z); const it = PICK.list[PICK.list.length - 1]; it.beam = bm; f3Toast('💸 An armored truck crashed! Cash is all over the road. Follow the gold beam!', 6); EVT.cur = { kind, t: 100 }; }
-  else if (kind === 'chest') { const x = 268 + Math.random() * 40, z = clamp(P.z + (Math.random() - 0.5) * 300, -240, 240); const it = pickAdd('chest', x, z, 2e6 + ((Math.random() * 6) | 0) * 1e6, 180, 'Treasure chest'); const bm = pickMesh('beam'); bm.position.set(x, 30, z); it.beam = bm; f3Toast('🏴‍☠️ A treasure chest washed up on the beach! Find the gold beam before someone else does.', 6); EVT.cur = { kind, t: 180 }; }
-  else if (kind === 'stars') { for (let i = 0; i < 8; i++) { const n = evtSpot(15, 140); const it = pickAdd('star', n.x + (Math.random() - 0.5) * 20, n.z + (Math.random() - 0.5) * 20, 500000, 150, 'Fallen star'); const bm = pickMesh('beam'); bm.position.set(it.x, 30, it.z); it.beam = bm; } f3Toast('🌠 A meteor shower dropped 8 golden stars around the city! $500K each.', 6); EVT.cur = { kind, t: 150 }; }
+  else if (kind === 'chest') { const x = 268 + Math.random() * 40, z = clamp(P.z + (Math.random() - 0.5) * 300, -240, 240); const it = pickAdd('chest', x, z, 1e7 + ((Math.random() * 26) | 0) * 1e6, 180, 'Treasure chest'); const bm = pickMesh('beam'); bm.position.set(x, 30, z); it.beam = bm; f3Toast('🏴‍☠️ A treasure chest washed up on the beach! Find the gold beam before someone else does.', 6); EVT.cur = { kind, t: 180 }; }
+  else if (kind === 'stars') { for (let i = 0; i < 8; i++) { const n = evtSpot(15, 140); const it = pickAdd('star', n.x + (Math.random() - 0.5) * 20, n.z + (Math.random() - 0.5) * 20, 2500000, 150, 'Fallen star'); const bm = pickMesh('beam'); bm.position.set(it.x, 30, it.z); it.beam = bm; } f3Toast('🌠 A meteor shower dropped 8 golden stars around the city! $2.5M each.', 6); EVT.cur = { kind, t: 150 }; }
   else if (kind === 'xp') { EVT.xp2 = 180; f3Toast('⚡ DOUBLE XP for 3 minutes! Go go go!', 5); EVT.cur = { kind, t: 180 }; }
   else if (kind === 'thief') { const cands = PEDS.filter(p => p.active && !p.fixed && !p.beach && p.state === 'walk' && Math.hypot(p.x - P.x, p.z - P.z) > 25 && Math.hypot(p.x - P.x, p.z - P.z) < 90); if (!cands.length) return evtStart('cash');
     const p = pick(cands); if (p.act) actEnd(p); p.state = 'flee'; p.fleeT = 999; p.thief = true; const mk = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 4), new THREE.MeshBasicMaterial({ color: '#ff3d5a' })); mk.rotation.x = Math.PI; scene.add(mk);
-    EVT.cur = { kind, t: 120, p, mk }; f3Toast('🚨 BOUNTY: A thief just robbed a store! Catch the guy with the red marker for $3,000,000!', 6); }
-  EVT.next = GAME.t + 150 + Math.random() * 120;
+    EVT.cur = { kind, t: 120, p, mk }; f3Toast('🚨 BOUNTY: A thief just robbed a store! Catch the guy with the red marker for $15,000,000!', 6); }
+  EVT.next = GAME.t + 480 + Math.random() * 240;
 }
 function evtFrame(dt) {
-  if (!EVT.next) EVT.next = GAME.t + 60 + Math.random() * 60;
+  if (!EVT.next) EVT.next = GAME.t + 240 + Math.random() * 120;
   if (EVT.xp2 > 0) EVT.xp2 -= dt;
   const e = EVT.cur;
   if (e) { e.t -= dt;
     if (e.kind === 'thief') { const p = e.p, P = PLAYER; if (p.active && p.thief) { e.mk.position.set(p.x, p.y + 2.5 + Math.sin(GAME.t * 5) * 0.1, p.z); e.mk.rotation.y += dt * 3; if (p.state !== 'down') { p.state = 'flee'; p.fleeT = 999; }
-        if (!P.car && Math.hypot(p.x - P.x, p.z - P.z) < 1.8 || p.state === 'down') { p.thief = false; p.state = 'hands'; p.handsT = 3; p.fleeT = 0; payExact(3e6, 'Bounty'); try { xpAdd(150); } catch (er) { } f3Toast('🚔 Caught him! Bounty paid: $3,000,000', 4); try { sayLine(p, 'Okay, okay, I give up!', 'scared'); } catch (er) { } e.t = 0; } }
+        if (!P.car && Math.hypot(p.x - P.x, p.z - P.z) < 1.8 || p.state === 'down') { p.thief = false; p.state = 'hands'; p.handsT = 3; p.fleeT = 0; payExact(1.5e7, 'Bounty'); try { xpAdd(150); } catch (er) { } f3Toast('🚔 Caught him! Bounty paid: $15,000,000', 4); try { sayLine(p, 'Okay, okay, I give up!', 'scared'); } catch (er) { } e.t = 0; } }
       else e.t = 0;
       if (e.t <= 0) { if (p.thief) { p.thief = false; p.fleeT = 3; f3Toast('The thief got away… next time!', 3); } scene.remove(e.mk); } }
     if (e.t <= 0) EVT.cur = null; }
@@ -13285,7 +13285,7 @@ function sraceFrame(dt) {
 const PETS = [{ id: 'pup', name: 'Pup', price: 2.5e6, col: '#c08552' }, { id: 'cat', name: 'Cat', price: 2.5e6, col: '#f59e0b' }, { id: 'husky', name: 'Husky', price: 7.5e6, col: '#e5e7eb' }, { id: 'parrot', name: 'Parrot', price: 1e7, col: '#22c55e' }, { id: 'goldpup', name: 'Golden Pup', price: 5e7, col: '#ffd166' }];
 const PET = { own: store.get('petsOwn', []), cur: store.get('petCur', ''), obj: null, x: 0, y: 0, z: 0, h: 0, ph: 0, find: 0, bark: 0 };
 function petBuild(id) {
-  if (PET.obj) { scene.remove(PET.obj.root); PET.obj = null; } if (!id) return; const d = PETS.find(p => p.id === id); if (!d) return;
+  if (PET.obj) { scene.remove(PET.obj.root); PET.obj = null; } for (const ch of scene.children.slice()) if (ch.userData && ch.userData.pet) scene.remove(ch); if (!id) return; const d = PETS.find(p => p.id === id); if (!d) return;
   const gold = id === 'goldpup', mat = new THREE.MeshStandardMaterial({ color: d.col, roughness: gold ? 0.2 : 0.8, metalness: gold ? 1 : 0, emissive: gold ? '#4a3000' : '#000' }), dark = new THREE.MeshStandardMaterial({ color: '#1a1a1a' });
   const root = new THREE.Group(), o = { root, legs: [], tail: null, wings: [] }, add = (g, m, par) => { const x = new THREE.Mesh(g, m); x.castShadow = true; (par || root).add(x); return x; };
   if (id === 'parrot') {
@@ -13302,10 +13302,10 @@ function petBuild(id) {
     const t = new THREE.Group(); t.position.set(0, 0.38, -0.3); root.add(t); add(new THREE.CylinderGeometry(0.025, 0.015, cat ? 0.34 : 0.22, 6).translate(0, (cat ? 0.17 : 0.11), 0), mat, t); t.rotation.x = cat ? -0.5 : -0.9; o.tail = t;
     root.scale.setScalar(sc);
   }
-  scene.add(root); PET.obj = o; const P = PLAYER; PET.x = P.x - 1; PET.z = P.z - 1; PET.y = P.y;
+  root.userData.pet = 1; scene.add(root); PET.obj = o; const P = PLAYER; PET.x = P.x - 1; PET.z = P.z - 1; PET.y = P.y;
 }
 function petFrame(dt) {
-  const o = PET.obj; if (!o) return; const P = PLAYER, c = P.car, fly = PET.cur === 'parrot';
+  const o = PET.obj; if (!o) return; if (!PET.cur) { petBuild(''); return; } const P = PLAYER, c = P.car, fly = PET.cur === 'parrot';
   o.root.visible = !c; if (c) { PET.x = c.x; PET.z = c.z; PET.y = c.y; return; }
   const tx = P.x - Math.sin(P.h || 0) * 1.3 + Math.cos(P.h || 0) * 0.9, tz = P.z - Math.cos(P.h || 0) * 1.3 - Math.sin(P.h || 0) * 0.9, dx = tx - PET.x, dz = tz - PET.z, d = Math.hypot(dx, dz);
   if (d > 30 || Math.abs(P.y - PET.y) > 6) { PET.x = tx; PET.z = tz; PET.y = P.y; }
@@ -13323,7 +13323,7 @@ function petOpen() {
   const b = uiPanel('petBox', '🐾 Pets'), body = b.querySelector('.pbody'), msg = b.querySelector('.pmsg'); msg.textContent = 'Pets follow you everywhere and sniff out cash every few minutes. Golden Pup finds way more.'; body.innerHTML = '';
   for (const p of PETS) { const own = PET.own.includes(p.id), cur = PET.cur === p.id, lk = { husky: 4, parrot: 6, goldpup: 12 }[p.id] || 0, lv = (typeof PROG !== 'undefined' && PROG.lvl) || 99;
     body.appendChild(uiRow('<b>' + p.name + '</b>' + (cur ? ' <span style="color:#36e0d6">(with you)</span>' : ''), own ? 'Owned' : fmt$(p.price), lv < lk && !own ? '🔒 Level ' + lk : cur ? 'Send home' : own ? 'Take along' : 'Adopt', () => {
-      if (cur) { PET.cur = ''; } else if (own) { PET.cur = p.id; } else { if (MONEY.v < p.price) { msg.textContent = 'Not enough money yet.'; return; } addMoney(-p.price, 'Pet'); PET.own.push(p.id); PET.cur = p.id; store.set('petsOwn', PET.own); }
+      if (cur) { PET.cur = ''; toast('🏠 ' + p.name + ' went home.', 2); } else if (own) { PET.cur = p.id; } else { if (MONEY.v < p.price) { msg.textContent = 'Not enough money yet.'; return; } addMoney(-p.price, 'Pet'); PET.own.push(p.id); PET.cur = p.id; store.set('petsOwn', PET.own); }
       store.set('petCur', PET.cur); petBuild(PET.cur); PET.find = 60; petOpen(); }, lv < lk && !own)); }
 }
 APPS.splice(2, 0, { name: 'Lucky Spin', col: '#ffd166', fn: () => { closePhone(); spinOpen(); } }, { name: 'Street Races', col: '#36e0d6', fn: () => { closePhone(); sraceOpen(); } }, { name: 'Pets', col: '#f97316', fn: () => { closePhone(); petOpen(); } });
@@ -13399,7 +13399,7 @@ function gunModel(id) {
   for (const k in parts) if (k[0] !== '_') put(GM[k], parts[k]);
   grp.userData.spin = parts._spin || null; return grp;
 }
-const GUNSC = { pistol: 1, revolver: 1.05, shotgun: 1, hawk: 1.12, smg: 1.05, rifle: 1, minigun: 1 };
+const GUNSC = { pistol: 1, revolver: 1.05, shotgun: 1, hawk: 1.12, smg: 1.05, rifle: 1, minigun: 0.62 };
 // swap the old box guns for detailed ones on every person (you, cops, crowds, friends)
 function gunDetail(H) {
   if (!H || !H.pistol || H.gunsX) return; H.gunsX = {};
@@ -13428,9 +13428,9 @@ OUTFITS.push({ name: 'Classic thobe', price: 1.25e7, shirt: '#ffffff', pants: '#
 const THB = { built: null };
 function shmTex(kind) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 128, 128);
-  if (kind === 'red') { x.fillStyle = '#c1121f'; for (let i = 0; i < 128; i += 16) for (let j = 0; j < 128; j += 16) { x.fillRect(i, j, 8, 8); x.fillRect(i + 9, j + 9, 3, 3); } for (let i = 0; i < 128; i += 16) { x.fillRect(i + 3, 0, 2, 128); x.fillRect(0, i + 3, 128, 2); } }
+  if (kind === 'red') { x.fillStyle = '#b0101c'; for (let i = 0; i < 128; i += 32) for (let j = 0; j < 128; j += 32) { x.fillRect(i, j, 16, 16); x.fillRect(i + 16, j + 16, 16, 16); } x.fillStyle = 'rgba(176,16,28,.45)'; for (let i = 0; i < 128; i += 32) { x.fillRect(i + 6, 0, 4, 128); x.fillRect(0, i + 6, 128, 4); } }
   else { x.fillStyle = '#eef0f3'; for (let i = 0; i < 128; i += 4) x.fillRect(0, i, 128, 1); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.4, 1.4); t.anisotropy = 4; return t;
 }
 function thobeBuild() {
   if (!PM || !PM.body || THB.built === PM) return; THB.built = PM; const B = PM.body, add = (g, m, par) => { const o = new THREE.Mesh(g, m); o.castShadow = true; (par || B).add(o); return o; };
@@ -13438,8 +13438,8 @@ function thobeBuild() {
   THB.top = add(up, PM.mats.shirt); THB.top.material = PM.mats.shirt;
   THB.placket = add(mergeGeos([gB(-0.012, 1.25, 0.138, 0.012, 1.53, 0.146), ...[0, 1, 2].map(i => new THREE.SphereGeometry(0.006, 6, 6).translate(0, 1.32 + i * 0.07, 0.148))]), new THREE.MeshStandardMaterial({ color: '#d8d8d8', roughness: 0.5 }));
   THB.collar = add(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 14, 1, true).translate(0, 1.55, 0), PM.mats.shirt);
-  const pv = new THREE.Group(); pv.position.set(0, 1.0, 0); B.add(pv); const sk = new THREE.LatheGeometry([[0.2, 0.0], [0.215, -0.2], [0.24, -0.5], [0.265, -0.8], [0.275, -0.9]].map(([r, y]) => new THREE.Vector2(r, y)), 18, 0, Math.PI * 2); sk.scale(1, 1, 0.78);
-  const skm = new THREE.Mesh(sk, PM.mats.shirt); skm.castShadow = true; pv.add(skm); THB.skirt = pv; THB.swing = { g: pv, k: 60, c: 6, gain: 0.012, max: 0.22, ax: 0, az: 0, vx: 0, vz: 0, base: 0, hem: true, on: () => !!(OUTFITS[PLAYER.outfit] || {}).thobe }; if (CUST.swing) CUST.swing.push(THB.swing);
+  const pv = new THREE.Group(); pv.position.set(0, 1.0, 0); B.add(pv); const sk = new THREE.LatheGeometry([[0.2, 0.0], [0.205, -0.2], [0.214, -0.5], [0.224, -0.8], [0.228, -0.9]].map(([r, y]) => new THREE.Vector2(r, y)), 18, 0, Math.PI * 2); sk.scale(1, 1, 0.78);
+  const skm = new THREE.Mesh(sk, PM.mats.shirt); skm.castShadow = true; pv.add(skm); THB.skirt = pv; THB.swing = { g: pv, k: 60, c: 7, gain: 0.006, max: 0.12, ax: 0, az: 0, vx: 0, vz: 0, base: 0, on: () => !!(OUTFITS[PLAYER.outfit] || {}).thobe }; if (CUST.swing) CUST.swing.push(THB.swing);
   // bisht: open black cloak with gold trim
   const bm = new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.75, side: THREE.DoubleSide }), gm = GM.gold;
   const bg = new THREE.LatheGeometry([[0.13, 1.54], [0.21, 1.47], [0.235, 1.3], [0.25, 1.0], [0.29, 0.5], [0.3, 0.2]].map(([r, y]) => new THREE.Vector2(r, y)), 20, Math.PI * 0.62, Math.PI * 1.76); bg.scale(1, 1, 0.8);
@@ -13460,6 +13460,7 @@ function thobeVis() {
   if (!PM || !PM.body) return; thobeBuild(); const o = OUTFITS[PLAYER.outfit] || {}, on = !!o.thobe, fp = typeof fpActive === 'function' && fpActive();
   THB.top.visible = THB.placket.visible = THB.collar.visible = THB.skirt.visible = on; THB.bisht.visible = THB.trim.visible = on && !!o.bisht;
   THB.shm.visible = THB.agal.visible = on && !fp; THB.back.visible = on && !fp; { const t = o.shm === 'white' ? THB.texW : THB.texR; if (THB.cloth.map !== t) { THB.cloth.map = t; THB.cloth.needsUpdate = true; } }
+  if (!THB.belt) THB.belt = PM.body.children.find(m => m.isMesh && m.material === PM.mats.shoes && m.parent === PM.body) || null; if (THB.belt) THB.belt.visible = !on;
   if (CUST.acc && CUST.acc.hem) CUST.acc.hem.visible = !on && !(fp && SET.fpBelly === 'hide');
   if (on) { PM.cap.visible = false; for (const k in CUST.styles) CUST.styles[k].visible = false; if (CUST.hairBack) CUST.hairBack.visible = false; if (CUST.acc.headphones) CUST.acc.headphones.visible = false; }
 }
@@ -13634,11 +13635,11 @@ EVFX.banner = document.createElement('div'); EVFX.banner.id = 'evBanner'; docume
 EVFX.flash = document.createElement('div'); EVFX.flash.id = 'evFlash'; document.body.appendChild(EVFX.flash);
 EVFX.track = document.createElement('div'); EVFX.track.id = 'evTrack'; EVFX.track.hidden = true; document.body.appendChild(EVFX.track);
 const EVSTYLE = {
-  cash: { i: '💸', t: 'ARMORED TRUCK CRASH!', s: 'Cash is all over the road. Grab it before it blows away!', r: 'Up to $3,300,000', g: 'linear-gradient(135deg,#15803d,#22c55e 55%,#a3e635)', c: '#22c55e' },
-  chest: { i: '🏴‍☠️', t: 'TREASURE WASHED UP!', s: 'A pirate chest landed on the beach. Find it first!', r: '$2M to $7M', g: 'linear-gradient(135deg,#92400e,#d97706 55%,#fcd34d)', c: '#f59e0b' },
-  stars: { i: '🌠', t: 'METEOR SHOWER!', s: '8 golden stars just fell on the city. Collect them all!', r: '$500,000 each', g: 'linear-gradient(135deg,#1e1b4b,#6d28d9 55%,#f472b6)', c: '#a855f7' },
+  cash: { i: '💸', t: 'ARMORED TRUCK CRASH!', s: 'Cash is all over the road. Grab it before it blows away!', r: 'Up to $15,000,000', g: 'linear-gradient(135deg,#15803d,#22c55e 55%,#a3e635)', c: '#22c55e' },
+  chest: { i: '🏴‍☠️', t: 'TREASURE WASHED UP!', s: 'A pirate chest landed on the beach. Find it first!', r: '$10M to $35M', g: 'linear-gradient(135deg,#92400e,#d97706 55%,#fcd34d)', c: '#f59e0b' },
+  stars: { i: '🌠', t: 'METEOR SHOWER!', s: '8 golden stars just fell on the city. Collect them all!', r: '$2,500,000 each', g: 'linear-gradient(135deg,#1e1b4b,#6d28d9 55%,#f472b6)', c: '#a855f7' },
   xp: { i: '⚡', t: 'DOUBLE XP!', s: 'Everything gives twice the XP for 3 minutes. GO GO GO!', r: '2× XP · 3:00', g: 'linear-gradient(135deg,#0369a1,#06b6d4 55%,#67e8f9)', c: '#06b6d4' },
-  thief: { i: '🚨', t: 'BOUNTY: CATCH THE THIEF!', s: 'He just robbed a store. Follow the red marker and tackle him!', r: '$3,000,000 reward', g: 'linear-gradient(135deg,#7f1d1d,#dc2626 55%,#fb7185)', c: '#ef4444' },
+  thief: { i: '🚨', t: 'BOUNTY: CATCH THE THIEF!', s: 'He just robbed a store. Follow the red marker and tackle him!', r: '$15,000,000 reward', g: 'linear-gradient(135deg,#7f1d1d,#dc2626 55%,#fb7185)', c: '#ef4444' },
 };
 function evBannerShow(k) {
   const S = EVSTYLE[k]; if (!S) return; const b = EVFX.banner;
@@ -13674,6 +13675,72 @@ function evfxFrame(dt) {
 }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { evfxFrame(dt); } catch (e) { EVFX.err = String(e.stack).slice(0, 300); } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EVFX, evBannerShow }); }, 1700);
+// ================= Messy mod cut: shaggy textured top, fringe over the forehead, hair over the ears, long sideburns =================
+LOOKOPT.style.splice(1, 0, ['mod', 'Messy mod']);
+function modHairGeo() {
+  let s = 77; const rn = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; const g = [];
+  // full volume cap: top dome + sides and back that come down over the ears, open at the face
+  { const d = new THREE.SphereGeometry(0.143, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5); d.scale(1.02, 1.05, 1.04); d.translate(0, 1.702, -0.012); g.push(d); }
+  { const d = new THREE.SphereGeometry(0.142, 20, 8, Math.PI / 2 + 0.95, Math.PI * 2 - 1.9, Math.PI * 0.5, Math.PI * 0.2); d.scale(1.03, 1.15, 1.05); d.translate(0, 1.702, -0.012); g.push(d); }
+  // messy textured top: chunky tufts pointing every which way
+  for (let i = 0; i < 30; i++) { const a = i * 2.399 + rn() * 0.5, r = Math.sqrt((i + 0.5) / 30) * 0.12, c = new THREE.ConeGeometry(0.03 + rn() * 0.012, 0.07 + rn() * 0.05, 5);
+    c.rotateX(-0.6 - r * 6 + (rn() - 0.5) * 0.6); c.rotateZ((rn() - 0.5) * 0.7); c.rotateY(a + Math.PI); c.translate(Math.sin(a) * r, 1.83 - r * r * 4.5 + rn() * 0.012, Math.cos(a) * r - 0.02); g.push(c); }
+  // the fringe: strands swept down over the forehead, uneven lengths
+  for (let i = 0; i < 11; i++) { const x = -0.1 + i * 0.02 + (rn() - 0.5) * 0.008, len = 0.07 + rn() * 0.045, c = new THREE.ConeGeometry(0.017 + rn() * 0.006, len, 4);
+    c.rotateX(Math.PI - 0.35 - rn() * 0.25); c.rotateZ((x * 3) + (rn() - 0.5) * 0.4); c.translate(x, 1.765 - len * 0.45, 0.118 - Math.abs(x) * 0.25); g.push(c); }
+  // hair falling over the ears + long sideburns
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < 6; i++) { const z = 0.04 - i * 0.028, len = 0.09 + rn() * 0.04, c = new THREE.ConeGeometry(0.02, len, 4); c.rotateX(Math.PI); c.rotateZ(-sd * 0.15); c.translate(sd * (0.14 + rn() * 0.006), 1.69 - len * 0.4, z); g.push(c); }
+    g.push(boxGeo(-0.009, 1.575, 0.028, 0.009, 1.68, 0.07).translate(sd * 0.124, 0, 0), new THREE.ConeGeometry(0.012, 0.03, 4).rotateX(Math.PI).translate(sd * 0.124, 1.565, 0.05));
+  }
+  // messy back: layered tufts flicking out at the nape
+  for (let i = 0; i < 9; i++) { const x = -0.1 + i * 0.025, c = new THREE.ConeGeometry(0.022, 0.09 + rn() * 0.04, 4); c.rotateX(Math.PI + 0.35); c.translate(x, 1.62, -0.125 + Math.abs(x) * 0.25); g.push(c); }
+  return mergeGeos(g);
+}
+{ const _cb = custBuild; custBuild = function () { const fresh = PM && CUST.built !== PM; _cb.apply(this, arguments); if ((fresh || !CUST.styles.mod) && PM && PM.body) { const m = new THREE.Mesh(modHairGeo(), PM.mats.hair); m.castShadow = true; PM.body.add(m); CUST.styles.mod = m; m.visible = false; FPV.head = null; FPV.belly = null; FPV.was = null; } }; }
+// the mod cut sits under a cap fine, but hide the fringe/side tufts when the cap is on (the cap covers it)
+setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 900);
+// the customizer camera: the game is paused while the panel is open, so aim the camera from our own frame loop
+(function custCam() { requestAnimationFrame(custCam); if (!CUST.view || !PM || !PM.root || PLAYER.car) return; const P = PLAYER, h = P.h || 0;
+  camera.position.set(P.x + Math.sin(h) * 2.3 - Math.cos(h) * 0.8, P.y + 1.5, P.z + Math.cos(h) * 2.3 + Math.sin(h) * 0.8); camera.lookAt(P.x - Math.cos(h) * 0.5, P.y + 1.1, P.z + Math.sin(h) * 0.5); camera.updateMatrixWorld(); })();
+// ================= Water bucket clutch (Q right before you hit the ground) + every top message in lowercase =================
+{ const _t = toast; toast = function (msg, secs) { return _t.call(this, typeof msg === 'string' ? msg.toLowerCase() : msg, secs); }; }
+const WB = { armed: false, t: 0, mesh: null, splash: [], cd: 0 };
+function wbMesh() {
+  if (WB.mesh && WB.mesh.parent) return WB.mesh;
+  const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: '#9aa3ad', metalness: 0.85, roughness: 0.3 }), water = new THREE.MeshStandardMaterial({ color: '#3b82f6', transparent: true, opacity: 0.85, roughness: 0.05, emissive: '#0b2a66' });
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.2, 16, 1, true), metal); b.material.side = THREE.DoubleSide; g.add(b);
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(0.085, 16).rotateX(Math.PI / 2).translate(0, -0.1, 0), metal));
+  g.add(new THREE.Mesh(new THREE.CircleGeometry(0.1, 16).rotateX(-Math.PI / 2).translate(0, 0.07, 0), water));
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.006, 6, 18, Math.PI).translate(0, 0.1, 0), metal));
+  g.position.set(0, -0.36, 0.05); g.visible = false; PM.limbs[-1].el.add(g); WB.mesh = g; return g;
+}
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyQ' || e.repeat || !GAME.running || isTyping() || WB.cd > 0) return; const P = PLAYER;
+  if (P.car || P.swim || P.ground || P.chute || P.vy > -9) return;
+  const h = P.y - groundAt(P.x, P.z, P.y, 0.5); if (h > 9 || h < 0.05) return;
+  WB.armed = true; WB.t = 0.9; WB.cd = 1.2; const m = wbMesh(); m.visible = true; m.rotation.x = 0; try { AUDIO.whoosh(); } catch (er) { }
+});
+function wbSplash(x, y, z) {
+  const ring = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#60a5fa', transparent: true, opacity: 0.75, roughness: 0.05, metalness: 0.2, emissive: '#0b3a8a', depthWrite: false }));
+  ring.position.set(x, y + 0.03, z); ring.scale.setScalar(0.3); scene.add(ring);
+  const n = 40, pos = new Float32Array(n * 3), vel = []; for (let i = 0; i < n; i++) { pos[i * 3] = x; pos[i * 3 + 1] = y + 0.1; pos[i * 3 + 2] = z; const a = Math.random() * 6.28, s = 1.5 + Math.random() * 3; vel.push([Math.cos(a) * s, 3 + Math.random() * 4, Math.sin(a) * s]); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#bfdbfe', size: 0.14, transparent: true, opacity: 0.95, depthWrite: false })); pts.frustumCulled = false; scene.add(pts);
+  WB.splash.push({ ring, pts, vel, t: 0 }); try { sfxNoise(0.5, 1200, 'lowpass', 0.25, 300); sfxNoise(0.25, 3000, 'bandpass', 0.08, 900, 1, 0.05); } catch (er) { }
+}
+{ const _up = updatePlayer; updatePlayer = function (dt) {
+  const P = PLAYER;
+  if (WB.armed && !P.ground) { const h = P.y - groundAt(P.x, P.z, P.y, 0.5); if (h < 1.4 && P.vy < -4) { P.vy = -3.5; WB.armed = false; WB.saved = true; wbSplash(P.x, P.y - h, P.z); } }
+  const r = _up.apply(this, arguments);
+  if (WB.saved && P.ground) { WB.saved = false; P.health = Math.max(P.health, 1); toast('bro ts isnt minecraft 😭', 3.5); GAME.sshake = 0.15; }
+  return r; }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); WB.cd = Math.max(0, WB.cd - dt);
+  if (WB.mesh && WB.mesh.visible) { WB.t -= dt; const L = PM.limbs[-1]; L.sh.rotation.x = -1.3; WB.mesh.rotation.x = WB.armed ? 0 : Math.min(2.2, WB.mesh.rotation.x + dt * 9); if (WB.t <= 0 && !WB.armed) WB.mesh.visible = false; if (PLAYER.ground && !WB.saved && WB.t < 0.5) WB.mesh.visible = false; }
+  for (let i = WB.splash.length - 1; i >= 0; i--) { const s = WB.splash[i]; s.t += dt; s.ring.scale.setScalar(0.3 + s.t * 3.2); s.ring.material.opacity = Math.max(0, 0.75 - s.t * 0.45);
+    const a = s.pts.geometry.attributes.position.array; for (let k = 0; k < s.vel.length; k++) { const v = s.vel[k]; v[1] -= 15 * dt; a[k * 3] += v[0] * dt; a[k * 3 + 1] = Math.max(s.ring.position.y, a[k * 3 + 1] + v[1] * dt); a[k * 3 + 2] += v[2] * dt; } s.pts.geometry.attributes.position.needsUpdate = true; s.pts.material.opacity = Math.max(0, 0.95 - s.t * 0.6);
+    if (s.t > 1.8) { scene.remove(s.ring); scene.remove(s.pts); WB.splash.splice(i, 1); } } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WB }); }, 1700);
 }
 </script>
 </body></html>
