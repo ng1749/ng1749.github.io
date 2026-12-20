@@ -12482,10 +12482,10 @@ function wrStop(cd) { WR.on = false; WR.cd = cd == null ? 0.25 : cd; }
   const sp = Math.hypot(P.vx, P.vz);
   if (WR.on) {
     WR.t += dt;
-    if (tp && WR.t > 0.12) { P.vx = WR.dx * Math.max(sp, 8) + WR.nx * 6.5; P.vz = WR.dz * Math.max(sp, 8) + WR.nz * 6.5; P.vy = 7.6; P.ground = false; WR.lastSide = WR.side; wrStop(0.25); WR.flip = 0.5; try { AUDIO.whoosh(); } catch (e) { } return; }
-    if (!wrCan2(P) || WR.t > 3.2 || !wrWall(P, WR.dx, WR.dz, WR.side)) { WR.lastSide = WR.side; wrStop(); return; }
+    if (tp && WR.t > 0.12) { P.vx = WR.dx * Math.max(sp, 8) + WR.nx * 6.5; P.vz = WR.dz * Math.max(sp, 8) + WR.nz * 6.5; P.vy = 7.6; P.ground = false; WR.lastSide = WR.side; wrStop(0.25); try { AUDIO.whoosh(); } catch (e) { } return; }
+    if (!wrCan2(P) || WR.t > 1.5 || !wrWall(P, WR.dx, WR.dz, WR.side)) { WR.lastSide = WR.side; wrStop(); return; }
     const v = Math.max(9, sp); P.vx = WR.dx * v - WR.nx * 0.8; P.vz = WR.dz * v - WR.nz * 0.8;
-    P.vy = WR.t < 0.35 ? 3.2 : WR.t < 1.6 ? 0.9 - WR.t * 0.6 : -2.2; P.ground = false; P.h = Math.atan2(WR.dx, WR.dz);
+    P.vy = WR.t < 0.35 ? 3.2 : WR.t < 0.9 ? 0.9 - WR.t * 0.8 : -2.6; P.ground = false; P.h = Math.atan2(WR.dx, WR.dz);
     return;
   }
   if (P.ground) WR.lastSide = 0;
@@ -13692,12 +13692,12 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EVF
 LOOKOPT.style.splice(1, 0, ['mod', 'Messy mod']);
 function modHairGeo() {
   // one shaggy mop shell: full on top, a fringe down to the eyebrows, covering the ears, long at the nape, jagged strand tips all round
-  const g = new THREE.SphereGeometry(0.136, 56, 26, 0, Math.PI * 2, 0, Math.PI * 0.8), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
+  const g = new THREE.SphereGeometry(0.136, 56, 30, 0, Math.PI * 2, 0, Math.PI * 0.94), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
     const up = Math.max(0, dy); let r = 0.136 * (1.04 + up * 0.36 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.018 * Math.sin(phi * 23 + dy * 4));
-    const ybot = 1.738 - 0.095 * sm(0.14, 0.42, t) - 0.05 * sm(0.6, 1, t);
+    const ybot = 1.738 - 0.155 * sm(0.13, 0.4, t) - 0.03 * sm(0.6, 1, t);
     const strand = Math.floor((phi + Math.PI) * 9); const jag = (strand % 3 === 0 ? -0.018 : strand % 3 === 1 ? 0.004 : -0.008) * (1 - 0.4 * sm(0.4, 1, t));
     let y = cy + dy * r + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up, x = dx * r, z = dz * r - 0.012;
     if (y < ybot + jag) { const k = 0.97; y = ybot + jag; x = dx * 0.136 * 1.07 * k / Math.max(0.35, Math.sqrt(dx * dx + dz * dz)) * Math.sqrt(dx * dx + dz * dz); z = dz * 0.136 * 1.07 * k - 0.012; if (t < 0.2) z += 0.012; }
@@ -13932,12 +13932,12 @@ function pantsMeshes(s) { const L = PM && PM.limbs && PM.limbs[s]; if (!L) retur
   for (const s of [-1, 1]) { const st = BAGGY.s[s], L = PM.limbs[s], hx = L.hip.rotation.x + L.knee.rotation.x * 0.5;
     const w = (hx - st.last) / dt; st.last = hx;
     // spring that trails the leg swing (front/back) and one for side sway
-    st.v += (-st.a * 140 - st.v * 9 - w * 1.6) * dt; st.a = clamp(st.a + st.v * dt, -0.32, 0.32);
+    st.v += (-st.a * 90 - st.v * 6 - w * 4.5) * dt; st.a = clamp(st.a + st.v * dt, -0.5, 0.5);
     const fallKick = P.ground ? 0 : clamp(-(P.vy || 0) * 0.02, -0.25, 0.25);
-    st.bv += (-st.b * 110 - st.bv * 7) * dt + (Math.random() - 0.5) * sp * 0.25 * dt * 60 * 0.02; st.b = clamp(st.b + st.bv * dt, -0.15, 0.15);
-    const flut = Math.sin(BAGGY.t * (14 + sp) + s) * 0.012 * sp / 8;
+    st.bv += (-st.b * 80 - st.bv * 5) * dt + (Math.random() - 0.5) * sp * 0.6 * dt * 6; st.b = clamp(st.b + st.bv * dt, -0.22, 0.22);
+    const flut = Math.sin(BAGGY.t * (14 + sp) + s) * 0.035 * sp / 8;
     for (const [m, n] of pantsMeshes(s)) {
-      if (n === 'knee') { m.rotation.x = st.a * 0.9 + fallKick; m.rotation.z = st.b + flut * s; const pf = 1 + Math.abs(st.v) * 0.004 + flut; m.scale.set(pf, 1, 1 + (pf - 1) * 1.4); }
+      if (n === 'knee') { m.rotation.x = st.a + fallKick * 1.6; m.rotation.z = st.b + flut * s; const pf = 1 + Math.min(0.18, Math.abs(st.v) * 0.012) + Math.abs(flut); m.scale.set(pf, 1, 1 + (pf - 1) * 1.4); }
       else { m.rotation.x = st.a * 0.35 + fallKick * 0.5; m.rotation.z = st.b * 0.5; }
     } } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { BAGGY, pm: () => PM }); }, 1500);
