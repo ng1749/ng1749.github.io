@@ -14989,6 +14989,143 @@ function clCabBuild() {
 }
 { const _bj = buildJobs; buildJobs = function () { _bj(); clCabBuild(); }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { CL, clOpen, clClose, clLevel }); }, 1700);
+// ================= MONSTER EDGE: a 3D escape game, the sixth machine in the Mega Arcade (free-standing, middle of the floor) =================
+// You wake up at the edge of the monster world. Dodge the monsters, use your ONE mega slide wisely, and reach the portal within 5 minutes.
+const ME = { open: false, raf: 0, best: store.get('meBest', 0), wins: store.get('meWins', 0) };
+function meUI() {
+  if (ME.el) return; const el = document.createElement('div'); el.id = 'meBox'; el.hidden = true; el.style.cssText = 'position:fixed;inset:0;z-index:80;background:#000;user-select:none;font-family:Inter,system-ui,sans-serif';
+  el.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>' +
+    '<div style="position:absolute;top:10px;left:0;right:0;display:flex;justify-content:center;pointer-events:none"><div style="display:flex;gap:14px;align-items:center;background:rgba(20,0,30,.6);padding:6px 14px;border-radius:14px;color:#fff;font:800 16px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000">' +
+    '<span id="meTime"></span><span id="meDist"></span><span id="meSlide"></span><span id="meNear"></span></div></div>' +
+    '<div id="meArrow" style="position:absolute;top:58px;left:50%;width:0;height:0;margin-left:-14px;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:30px solid #c084fc;filter:drop-shadow(0 0 6px #a855f7);pointer-events:none"></div>' +
+    '<div id="meVig" style="position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 40px rgba(220,0,0,0);transition:box-shadow .2s"></div>' +
+    '<div style="position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#e9d5ff;font:700 14px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none">WASD move · mouse look (click to lock) · Shift sprint · Space jump · <b>E = MEGA SLIDE (only once!)</b> · Esc exit</div>' +
+    '<button class="btn" id="meEx" style="position:absolute;top:10px;right:12px">Exit ✕</button>' +
+    '<div id="mePop" hidden style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(10,0,20,.7);color:#fff;text-align:center"></div>';
+  document.body.appendChild(el); ME.el = el; ME.cv = el.querySelector('canvas'); ME.pop = el.querySelector('#mePop'); el.querySelector('#meEx').onclick = () => meClose();
+  ME.keys = {}; addEventListener('keydown', e => { if (!ME.open) return; e.stopImmediatePropagation(); if (e.code === 'Escape') { meClose(); return; } ME.keys[e.code] = true; if (e.code === 'KeyE') meSlide(); if (e.code === 'Space') { meJump(); e.preventDefault(); } }, true);
+  addEventListener('keyup', e => { if (!ME.open) return; e.stopImmediatePropagation(); ME.keys[e.code] = false; }, true);
+  ME.cv.addEventListener('click', () => { if (ME.S && !ME.S.over) try { ME.cv.requestPointerLock(); } catch (e) { } });
+  addEventListener('mousemove', e => { if (!ME.open || document.pointerLockElement !== ME.cv) return; ME.yaw -= e.movementX * 0.0026; ME.pitch = clamp(ME.pitch - e.movementY * 0.002, -0.6, 0.5); });
+  // touch / drag fallback: drag to look
+  let drag = null; ME.cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') drag = { x: e.clientX, y: e.clientY }; });
+  ME.cv.addEventListener('pointermove', e => { if (!drag) return; ME.yaw -= (e.clientX - drag.x) * 0.005; ME.pitch = clamp(ME.pitch - (e.clientY - drag.y) * 0.004, -0.6, 0.5); drag = { x: e.clientX, y: e.clientY }; }); addEventListener('pointerup', () => drag = null);
+  try { ME.r = new THREE.WebGLRenderer({ canvas: ME.cv, antialias: true }); ME.r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); ME.r.outputColorSpace = THREE.SRGBColorSpace; ME.r.shadowMap.enabled = true; } catch (e) { ME.r = null; }
+}
+function meRand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function meWorld() {
+  const sc = new THREE.Scene(), S = ME.S, r = meRand(1 + Math.floor(Math.random() * 1e6)); sc.background = new THREE.Color(0x1a0612); sc.fog = new THREE.FogExp2(0x2a0a1c, 0.022);
+  sc.add(new THREE.HemisphereLight(0x8a4a7a, 0x200a10, 0.9)); const moon = new THREE.DirectionalLight(0xff9a8a, 1.3); moon.position.set(-40, 60, 20); sc.add(moon);
+  // cracked dark ground with glowing veins
+  const gT = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#2a1a1f'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1500; i++) { g.fillStyle = 'rgba(' + (40 + Math.random() * 40) + ',20,30,' + Math.random() * 0.5 + ')'; g.fillRect(Math.random() * 256, Math.random() * 256, 4, 4); }
+    g.strokeStyle = 'rgba(255,60,20,.55)'; g.lineWidth = 2; for (let i = 0; i < 14; i++) { g.beginPath(); let x = Math.random() * 256, y = Math.random() * 256; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 60; y += (Math.random() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ map: gT, roughness: 0.95, emissive: 0x220500, emissiveMap: gT, emissiveIntensity: 0.6 })); ground.rotation.x = -Math.PI / 2; sc.add(ground);
+  // the edge of the world: a cliff wall behind the start
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(700, 60, 4), new THREE.MeshStandardMaterial({ color: 0x120408, roughness: 1, emissive: 0x300000, emissiveIntensity: 0.4 })); edge.position.set(0, 20, 12); sc.add(edge);
+  // rocks + dead trees + lava pools (rocks and trees block you)
+  S.obs = []; const rockM = new THREE.MeshStandardMaterial({ color: 0x3b2a33, roughness: 0.95, flatShading: true }), treeM = new THREE.MeshStandardMaterial({ color: 0x1c1013, roughness: 1 }), lavaM = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
+  for (let i = 0; i < 260; i++) { const x = (r() - 0.5) * 320, z = -r() * 340 + 6; if (Math.hypot(x, z) < 8 || Math.hypot(x - S.px, z - S.pz) < 10) continue; const k = r();
+    if (k < 0.55) { const s = 0.8 + r() * 3.2, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockM); m.position.set(x, s * 0.5, z); m.rotation.set(r() * 3, r() * 3, r() * 3); m.scale.y = 0.7 + r() * 0.6; sc.add(m); S.obs.push({ x, z, r: s * 0.95 }); }
+    else if (k < 0.85) { const g = new THREE.Group(), h = 4 + r() * 6; const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, h, 6), treeM); tr.position.y = h / 2; g.add(tr); for (let b = 0; b < 4; b++) { const br = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.14, 2 + r() * 2, 5), treeM); br.position.y = h * (0.5 + r() * 0.4); br.rotation.set((r() - 0.5) * 2, r() * 6, 0.9 + r() * 0.6); g.add(br); } g.position.set(x, 0, z); g.rotation.y = r() * 6; sc.add(g); S.obs.push({ x, z, r: 0.6 }); }
+    else { const s = 2 + r() * 4, m = new THREE.Mesh(new THREE.CircleGeometry(s, 20), lavaM); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, z); sc.add(m); S.lava.push({ x, z, r: s * 0.85 }); } }
+  // the portal: a dark obsidian-like stone frame with swirling purple energy
+  const P = new THREE.Group(), fm = new THREE.MeshStandardMaterial({ color: 0x140b24, roughness: 0.3, metalness: 0.4, emissive: 0x12002a, emissiveIntensity: 0.6 }); const blk = 1.1;
+  for (let i = 0; i < 4; i++) for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(blk, blk, blk), fm); b.position.set(sx * 2.2, blk / 2 + i * blk, 0); P.add(b); }
+  for (let i = -2; i <= 2; i++) for (const y of [blk / 2, blk * 4.5]) { const b = new THREE.Mesh(new THREE.BoxGeometry(blk, blk, blk), fm); b.position.set(i * blk, y, 0); P.add(b); }
+  const swC = document.createElement('canvas'); swC.width = 128; swC.height = 192; const swT = new THREE.CanvasTexture(swC); swT.colorSpace = THREE.SRGBColorSpace; ME.sw = { c: swC, g: swC.getContext('2d'), t: swT };
+  const sw = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.3), new THREE.MeshBasicMaterial({ map: swT, transparent: true, opacity: 0.92, side: THREE.DoubleSide })); sw.position.y = blk * 2.5; P.add(sw);
+  const pl = new THREE.PointLight(0xb455ff, 60, 40, 1.6); pl.position.y = 3; P.add(pl); P.position.set(S.px, 0, S.pz); P.rotation.y = Math.atan2(-S.px, -S.pz); sc.add(P); ME.portal = P;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 120, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.18, depthWrite: false })); beam.position.set(S.px, 60, S.pz); sc.add(beam);
+  // floating embers
+  const eg = new THREE.BufferGeometry(), ep = new Float32Array(600 * 3); for (let i = 0; i < 600; i++) { ep[i * 3] = (r() - 0.5) * 120; ep[i * 3 + 1] = r() * 25; ep[i * 3 + 2] = (r() - 0.5) * 120; } eg.setAttribute('position', new THREE.BufferAttribute(ep, 3)); ME.embers = new THREE.Points(eg, new THREE.PointsMaterial({ color: 0xff7a3a, size: 0.18, transparent: true, opacity: 0.8 })); sc.add(ME.embers);
+  // you
+  const me = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0xc68a5e }), shirt = new THREE.MeshStandardMaterial({ color: 0x2563eb }), pants = new THREE.MeshStandardMaterial({ color: 0x1f2937 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.6, 4, 10), shirt); body.position.y = 1.15; me.add(body); const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), skin); head.position.y = 1.78; me.add(head);
+  ME.legs = []; for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.55, 4, 8), pants); l.geometry.translate(0, -0.38, 0); l.position.set(s * 0.14, 0.78, 0); me.add(l); ME.legs.push(l); const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.5, 4, 8), shirt); a.geometry.translate(0, -0.3, 0); a.position.set(s * 0.38, 1.45, 0); me.add(a); ME.legs.push(a); }
+  sc.add(me); ME.me = me; ME.body = body;
+  // monsters
+  S.mons = []; const mBody = new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: 0.8 }), eye = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+  const spawn = (x, z, kind) => { const g = new THREE.Group(), big = kind === 'brute', fast = kind === 'stalker', sc2 = big ? 1.7 : fast ? 0.85 : 1.15;
+    const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.9, 4, 10), mBody); b.position.y = 1.2; b.scale.set(1, 1, 0.8); g.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), mBody); h.position.set(0, 2.0, 0.12); g.add(h);
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), eye); e.position.set(s * 0.13, 2.06, 0.42); g.add(e); const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 1.1, 4, 6), mBody); arm.geometry.translate(0, -0.55, 0); arm.position.set(s * 0.5, 1.7, 0.1); arm.rotation.x = -1.1; g.add(arm); }
+    for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 5), mBody); sp.position.set(0, 1.4 + k * 0.3, -0.38); sp.rotation.x = -0.8; g.add(sp); }
+    g.scale.setScalar(sc2); g.position.set(x, 0, z); sc.add(g); S.mons.push({ g, x, z, h: 0, sp: big ? 6.2 : fast ? 9.2 : 7.3, sight: fast ? 55 : 40, state: 'roam', t: r() * 9, rad: 0.6 * sc2, gr: r() * 4 }); };
+  for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 300, z = -20 - r() * 330; if (Math.hypot(x - S.px, z - S.pz) < 16) continue; const k = r(); spawn(x, z, k < 0.2 ? 'stalker' : k < 0.4 ? 'brute' : 'walker'); }
+  ME.sc = sc; ME.cam = new THREE.PerspectiveCamera(70, 16 / 9, 0.1, 400);
+}
+function meStart() {
+  const ang = (Math.random() - 0.5) * 1.2, dist = 230 + Math.random() * 60; ME.S = { t: 300, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, px: Math.sin(ang) * dist, pz: -Math.cos(ang) * dist, slide: 1, slideT: 0, stam: 1, over: false, lava: [], hurt: 0, beat: 0, walk: 0 };
+  ME.yaw = 0; ME.pitch = -0.12; ME.pop.hidden = true; if (ME.sc) ME.sc.traverse(o => { if (o.geometry) o.geometry.dispose(); }); meWorld();
+}
+function meSlide() { const S = ME.S; if (!S || S.over || S.slide <= 0) return; S.slide = 0; S.slideT = 1.8; try { sfxNoise(0.9, 300, 'bandpass', 0.4, 3000); sfxTone(180, 0.6, 'sawtooth', 0.1, 600); } catch (e) { } toast('mega slide! that was your only one', 2); }
+function meJump() { const S = ME.S; if (!S || S.over || S.y > 0.01) return; S.vy = 6.5; }
+function meStep(dt) {
+  const S = ME.S; if (!S || S.over) return; S.t -= dt; const K = ME.keys, fx = -Math.sin(ME.yaw), fz = -Math.cos(ME.yaw), rx = -fz, rz = fx;
+  let mx = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), mr = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0); const ml = Math.hypot(mx, mr) || 1;
+  const sprint = (K.ShiftLeft || K.ShiftRight) && S.stam > 0.05 && (mx || mr); S.stam = clamp(S.stam + (sprint ? -0.18 : 0.12) * dt, 0, 1); let sp = sprint ? 10.5 : 7;
+  let wx = (fx * mx + rx * mr) / ml * sp, wz = (fz * mx + rz * mr) / ml * sp;
+  if (S.slideT > 0) { S.slideT -= dt; const k = Math.max(0, S.slideT / 1.8), v = 16 + 44 * k; wx = fx * v; wz = fz * v; }
+  S.vx = damp(S.vx, wx, S.y > 0.01 ? 2 : 12, dt); S.vz = damp(S.vz, wz, S.y > 0.01 ? 2 : 12, dt); let nx = S.x + S.vx * dt, nz = S.z + S.vz * dt;
+  for (const o of S.obs) { const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), m = o.r + 0.4; if (d < m && d > 0.001) { nx = o.x + dx / d * m; nz = o.z + dz / d * m; } }
+  S.x = clamp(nx, -170, 170); S.z = clamp(nz, -360, 8); S.vy -= 18 * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0) S.vy = 0;
+  // lava burns you back toward the start a little and costs time
+  for (const l of S.lava) if (S.y < 0.2 && Math.hypot(S.x - l.x, S.z - l.z) < l.r) { if (S.hurt <= 0) { S.t -= 8; toast('lava! -8 seconds', 1.5); try { sfxNoise(0.4, 900, 'lowpass', 0.3, 200); } catch (e) { } } S.hurt = 1; } S.hurt -= dt;
+  const moving = Math.hypot(S.vx, S.vz); S.walk += moving * dt * 1.6;
+  ME.me.position.set(S.x, S.y, S.z); ME.me.rotation.y = Math.atan2(S.vx, S.vz) || ME.me.rotation.y; const sl = S.slideT > 0;
+  ME.body.rotation.x = sl ? 1.2 : 0; ME.body.position.y = sl ? 0.5 : 1.15; ME.legs.forEach((l, i) => { l.rotation.x = sl ? 1.4 : Math.sin(S.walk + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0)) * Math.min(1, moving / 6) * 0.8; });
+  // monsters: roam, spot you, chase
+  let near = 1e9; for (const m of S.mons) { const dx = S.x - m.x, dz = S.z - m.z, d = Math.hypot(dx, dz); near = Math.min(near, d); m.t += dt;
+    if (m.state === 'roam' && d < m.sight) { m.state = 'chase'; if (d < 45) try { sfxTone(70 + Math.random() * 40, 0.7, 'sawtooth', 0.14, 40); } catch (e) { } }
+    if (m.state === 'chase' && d > m.sight * 1.8) m.state = 'roam';
+    let vx, vz; if (m.state === 'chase') { const s = m.sp * (1 + Math.min(0.25, (300 - S.t) / 1200)); vx = dx / d * s; vz = dz / d * s; } else { const a = m.t * 0.3 + m.gr; vx = Math.sin(a) * 1.4; vz = Math.cos(a) * 1.4; }
+    let nx2 = m.x + vx * dt, nz2 = m.z + vz * dt; for (const o of S.obs) { const ox = nx2 - o.x, oz = nz2 - o.z, od = Math.hypot(ox, oz), mm = o.r + m.rad; if (od < mm && od > 0.001) { nx2 = o.x + ox / od * mm; nz2 = o.z + oz / od * mm; } } m.x = nx2; m.z = nz2;
+    m.g.position.set(m.x, Math.abs(Math.sin(m.t * (m.state === 'chase' ? 9 : 3))) * 0.15, m.z); m.g.rotation.y = Math.atan2(vx, vz); m.g.rotation.z = Math.sin(m.t * 7) * 0.06;
+    if (d < m.rad + 0.55 && S.y < 1.4) { meEnd(false, 'a monster caught you'); return; } }
+  S.near = near; S.beat -= dt; if (near < 18 && S.beat <= 0) { S.beat = 0.25 + near / 30; try { sfxTone(60, 0.12, 'sine', 0.3, 45); } catch (e) { } }
+  if (Math.hypot(S.x - S.px, S.z - S.pz) < 2.2) { meEnd(true); return; } if (S.t <= 0) { S.t = 0; meEnd(false, 'time ran out. the monster world keeps you forever'); }
+}
+function meDraw() {
+  const S = ME.S; if (!S || !ME.r) return; const w = ME.cv.clientWidth, h = ME.cv.clientHeight; if (ME.w !== w || ME.h !== h) { ME.w = w; ME.h = h; ME.r.setSize(w, h, false); ME.cam.aspect = w / h; ME.cam.updateProjectionMatrix(); }
+  const cam = ME.cam, cd = S.slideT > 0 ? 6.5 : 5, cx = S.x + Math.sin(ME.yaw) * cd * Math.cos(ME.pitch), cz = S.z + Math.cos(ME.yaw) * cd * Math.cos(ME.pitch), cy = S.y + 2.2 - Math.sin(ME.pitch) * cd; cam.position.set(cx, Math.max(0.5, cy), cz); cam.lookAt(S.x, S.y + 1.5, S.z);
+  cam.fov = damp(cam.fov, S.slideT > 0 ? 95 : 70, 6, 1 / 60); cam.updateProjectionMatrix();
+  // swirling portal texture
+  const g = ME.sw.g, T = performance.now() / 1000; g.fillStyle = 'rgba(40,0,80,.35)'; g.fillRect(0, 0, 128, 192); for (let i = 0; i < 40; i++) { const a = T * 1.5 + i * 0.6, rr = (i * 7 + T * 30) % 70; g.fillStyle = i % 3 ? 'rgba(168,85,247,.5)' : 'rgba(232,180,255,.6)'; g.beginPath(); g.arc(64 + Math.cos(a) * rr * 0.8, 96 + Math.sin(a) * rr * 1.2, 3 + (i % 4), 0, 7); g.fill(); } ME.sw.t.needsUpdate = true;
+  ME.embers.position.set(S.x, 0, S.z); ME.embers.rotation.y = T * 0.02;
+  ME.r.render(ME.sc, cam);
+  const m = Math.floor(S.t / 60), s = Math.floor(S.t % 60); $('meTime').textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0'); $('meTime').style.color = S.t < 60 ? '#f87171' : '#fff';
+  const pd = Math.hypot(S.px - S.x, S.pz - S.z); $('meDist').textContent = '🌀 portal ' + Math.round(pd) + 'm'; $('meSlide').textContent = S.slide ? '⚡ slide ready (E)' : (S.slideT > 0 ? '⚡ SLIDING!' : '⚡ slide used'); $('meNear').textContent = S.near < 25 ? '👹 ' + Math.round(S.near) + 'm' : '';
+  const ang = Math.atan2(S.px - S.x, S.pz - S.z) - Math.atan2(-Math.sin(ME.yaw), -Math.cos(ME.yaw)); $('meArrow').style.transform = 'rotate(' + (-ang) + 'rad)';
+  $('meVig').style.boxShadow = 'inset 0 0 160px 40px rgba(220,0,0,' + (S.near < 20 ? (1 - S.near / 20) * 0.6 : 0).toFixed(2) + ')';
+}
+function meEnd(win, why) { const S = ME.S; S.over = true; try { document.exitPointerLock(); } catch (e) { } ME.pop.hidden = false;
+  if (win) { const left = Math.round(S.t), cash = 6000000 + left * 40000; payExact(cash, 'Monster Edge'); try { xpAdd(400); } catch (e) { } ME.wins++; store.set('meWins', ME.wins); if (left > ME.best) { ME.best = left; store.set('meBest', left); } [392, 523, 659, 784].forEach((f, i) => { try { sfxTone(f, 0.4, 'triangle', 0.18, f * 1.5, i * 0.12); } catch (e) { } });
+    ME.pop.innerHTML = '<div style="font:900 50px Inter,sans-serif;color:#c084fc;text-shadow:0 0 20px #a855f7">YOU ESCAPED! 🌀</div><div style="font:800 20px Inter,sans-serif">back to the real world with ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left · +' + fmt$(cash) + '</div>'; }
+  else { try { sfxTone(110, 1.2, 'sawtooth', 0.25, 40); sfxNoise(0.8, 400, 'lowpass', 0.4, 80); } catch (e) { } ME.pop.innerHTML = '<div style="font:900 50px Inter,sans-serif;color:#f87171">CAUGHT 👹</div><div style="font:800 20px Inter,sans-serif">' + why + '</div>'; }
+  ME.pop.innerHTML += '<div style="display:flex;gap:10px"><button class="btn" id="meAg" style="font:900 20px Inter,sans-serif;padding:12px 26px">Play again ($5)</button><button class="btn" id="meQ" style="font:800 18px Inter,sans-serif;padding:12px 22px">Leave</button></div>';
+  $('meAg').onclick = () => { if (payFor(5, 'Monster Edge')) meStart(); }; $('meQ').onclick = () => meClose(); }
+function meLoop(now) { if (!ME.open) return; ME.raf = requestAnimationFrame(meLoop); const dt = Math.min(0.05, (now - (ME.last || now)) / 1000); ME.last = now; try { meStep(dt); meDraw(); } catch (e) { console.warn('monster edge', e); } }
+function meOpen() { meUI(); if (!ME.r) { toast('this machine needs webgl'); return; } ME.open = true; ME.el.hidden = false; GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } for (const k in keys) keys[k] = false; ME.keys = {}; meStart(); ME.last = performance.now(); cancelAnimationFrame(ME.raf); ME.raf = requestAnimationFrame(meLoop);
+  toast('reach the portal in 5 minutes. click to aim with the mouse', 3); }
+function meClose() { if (!ME.open) return; ME.open = false; try { document.exitPointerLock(); } catch (e) { } ME.el.hidden = true; cancelAnimationFrame(ME.raf); GAME.modal = false; resume(); }
+// ---------- the machine: free-standing in the middle of the Mega Arcade, screen facing the doors ----------
+function meCabBuild() {
+  if (ME.cab) return; ME.cab = true; const F = 0.12, x0 = 261.5, x1 = 264.5, z0 = -234.5, z1 = -227.5, cz = (z0 + z1) / 2;
+  const cab = new THREE.MeshStandardMaterial({ color: 0x3b0a2a, roughness: 0.45, metalness: 0.2 }), side = new THREE.MeshStandardMaterial({ color: 0x1a0612, roughness: 0.5 });
+  wallBox(side, x0, F, z0, x1, 6.2, z0 + 0.5); wallBox(side, x0, F, z1 - 0.5, x1, 6.2, z1); wallBox(cab, x0 + 0.9, F, z0 + 0.5, x1, 6.2, z1 - 0.5);
+  bucket(cab, boxGeo(x0 - 0.3, 5.2, z0, x1, 6.2, z1)); bucket(NEON.purple, boxGeo(x0 - 0.32, 5.16, z0, x0 - 0.28, 5.22, z1)); bucket(NEON.pink, boxGeo(x0 - 0.32, 6.16, z0, x0 - 0.28, 6.22, z1));
+  addSign('MONSTER EDGE', '#c084fc', x0 - 0.33, 5.7, cz, 6.6, -Math.PI / 2);
+  wallBox(cab, x0 - 1.2, F, z0 + 0.7, x0 + 0.9, 1.15, z1 - 0.7); bucket(NEON.purple, boxGeo(x0 - 1.22, 1.08, z0 + 0.7, x0 - 1.18, 1.15, z1 - 0.7));
+  // a mini portal on top of the machine
+  { const fm = cm(0x140b24); for (const s of [-1, 1]) bucket(fm, boxGeo(x0 + 1.2, 6.2, cz + s * 0.9 - 0.2, x0 + 1.6, 8.0, cz + s * 0.9 + 0.2)); bucket(fm, boxGeo(x0 + 1.2, 7.8, cz - 1.1, x0 + 1.6, 8.1, cz + 1.1)); bucket(NEON.purple, boxGeo(x0 + 1.38, 6.2, cz - 0.7, x0 + 1.42, 7.8, cz + 0.7)); }
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288; const g = cv.getContext('2d'); g.fillStyle = '#1a0612'; g.fillRect(0, 0, 512, 288); g.fillStyle = '#ff5a1f'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(60 + i * 80, 250, 30, 8, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#140b24'; g.fillRect(370, 70, 22, 170); g.fillRect(450, 70, 22, 170); g.fillRect(370, 60, 102, 22); g.fillStyle = '#a855f7'; g.fillRect(392, 82, 58, 158);
+  g.fillStyle = '#111'; for (const [x, s] of [[120, 1.2], [200, 0.9], [260, 1.4]]) { g.beginPath(); g.ellipse(x, 220 - 40 * s, 16 * s, 40 * s, 0, 0, 7); g.fill(); g.beginPath(); g.arc(x, 165 - 40 * (s - 1), 14 * s, 0, 7); g.fill(); g.fillStyle = '#ff2222'; g.fillRect(x - 6 * s, 162 - 40 * (s - 1), 4, 3); g.fillRect(x + 3 * s, 162 - 40 * (s - 1), 4, 3); g.fillStyle = '#111'; }
+  g.fillStyle = '#e9d5ff'; g.font = '900 40px sans-serif'; g.textAlign = 'center'; g.fillText('MONSTER EDGE', 256, 46);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const scr = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.15), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(x0 + 0.88, 3.0, cz); scr.rotation.y = -Math.PI / 2; scene.add(scr);
+  INTER.push({ x: x0 - 2.2, y: 0, z: cz, r: 2.6, label: 'Play MONSTER EDGE on the machine ($5)', fn: () => { if (payFor(5, 'Monster Edge')) meOpen(); } });
+}
+{ const _bj = buildJobs; buildJobs = function () { _bj(); meCabBuild(); }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { ME, meOpen, meClose, meStart }); }, 1700);
 }
 </script>
 </body></html>
