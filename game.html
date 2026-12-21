@@ -14306,8 +14306,10 @@ function crInit3D() {
   CR.pop = []; const pg = new THREE.SphereGeometry(0.07, 6, 5); for (let i = 0; i < 160; i++) { const m = new THREE.Mesh(pg, CR.matB); m.visible = false; CR.pop.push({ m, t: 0, vx: 0, vy: 0, vz: 0 }); }
 }
 function crNewScene() {
-  const S = new THREE.Scene(); S.background = new THREE.Color('#7dd3fc'); S.fog = new THREE.Fog('#7dd3fc', 60, 170); CR.S = S;
-  S.add(new THREE.HemisphereLight('#ffffff', '#93c5fd', 0.9)); const d = new THREE.DirectionalLight('#ffffff', 1.4); d.position.set(8, 20, 6); d.castShadow = true; d.shadow.mapSize.set(2048, 2048);
+  const S = new THREE.Scene(); CR.S = S;
+  { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#38bdf8'); gr.addColorStop(0.55, '#7dd3fc'); gr.addColorStop(0.85, '#e0f7ff'); gr.addColorStop(1, '#fff7d6'); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; S.background = t; }
+  S.fog = new THREE.Fog('#dff4ff', 90, 230);
+  S.add(new THREE.HemisphereLight('#e0f2fe', '#bbf7d0', 1.15)); const d = new THREE.DirectionalLight('#fff1c9', 2.0); d.position.set(8, 20, 6); d.castShadow = true; d.shadow.mapSize.set(2048, 2048);
   const sc = d.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 60; d.shadow.radius = 4; S.add(d); S.add(d.target); CR.sun = d;
   const mkIM = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, CR_MAX); m.castShadow = true; m.count = 0; m.frustumCulled = false; S.add(m); return m; };
   CR.bB = mkIM(CR.geo.body, CR.matB); CR.bL = mkIM(CR.geo.leg, CR.matB); CR.bR = mkIM(CR.geo.leg, CR.matB);
@@ -14321,7 +14323,7 @@ function crGate(rnd, good) { const L = CR.lvl; if (good) { const r = rnd(); if (
 function crBuildLevel() {
   crNewScene(); const S = CR.S, rnd = crRand(CR.lvl * 7 + 3), L = CR.lvl; CR.W = 10; const W = CR.W;
   const len = 180 + L * 30; CR.len = len; CR.items = []; CR.pits = []; CR.enemies = [];
-  const trackM = new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 0.8 }), railM = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.5 }), sideM = new THREE.MeshStandardMaterial({ color: '#cbd5e1' });
+  const trackM = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.75 }), railM = new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.4 }), sideM = new THREE.MeshStandardMaterial({ color: '#f9a8d4' });
   // plan sections
   const secs = []; for (let z = -24; z > -len + 10; z -= 21 - Math.min(6, L * 0.6)) secs.push(z);
   const kinds = secs.map((z, i) => i < 2 ? 'gate' : i % 4 === 3 ? 'enemy' : ['gate', 'gate', 'roller', 'hammer', 'pit'][Math.floor(rnd() * 5)]);
@@ -14331,7 +14333,7 @@ function crBuildLevel() {
   let zc = tz0; for (const p of pits) { slab(-W / 2, W / 2, zc, p.z0); if (p.x0 > -W / 2) slab(-W / 2, p.x0, p.z0, p.z1); if (p.x1 < W / 2) slab(p.x1, W / 2, p.z0, p.z1); zc = p.z1; } slab(-W / 2, W / 2, zc, tz1);
   for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, tz0 - tz1), railM); r.position.set(s * (W / 2 + 0.12), 0.25, (tz0 + tz1) / 2); r.castShadow = true; S.add(r); }
   // stripes for a sense of speed
-  const stM = new THREE.MeshStandardMaterial({ color: '#d1d5db' }); for (let z = 0; z > -len; z -= 6) { const st = new THREE.Mesh(new THREE.BoxGeometry(W, 0.02, 0.4), stM); st.position.set(0, 0.01, z); S.add(st); }
+  const stM = new THREE.MeshStandardMaterial({ color: '#bae6fd' }); for (let z = 0; z > -len; z -= 6) { const st = new THREE.Mesh(new THREE.BoxGeometry(W, 0.02, 0.4), stM); st.position.set(0, 0.01, z); S.add(st); }
   // sections
   kinds.forEach((k, i) => { const z = secs[i];
     if (k === 'gate') { const goodSide = rnd() < 0.5 ? -1 : 1, both = rnd() < 0.25; for (const s of [-1, 1]) { const op = crGate(rnd, s === goodSide || both), pos = op[0] === '+' || op[0] === 'x', col = pos ? '#3b82f6' : '#ef4444';
@@ -14356,6 +14358,7 @@ function crBuildLevel() {
     const lb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), new THREE.MeshBasicMaterial({ map: crTex(m + 'x', null, '#ffffff'), transparent: true })); lb.position.set(0, h + 0.02, z0 - 1.2); lb.rotation.x = -Math.PI / 2; S.add(lb); CR.steps.push({ z0, z1: z0 - 2.4, h, m }); });
   const boss = new THREE.Mesh(new THREE.BoxGeometry(W, 4, 1), new THREE.MeshStandardMaterial({ color: '#fde68a' })); boss.position.set(0, 0.45 * 8 + 2, CR.steps[7].z1 - 0.5); S.add(boss);
   CR.endZ = CR.steps[7].z1 + 0.6;
+  CR.balloons = []; crScenery(S, len, rnd);
   // enemy crowds: fixed formations
   for (const e of CR.enemies) { e.pos = []; for (let i = 0; i < e.n; i++) { const r = 0.3 * Math.sqrt(i), a = i * 2.39996; e.pos.push([Math.sin(a) * r * 1.3, e.z - 1.5 + Math.cos(a) * r * 0.8]); } }
   // player crowd
@@ -14363,6 +14366,28 @@ function crBuildLevel() {
   crAdd(5); for (let i = 0; i < CR.n; i++) { CR.ux[i] = crSlot(i)[0]; CR.uz[i] = CR.cz + crSlot(i)[1]; }
   CR.badges.innerHTML = ''; CR.myBadge = crBadge('#2563eb'); for (const e of CR.enemies) e.badge = crBadge('#dc2626');
   CR.lvlEl = CR.el.querySelector('#crLv'); CR.scEl = CR.el.querySelector('#crSc'); CR.lvlEl.textContent = 'LEVEL ' + CR.lvl; CR.scEl.textContent = 'BEST ' + CR.best;
+}
+function crScenery(S, len, rnd) {
+  // a big friendly sun ahead with a glow
+  const sunG = new THREE.Group(); const core = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff3a3', fog: false })); sunG.add(core);
+  const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'), rg = gx.createRadialGradient(64, 64, 10, 64, 64, 64); rg.addColorStop(0, 'rgba(255,240,150,.9)'); rg.addColorStop(0.4, 'rgba(255,220,120,.35)'); rg.addColorStop(1, 'rgba(255,220,120,0)'); gx.fillStyle = rg; gx.fillRect(0, 0, 128, 128);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthWrite: false, fog: false })); halo.scale.set(60, 60, 1); sunG.add(halo); S.add(sunG); CR.sunMesh = sunG;
+  // fluffy clouds
+  const cm2 = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.25 }), puff = new THREE.SphereGeometry(1, 14, 10);
+  for (let i = 0; i < 26; i++) { const g = new THREE.Group(); const n = 4 + Math.floor(rnd() * 4); for (let k = 0; k < n; k++) { const m = new THREE.Mesh(puff, cm2); const r = 2 + rnd() * 2.5; m.scale.set(r * 1.3, r, r); m.position.set(k * 2.6 - n * 1.3, rnd() * 1.2, rnd() * 1.5); g.add(m); }
+    const side = rnd() < 0.5 ? -1 : 1; g.position.set(side * (25 + rnd() * 50), 14 + rnd() * 20, 20 - rnd() * (len + 80)); S.add(g); }
+  // green islands with trees and flowers far below the track, plus sparkling water
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(600, len + 400), new THREE.MeshStandardMaterial({ color: '#22d3ee', roughness: 0.25, metalness: 0.1 })); water.rotation.x = -Math.PI / 2; water.position.set(0, -26, -len / 2); S.add(water);
+  const grass = new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.9 }), sand = new THREE.MeshStandardMaterial({ color: '#fde68a' }), trunk = new THREE.MeshStandardMaterial({ color: '#a16207' }), leaf = [new THREE.MeshStandardMaterial({ color: '#22c55e' }), new THREE.MeshStandardMaterial({ color: '#16a34a' }), new THREE.MeshStandardMaterial({ color: '#86efac' })];
+  const flowerC = ['#f472b6', '#facc15', '#fb923c', '#a78bfa', '#ffffff'].map(c => new THREE.MeshStandardMaterial({ color: c }));
+  for (let i = 0; i < 22; i++) { const side = i % 2 ? -1 : 1, x = side * (16 + rnd() * 40), z = 10 - rnd() * (len + 40), r = 7 + rnd() * 9, g = new THREE.Group(); g.position.set(x, -26, z);
+    const isl = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 3, 24), grass); isl.position.y = 1.5; g.add(isl); const beach = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.15, r * 1.25, 1, 24), sand); beach.position.y = 0.3; g.add(beach);
+    for (let k = 0; k < 3 + Math.floor(rnd() * 4); k++) { const a = rnd() * 6.28, d = rnd() * r * 0.7, t = new THREE.Group(); t.position.set(Math.cos(a) * d, 3, Math.sin(a) * d); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 3, 8), trunk); tr.position.y = 1.5; t.add(tr); const lf = new THREE.Mesh(new THREE.SphereGeometry(1.8 + rnd(), 12, 10), leaf[k % 3]); lf.position.y = 3.8; t.add(lf); g.add(t); }
+    for (let k = 0; k < 10; k++) { const a = rnd() * 6.28, d = rnd() * r * 0.9, fl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), flowerC[k % 5]); fl.position.set(Math.cos(a) * d, 3.2, Math.sin(a) * d); g.add(fl); }
+    S.add(g); }
+  // balloons floating beside the track
+  const bc = ['#f43f5e', '#facc15', '#38bdf8', '#a3e635', '#c084fc'];
+  for (let i = 0; i < 18; i++) { const side = i % 2 ? -1 : 1, b = new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 12), new THREE.MeshStandardMaterial({ color: bc[i % 5], roughness: 0.25, metalness: 0.1 })); b.scale.y = 1.2; b.position.set(side * (CR.W / 2 + 3 + rnd() * 4), 3 + rnd() * 4, -rnd() * len); S.add(b);  CR.balloons.push({ m: b, y: b.position.y, p: rnd() * 6 }); }
 }
 function crBadge(col) { const b = document.createElement('div'); b.style.cssText = 'position:absolute;transform:translate(-50%,-100%);padding:3px 10px;border-radius:999px;background:' + col + ';color:#fff;font:900 16px Inter,system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.25);white-space:nowrap'; CR.badges.appendChild(b); return b; }
 function crSlot(i) { const r = 0.3 * Math.sqrt(i), a = i * 2.39996; return [Math.sin(a) * r, Math.cos(a) * r]; }
@@ -14411,6 +14436,7 @@ function crunFrame(dt) {
   for (const im of [CR.rB, CR.rL, CR.rR]) { im.count = rn; im.instanceMatrix.needsUpdate = true; }
   // camera follows behind the crowd
   const cam = CR.cam, R = 0.3 * Math.sqrt(CR.n), back = 9 + R * 1.2, hgt = 7 + R * 0.8 + (CR.climb ? 3 : 0); CRV.set(CR.cx * 0.5, hgt, CR.cz + back); cam.position.lerp(CRV, 1 - Math.exp(-5 * dt)); cam.lookAt(CR.cx * 0.6, (CR.climb ? 2 : 0) + 0.5, CR.cz - 7);
+  if (CR.sunMesh) CR.sunMesh.position.set(-30, 40, CR.cz - 170); if (CR.balloons) for (const b of CR.balloons) b.m.position.y = b.y + Math.sin(CR.t * 1.5 + b.p) * 0.4;
   CR.sun.position.set(CR.cx + 8, 20, CR.cz + 6); CR.sun.target.position.set(CR.cx, 0, CR.cz - 4);
   // badges
   const proj = (x, y, z, el, txt, show) => { CRV.set(x, y, z).project(cam); const on = show && CRV.z < 1 && Math.abs(CRV.x) < 1.2 && Math.abs(CRV.y) < 1.2; el.style.display = on ? '' : 'none'; if (on) { el.style.left = ((CRV.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - CRV.y) / 2 * innerHeight) + 'px'; el.textContent = txt; } };
