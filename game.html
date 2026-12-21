@@ -13991,14 +13991,14 @@ function clothStep(c, dt) {
   c.wp = wp;
   // body moving forward = cloth pushed back (in the body's own frame), plus gravity and a bit of wind
   const inv = CLQ.clone().invert(), lim = 60; ax = clamp(ax, -lim, lim); ay = clamp(ay, -lim, lim); az = clamp(az, -lim, lim);
-  const G = new THREE.Vector3(-ax * 0.6, -9.8 - ay * 0.6, -az * 0.6).applyQuaternion(inv);
-  const sp = c.v ? Math.hypot(c.v[0], c.v[2]) : 0, wv = new THREE.Vector3(c.v ? -c.v[0] : 0, 0, c.v ? -c.v[2] : 0).applyQuaternion(inv).multiplyScalar(0.9);
+  const G = new THREE.Vector3(-ax * 0.12, -9.8 - ay * 0.12, -az * 0.12).applyQuaternion(inv);
+  const sp = c.v ? Math.hypot(c.v[0], c.v[2]) : 0, wv = new THREE.Vector3(c.v ? -c.v[0] : 0, 0, c.v ? -c.v[2] : 0).applyQuaternion(inv).multiplyScalar(0.25);
   // turning: the hanging cloth lags behind the head a little
-  const e = new THREE.Euler().setFromQuaternion(CLQ, 'YXZ'); if (c.yaw != null) { let dy = e.y - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) < 1) { const cs = Math.cos(-dy * 0.6), sn = Math.sin(-dy * 0.6); for (let k = c.nx; k < c.N; k++) { const x = c.pos[k * 3], z = c.pos[k * 3 + 2]; c.pos[k * 3] = x * cs + z * sn; c.pos[k * 3 + 2] = -x * sn + z * cs; } } } c.yaw = e.y;
+  const e = new THREE.Euler().setFromQuaternion(CLQ, 'YXZ'); if (c.yaw != null) { let dy = e.y - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) < 1) { const cs = Math.cos(-dy * 0.15), sn = Math.sin(-dy * 0.15); for (let k = c.nx; k < c.N; k++) { const x = c.pos[k * 3], z = c.pos[k * 3 + 2]; c.pos[k * 3] = x * cs + z * sn; c.pos[k * 3 + 2] = -x * sn + z * cs; } } } c.yaw = e.y;
   const p = c.pos, q = c.prev, r = c.rest, h = dt / 2, t2 = h * h; for (let sub = 0; sub < 2; sub++) { const T = PANTS_T.t += h;
   for (let k = 0; k < c.N; k++) { const i3 = k * 3; if (k < c.nx) { p[i3] = q[i3] = r[i3]; p[i3 + 1] = q[i3 + 1] = r[i3 + 1]; p[i3 + 2] = q[i3 + 2] = r[i3 + 2]; continue; }
-    const fl = Math.sin(T * 9 + k * 0.7) * Math.min(1, sp / 8) * 2.2;
-    for (let d = 0; d < 3; d++) { const cur = p[i3 + d], vel = (cur - q[i3 + d]) * 0.985; q[i3 + d] = cur; p[i3 + d] = cur + vel + (G.getComponent(d) + (d === 1 ? fl : wv.getComponent(d) * 2.2)) * t2; } }
+    const fl = Math.sin(T * 9 + k * 0.7) * Math.min(1, sp / 8) * 0.35;
+    for (let d = 0; d < 3; d++) { const cur = p[i3 + d], vel = (cur - q[i3 + d]) * 0.94; q[i3 + d] = cur; p[i3 + d] = cur + vel + (G.getComponent(d) + (d === 1 ? fl : wv.getComponent(d) * 0.8)) * t2; } }
   const C = c.cons;
   for (let it = 0; it < 6; it++) {
     for (let m = 0; m < C.length; m += 3) { const a = C[m] * 3, b = C[m + 1] * 3, L0 = C[m + 2]; const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], d = Math.hypot(dx, dy, dz) || 1e-6, f = (d - L0) / d * 0.5;
@@ -14026,7 +14026,7 @@ function thobeSkirtDeform() {
     const bulge = 1 + 0.12 * f * Math.min(1, Math.abs(leg[1].a - leg[-1].a)); P[i] = x * bulge + dx; P[i + 1] = y; P[i + 2] = z * bulge + dz; }
   g.attributes.position.needsUpdate = true; g.computeVertexNormals();
 }
-function thobeLegs(on) { const L = PM && PM.limbs; if (!L) return; for (const s of [-1, 1]) for (const n of ['hip', 'knee']) for (const c of L[s][n].children) if (c.isMesh && c.material === PM.mats.pants) c.visible = !on; }
+function thobeLegs(on) { const L = PM && PM.limbs; if (!L) return; PM.mats.shirt.side = on ? THREE.DoubleSide : THREE.FrontSide; PM.mats.shirt.needsUpdate = true; for (const s of [-1, 1]) for (const n of ['hip', 'knee']) for (const c of L[s][n].children) if (c.isMesh && c.material === PM.mats.pants) c.visible = !on; }
 { const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); if (!PM || !PM.body || !(dt > 0) || !THB.built) return;
   const o = OUTFITS[PLAYER.outfit] || {}, on = !!o.thobe; dt = Math.min(dt, 1 / 30);
   if (THB.legsOn !== on || THB.legsPM !== PM) { THB.legsOn = on; THB.legsPM = PM; thobeLegs(on); }
@@ -14036,6 +14036,239 @@ function thobeLegs(on) { const L = PM && PM.limbs; if (!L) return; for (const s 
   if (THB.cl.mesh.visible) clothStep(THB.cl, dt);
 }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { THB, clothStep }); }, 1500);
+// ================= Endgame: prestige, leaderboards, bosses, trophy collections, mansion builder, crew, seasons, heists, hard mode, photo mode, mayor mode =================
+const EG = Object.assign({ pres: 0, bossKills: 0, bossBest: 0, heists: 0, heistBest: 0, stunt: 0, ironBest: 0, huntBest: 0, troph: {}, furn: [], crew: [], gear: {}, built: {}, season: {}, mayorT: 0 }, store.get('endgame', {}));
+function egSave() { store.set('endgame', EG); }
+const egT = (t, d) => toast(t, d || 3.5);
+const egS = s => s >= 60 ? Math.floor(s / 60) + 'm ' + Math.round(s % 60) + 's' : s.toFixed(1) + 's';
+
+// ---------- 1. prestige: give up your cash for a permanent earnings boost, a badge and a colour tier ----------
+const PRES_TIERS = [['', '#e6edf7'], ['Bronze', '#cd7f32'], ['Silver', '#cbd5e1'], ['Gold', '#ffd166'], ['Platinum', '#7dd3fc'], ['Diamond', '#a78bfa'], ['Ruby', '#f43f5e'], ['Legend', '#22d3ee']];
+function presNeed() { return 1e9 * Math.pow(2, EG.pres); }
+function presMult() { return 1 + 0.15 * EG.pres; }
+{ const _am = addMoney; addMoney = function (n, why) { if (n > 0) n = Math.round(n * presMult() * (HARD.iron ? 2 : 1)); return _am.call(this, n, why); }; }
+function presBadge() { let b = $('presBadge'); if (!b) { b = document.createElement('div'); b.id = 'presBadge'; b.style.cssText = 'position:fixed;right:18px;top:176px;z-index:4;font:800 11px Inter,system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 3px #000'; document.body.appendChild(b); }
+  const t = PRES_TIERS[Math.min(EG.pres, PRES_TIERS.length - 1)]; b.textContent = EG.pres ? '✦ PRESTIGE ' + EG.pres + ' · ' + t[0] + ' · x' + presMult().toFixed(2) + ' cash' : ''; b.style.color = t[1];
+  b.hidden = !GAME.started || !$('hud') || $('hud').hidden; }
+function presDo() { if (MONEY.v < presNeed()) return egT('you need ' + fmt$(presNeed()) + ' cash to prestige');
+  MONEY.v = 250000; addMoney(0); EG.pres++; egSave(); presBadge(); try { launchShow(PLAYER.x, PLAYER.z, 12); AUDIO.ding(); } catch (e) { }
+  egT('✦ prestige ' + EG.pres + '! cash reset, every payout is now x' + presMult().toFixed(2) + ' forever', 6); egCheckTroph(); }
+
+// ---------- 2. leaderboards: your records against the city's best ----------
+const RIVALS = ['Rami', 'Khalid', 'Omar', 'Yusuf', 'Faisal', 'Tariq', 'Saeed'];
+{ const _ua = updateAir; updateAir = function (dt) { const before = AIR.t; _ua(dt); if (before > 0.7 && AIR.t === 0 && before > EG.stunt) { EG.stunt = before; egSave(); egT('🏆 new longest jump: ' + before.toFixed(2) + 's'); } }; }
+function lbRows() { const rb = Object.values(SRACE.best || {}); const race = rb.length ? Math.min(...rb) : 0;
+  return [['Longest stunt jump', EG.stunt, 's', 1, [3.4, 3.1, 2.8, 2.4, 2.0]], ['Fastest street race', race, 's', -1, [38, 44, 51, 60, 72]], ['Bosses defeated', EG.bossKills, '', 1, [25, 18, 12, 7, 3]], ['Fastest boss kill', EG.bossBest, 's', -1, [22, 31, 45, 60, 90]],
+    ['Heists pulled', EG.heists, '', 1, [20, 14, 9, 5, 2]], ['Highest level', PROG.lvl, '', 1, [80, 60, 45, 30, 15]], ['Longest iron run', EG.ironBest, 's', 1, [3600, 2400, 1500, 900, 300]], ['Fastest city hunt', EG.huntBest, 's', -1, [95, 120, 150, 200, 260]], ['Prestige', EG.pres, '', 1, [7, 5, 3, 2, 1]]]; }
+function lbOpen() { const p = uiPanel('lbBox', '🏆 Leaderboards'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  for (const [name, mine, u, dir, riv] of lbRows()) { const list = riv.map((v, i) => [RIVALS[(i + name.length) % RIVALS.length], v]); if (mine) list.push(['You', mine]); list.sort((a, c) => dir > 0 ? c[1] - a[1] : a[1] - c[1]);
+    const rank = mine ? list.findIndex(r => r[0] === 'You') + 1 : 0, fm = v => u === 's' ? (name.includes('iron') || name.includes('hunt') || name.includes('boss') || name.includes('race') ? egS(v) : v.toFixed(2) + 's') : v.toLocaleString('en-US');
+    const d = document.createElement('div'); d.style.cssText = 'margin:8px 0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05)'; d.innerHTML = '<b>' + name + '</b> <span style="color:#94a3b8">' + (rank ? 'you are #' + rank : 'no record yet') + '</span>';
+    const ol = document.createElement('div'); ol.style.cssText = 'font-size:13px;margin-top:4px;color:#cbd5e1'; ol.textContent = list.slice(0, 6).map((r, i) => (i + 1) + '. ' + r[0] + ' ' + fm(r[1])).join('   ·   '); d.appendChild(ol); w.appendChild(d); } }
+
+// ---------- 3. boss fights: huge rare enemies with unique loot ----------
+const BOSSES = [{ id: 'brute', name: 'The Brute', hp: 2500, col: '#7f1d1d', loot: 2.5e7 }, { id: 'goldking', name: 'Gold King', hp: 4000, col: '#b45309', loot: 6e7 }, { id: 'shadow', name: 'The Shadow', hp: 5500, col: '#111827', loot: 1.2e8 }];
+const BOSS = { on: null, next: 600 + Math.random() * 300, bar: null };
+function bossSpawn(i) { if (BOSS.on || !PM) return; const d = BOSSES[i == null ? Math.floor(Math.random() * BOSSES.length) : i], P = PLAYER;
+  const a = Math.random() * 6.28; let x = P.x + Math.sin(a) * 26, z = P.z + Math.cos(a) * 26; const H = makeHuman({ shirt: d.col, pants: '#1f2937', shoes: '#111', skin: '#8d5524', hair: '#111' }); H.root.scale.setScalar(2.1); scene.add(H.root);
+  BOSS.on = { d, H, x, z, y: groundAt(x, z, P.y + 3, 2), hp: d.hp, t: 0, hitCd: 0, ph: 0, stun: 0 }; setWaypointQuiet(x, z, d.name);
+  egT('☠️ boss fight! ' + d.name.toLowerCase() + ' has appeared nearby. take him down for ' + fmt$(d.loot) + ' + unique loot', 6); try { AUDIO.whoosh(); } catch (e) { } bossBar(); }
+function bossBar() { if (!BOSS.bar) { const b = document.createElement('div'); b.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);width:min(460px,80vw);z-index:6;font:800 12px Inter,system-ui,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none'; b.innerHTML = '<div></div><div style="height:10px;border-radius:6px;background:rgba(0,0,0,.5);overflow:hidden;margin-top:4px;border:1px solid rgba(255,255,255,.25)"><i style="display:block;height:100%;background:linear-gradient(90deg,#ef4444,#f97316)"></i></div>'; document.body.appendChild(b); BOSS.bar = b; }
+  const B = BOSS.on; BOSS.bar.hidden = !B; if (B) { BOSS.bar.firstChild.textContent = '☠️ ' + B.d.name.toUpperCase() + ' · ' + Math.max(0, Math.ceil(B.hp)) + ' HP'; BOSS.bar.querySelector('i').style.width = Math.max(0, B.hp / B.d.hp * 100) + '%'; } }
+function bossHurt(n, src) { const B = BOSS.on; if (!B || B.hp <= 0) return; B.hp -= n; B.stun = 0.12; try { bloodFX(B.x, B.y + 2.4, B.z, B.x - PLAYER.x, B.z - PLAYER.z, 6); } catch (e) { } bossBar(); if (B.hp <= 0) bossDie(src); }
+function bossDie() { const B = BOSS.on; scene.remove(B.H.root); BOSS.on = null; bossBar(); clearWaypoint(); EG.bossKills++; if (!EG.bossBest || B.t < EG.bossBest) EG.bossBest = B.t; EG.troph['boss_' + B.d.id] = 1; egSave();
+  payExact(B.d.loot, B.d.name + ' loot'); xpAdd(1500); crewXP(200); try { launchShow(B.x, B.z, 6); } catch (e) { }
+  egT('☠️ ' + B.d.name.toLowerCase() + ' defeated in ' + egS(B.t) + '! +' + fmt$(B.d.loot) + ' · trophy unlocked', 6); egCheckTroph(); }
+function bossFrame(dt) { if (!BOSS.on) { if (GAME.started && !JAIL.active) { BOSS.next -= dt; if (BOSS.next <= 0) { BOSS.next = 900 + Math.random() * 600; bossSpawn(); } } return; }
+  const B = BOSS.on, P = PLAYER; B.t += dt; B.stun -= dt; const dx = P.x - B.x, dz = P.z - B.z, d = Math.hypot(dx, dz);
+  if (d > 220) { scene.remove(B.H.root); BOSS.on = null; bossBar(); egT('the boss got away'); return; }
+  const sp = B.stun > 0 ? 0 : d > 2.6 ? 3.4 + (1 - B.hp / B.d.hp) * 2 : 0; if (sp > 0 && !P.car) { B.x += dx / d * sp * dt; B.z += dz / d * sp * dt; } B.y = damp(B.y, groundAt(B.x, B.z, B.y + 3, 2), 10, dt); B.ph += dt * sp * 1.6;
+  B.H.root.position.set(B.x, B.y, B.z); B.H.root.rotation.y = Math.atan2(dx, dz); const L = B.H.limbs; if (L) for (const s of [-1, 1]) { L[s].hip.rotation.x = Math.sin(B.ph) * 0.6 * s; L[s].sh.rotation.x = d < 3 ? -1.4 + Math.sin(B.t * 8) * 0.6 : -Math.sin(B.ph) * 0.5 * s; }
+  B.hitCd -= dt; if (d < 3 && B.hitCd <= 0 && !P.car && !GAME.ending) { B.hitCd = 1.1; P.health -= 14; GAME.hurtFlash = 0.4; GAME.sshake = 0.3; P.vx += dx / (d || 1) * 7; P.vz += dz / (d || 1) * 7; P.vy = 4; P.ground = false; try { AUDIO.crash(5); } catch (e) { }
+    if (P.health <= 0 && !GAME.ending) { P.health = 0; GAME.wasted(); } }
+  for (const c of ECREW.live) if (Math.hypot(c.x - B.x, c.z - B.z) < 25) { c.shotT = (c.shotT || 0) - dt; if (c.shotT <= 0) { c.shotT = 0.6; try { FX.tracer(c.x, c.y + 1.4, c.z, B.x, B.y + 2.4, B.z, 0xffe6a0); } catch (e) { } bossHurt(10 + 6 * c.lvl, 'crew'); if (!BOSS.on) break; } }
+}
+{ const _f = fire; fire = function () { _f.apply(this, arguments); const B = BOSS.on; if (!B) return; const t = Math.min(rayPoint(B.x, B.y + 2.3, B.z, 0.9), rayPoint(B.x, B.y + 1.2, B.z, 0.8), rayPoint(B.x, B.y + 3.4, B.z, 0.45));
+  if (t < 1e8 && t < rayCast(_ro.x, _ro.y, _ro.z, _ray.x, _ray.y, _ray.z, 140, false)) bossHurt((PLAYER.weapon === 2 ? 22 : 55) * (t === rayPoint(B.x, B.y + 3.4, B.z, 0.45) ? 2 : 1), 'gun'); }; }
+{ const _p = punch; punch = function () { _p.apply(this, arguments); const B = BOSS.on; if (B && Math.hypot(B.x - PLAYER.x, B.z - PLAYER.z) < 2.8) bossHurt(30, 'fist'); }; }
+
+// ---------- 4. collections money can't buy: trophy outfits ----------
+const TROPHIES = [
+  { k: 'boss_brute', n: 'Brute Slayer jacket', hint: 'defeat The Brute', o: { shirt: '#7f1d1d', pants: '#111827', shoes: '#ef4444', hair: '#111' } },
+  { k: 'boss_goldking', n: 'Gold King robe', hint: 'defeat the Gold King', o: { shirt: '#d4a017', pants: '#f8fafc', shoes: '#111', hair: '#111', thobe: 1, shm: 'white', bisht: 1 } },
+  { k: 'boss_shadow', n: 'Shadow suit', hint: 'defeat The Shadow', o: { shirt: '#030712', pants: '#030712', shoes: '#7c3aed', hair: '#111', glasses: true } },
+  { k: 'heist3', n: 'Mastermind fit', hint: 'pull off 3 big heists', o: { shirt: '#14532d', pants: '#1f2937', shoes: '#facc15', hair: '#111', cap: true } },
+  { k: 'pres1', n: 'Prestige whites', hint: 'prestige once', o: { shirt: '#ffffff', pants: '#ffffff', shoes: '#ffd166', hair: '#111' } },
+  { k: 'iron', n: 'Iron man tee', hint: 'survive a 15 min iron run', o: { shirt: '#64748b', pants: '#0f172a', shoes: '#94a3b8', hair: '#111' } },
+  { k: 'hunt', n: 'Hunter camo', hint: 'finish a city hunt', o: { shirt: '#4d7c0f', pants: '#365314', shoes: '#422006', hair: '#111' } },
+  { k: 'season_winter', n: 'Snow thobe', hint: 'winter event: collect all 15 snowflakes', o: { shirt: '#e0f2fe', pants: '#e0f2fe', shoes: '#0c4a6e', hair: '#111', thobe: 1, shm: 'white' } },
+  { k: 'season_ramadan', n: 'Lantern bisht', hint: 'ramadan event: collect all 15 lanterns', o: { shirt: '#fef3c7', pants: '#fef3c7', shoes: '#111', hair: '#111', thobe: 1, shm: 'red', bisht: 1 } },
+  { k: 'season_eid', n: 'Eid gold thobe', hint: 'eid event: collect all 15 gifts', o: { shirt: '#fde68a', pants: '#fde68a', shoes: '#111', hair: '#111', thobe: 1, shm: 'red' } },
+  { k: 'mayor', n: 'Mayor suit', hint: 'build 3 mayor projects', o: { shirt: '#1e3a8a', pants: '#0f172a', shoes: '#111', hair: '#111', glasses: true } }];
+for (const t of TROPHIES) { t.idx = OUTFITS.length; OUTFITS.push(Object.assign({ name: '🏆 ' + t.n, price: 0, skin: '#c68e63', trophy: t.k }, t.o)); }
+function egCheckTroph() { if (EG.pres >= 1) EG.troph.pres1 = 1; if (EG.heists >= 3) EG.troph.heist3 = 1; if (Object.keys(EG.built).length >= 3) EG.troph.mayor = 1;
+  let n = 0; for (const t of TROPHIES) if (EG.troph[t.k] && !OWNED.includes(t.idx)) { OWNED.push(t.idx); n++; egT('🏆 collection unlocked: ' + t.n.toLowerCase() + ' (find it in the clothes shop)', 5); } if (n) store.set('owned', OWNED); egSave(); }
+{ const _rs = renderShop; renderShop = function () { const r = _rs.apply(this, arguments); if (SHOP.tab !== 'clothes') return r;
+  for (const c of $('shopList').children) { const nm = c.children[1] && c.children[1].textContent, t = TROPHIES.find(x => '🏆 ' + x.n === nm); if (!t || OWNED.includes(t.idx)) continue; const b = c.children[3]; b.textContent = '🔒 ' + t.hint; b.disabled = true; c.style.opacity = 0.6; c.children[2].textContent = 'challenge only'; }
+  return r; }; }
+function collOpen() { const p = uiPanel('collBox', '🏆 Collections'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  const got = TROPHIES.filter(t => OWNED.includes(t.idx)).length; w.innerHTML = '<p style="color:#94a3b8">' + got + ' / ' + TROPHIES.length + ' collected. these can never be bought.</p>';
+  for (const t of TROPHIES) { const own = OWNED.includes(t.idx); w.appendChild(uiRow((own ? '✅ ' : '🔒 ') + '<b>' + t.n + '</b><br><span style="color:#94a3b8">' + t.hint + '</span>', '', own ? 'Wear' : 'Locked', () => { PLAYER.outfit = t.idx; store.set('outfit', t.idx); applyOutfit(); egT('wearing ' + t.n.toLowerCase()); }, !own)); } }
+
+// ---------- 5. mansion builder: furnish the penthouse ----------
+const FURN = [['Sofa', 2.5e6, '#475569', [2.2, 0.8, 0.9]], ['Big TV', 4e6, '#0f172a', [2.4, 1.4, 0.12]], ['Plant', 5e5, '#15803d', [0.6, 1.4, 0.6]], ['Gold statue', 2.5e7, '#d4a017', [0.7, 2.2, 0.7]], ['Trophy case', 8e6, '#7c2d12', [1.6, 2, 0.5]], ['Arcade machine', 6e6, '#7c3aed', [0.8, 1.8, 0.8]], ['Gold bars', 5e7, '#facc15', [1.2, 0.6, 0.7]], ['Rug', 1.5e6, '#991b1b', [3, 0.03, 2]], ['Lamp', 8e5, '#fde68a', [0.4, 1.8, 0.4]], ['Supercar display', 7.5e7, '#ef4444', [4.2, 1.1, 1.9]]];
+const MAN = { meshes: [] };
+function egInPent() { const P = PLAYER; return P.x > 186 && P.x < 212 && P.z > -12 && P.z < 12 && Math.abs(P.y - LV.pent) < 3; }
+function furnMesh(f) { const d = FURN[f.i]; if (!d) return; const [w, h, l] = d[3], g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: d[2], roughness: 0.5, metalness: /Gold|bars/.test(d[0]) ? 0.9 : 0.1 });
+  const box = (x, y, z, a, b, c, mm) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), mm || m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); };
+  if (d[0] === 'Sofa') { box(0, 0.22, 0, w, 0.44, l); box(0, 0.6, -l / 2 + 0.12, w, 0.6, 0.24); box(-w / 2 + 0.12, 0.45, 0, 0.24, 0.5, l); box(w / 2 - 0.12, 0.45, 0, 0.24, 0.5, l); }
+  else if (d[0] === 'Plant') { box(0, 0.25, 0, 0.5, 0.5, 0.5, new THREE.MeshStandardMaterial({ color: '#78350f' })); const s = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), m); s.position.y = 1.0; g.add(s); }
+  else if (d[0] === 'Gold statue') { box(0, 0.3, 0, 0.8, 0.6, 0.8, new THREE.MeshStandardMaterial({ color: '#e5e7eb' })); const H = makeHuman({ shirt: '#d4a017', pants: '#d4a017', shoes: '#d4a017', skin: '#d4a017', hair: '#d4a017' }); H.root.position.y = 0.6; H.root.traverse(o => { if (o.isMesh) o.material = m; }); g.add(H.root); }
+  else if (d[0] === 'Big TV') { box(0, 1.3, 0, w, h, l); box(0, 1.3, 0.07, w - 0.12, h - 0.12, 0.02, new THREE.MeshStandardMaterial({ color: '#1d4ed8', emissive: '#1e40af', emissiveIntensity: 0.8 })); box(0, 0.3, 0, 1.6, 0.6, 0.45, new THREE.MeshStandardMaterial({ color: '#1f2937' })); }
+  else if (d[0] === 'Lamp') { box(0, 0.8, 0, 0.06, 1.6, 0.06, new THREE.MeshStandardMaterial({ color: '#111' })); const s = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.4, 12, 1, true), new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#fbbf24', emissiveIntensity: 1, side: THREE.DoubleSide })); s.position.y = 1.65; g.add(s); }
+  else if (d[0] === 'Supercar display') { try { const c = makeCar('vento', 0, 0, 0); if (c && c.mesh) { scene.remove(c.mesh); g.add(c.mesh); c.mesh.position.set(0, 0.15, 0); const k = CARS.indexOf(c); if (k >= 0) CARS.splice(k, 1); } else box(0, h / 2, 0, w, h, l); } catch (e) { box(0, h / 2, 0, w, h, l); } box(0, 0.07, 0, w + 0.6, 0.14, l + 0.6, new THREE.MeshStandardMaterial({ color: '#111827', metalness: 0.6 })); }
+  else box(0, h / 2, 0, w, h, l);
+  g.position.set(f.x, LV.pent, f.z); g.rotation.y = f.r; scene.add(g); MAN.meshes.push(g); }
+function furnAll() { for (const m of MAN.meshes) scene.remove(m); MAN.meshes = []; for (const f of EG.furn) furnMesh(f); }
+function manOpen() { const p = uiPanel('manBox', '🏠 Mansion builder'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  w.innerHTML = '<p style="color:#94a3b8">' + (egInPent() ? 'items are placed right in front of you, facing you.' : 'go to your penthouse to place furniture.') + ' ' + EG.furn.length + ' items placed.</p>';
+  FURN.forEach((f, i) => w.appendChild(uiRow('<b>' + f[0] + '</b>', fmt$(f[1]), 'Place', () => { if (!egInPent()) return egT('go to your penthouse first'); if (MONEY.v < f[1]) return egT('not enough cash'); const P = PLAYER, fx = Math.sin(P.h), fz = Math.cos(P.h);
+    addMoney(-f[1], f[0]); const it = { i, x: clamp(P.x + fx * 2.4, 187, 211), z: clamp(P.z + fz * 2.4, -11, 11), r: P.h + Math.PI }; EG.furn.push(it); egSave(); furnMesh(it); manOpen(); egT('placed ' + f[0].toLowerCase()); }, !egInPent())));
+  if (EG.furn.length) w.appendChild(uiRow('<b>Remove last item</b>', 'refund 50%', 'Undo', () => { const it = EG.furn.pop(); if (it) payExact(FURN[it.i][1] / 2, 'Refund'); egSave(); furnAll(); manOpen(); })); }
+
+// ---------- 6. NPC crew: hire up to 3, they follow you, level up and fight with you ----------
+const ECREW_NAMES = ['Majed', 'Bader', 'Nasser', 'Hamad', 'Sultan', 'Fahad'];
+const ECREW = { live: [] };
+function crewBuild() { for (const c of ECREW.live) scene.remove(c.H.root); ECREW.live = []; EG.crew.forEach((c, i) => { const H = makeHuman({ shirt: ['#111827', '#7f1d1d', '#1e3a8a'][i % 3], pants: '#1f2937', shoes: '#111', skin: ['#8d5524', '#c68e63', '#e0ac69'][i % 3], hair: '#111', cap: i === 1 }); scene.add(H.root); ECREW.live.push(Object.assign(c, { H, x: PLAYER.x - 2 - i, y: PLAYER.y, z: PLAYER.z - 2, ph: 0 })); }); }
+function crewXP(n) { for (const c of EG.crew) { c.xp = (c.xp || 0) + n; while (c.xp >= 300 * c.lvl) { c.xp -= 300 * c.lvl; c.lvl++; egT('⬆️ crew member ' + c.name.toLowerCase() + ' reached level ' + c.lvl); } } egSave(); }
+function crewFrame(dt) { const P = PLAYER, hide = !!P.car || JAIL.active; for (let i = 0; i < ECREW.live.length; i++) { const c = ECREW.live[i], H = c.H; H.root.visible = !hide; if (hide) { c.x = P.x; c.z = P.z; c.y = P.y; continue; }
+    const a = P.h + Math.PI + (i - 1) * 0.7, tx = P.x + Math.sin(a) * (2 + i * 0.4), tz = P.z + Math.cos(a) * (2 + i * 0.4), dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
+    if (d > 40 || Math.abs(c.y - P.y) > 6) { c.x = tx; c.z = tz; c.y = P.y; }
+    const sp = d > 0.6 ? Math.min(9, d * 2.2) : 0; if (sp) { c.x += dx / d * sp * dt; c.z += dz / d * sp * dt; } c.y = damp(c.y, groundAt(c.x, c.z, P.y + 1.5, 2), 12, dt); c.ph += dt * sp * 1.8;
+    H.root.position.set(c.x, c.y, c.z); H.root.rotation.y = sp ? Math.atan2(dx, dz) : P.h; const L = H.limbs; if (L) for (const s of [-1, 1]) { L[s].hip.rotation.x = Math.sin(c.ph) * 0.6 * s * Math.min(1, sp / 3); L[s].knee.rotation.x = Math.max(0, Math.sin(c.ph + s)) * 0.7 * Math.min(1, sp / 3); L[s].sh.rotation.x = -Math.sin(c.ph) * 0.5 * s * Math.min(1, sp / 3); } }
+  // the crew distracts the cops now and then
+  if (ECREW.live.length && WANT.stars > 0) { ECREW.cop = (ECREW.cop || 0) + dt; if (ECREW.cop > 30 / ECREW.live.length) { ECREW.cop = 0; const lv = Math.max(...EG.crew.map(c => c.lvl)); if (Math.random() < 0.25 + lv * 0.05) { WANT.heat = Math.max(0, WANT.heat - 1); WANT.stars = Math.floor(WANT.heat); egT('🧑‍🤝‍🧑 your crew pulled the cops away · ' + WANT.stars + '★'); } } } }
+function crewOpen() { const p = uiPanel('crewBox', '🧑‍🤝‍🧑 Your crew'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  w.innerHTML = '<p style="color:#94a3b8">crew follow you, shoot bosses with you and pull cops off your back. they level up from boss fights and heists.</p>';
+  EG.crew.forEach((c, i) => w.appendChild(uiRow('<b>' + c.name + '</b> · level ' + c.lvl + '<br><span style="color:#94a3b8">' + (c.xp || 0) + '/' + 300 * c.lvl + ' xp</span>', 'train: ' + fmt$(5e6 * c.lvl), 'Train', () => { if (MONEY.v < 5e6 * c.lvl) return egT('not enough cash'); addMoney(-5e6 * c.lvl, 'Crew training'); crewXP(0); c.xp = 300 * c.lvl; crewXP(0); crewOpen(); })));
+  EG.crew.forEach((c, i) => w.appendChild(uiRow('Fire ' + c.name, '', 'Fire', () => { EG.crew.splice(i, 1); egSave(); crewBuild(); crewOpen(); })));
+  if (EG.crew.length < 3) w.appendChild(uiRow('<b>Hire a crew member</b>', fmt$(2.5e7), 'Hire', () => { if (MONEY.v < 2.5e7) return egT('not enough cash'); addMoney(-2.5e7, 'Crew'); const nm = ECREW_NAMES.find(n => !EG.crew.some(c => c.name === n)) || 'Ali'; EG.crew.push({ name: nm, lvl: 1, xp: 0 }); egSave(); crewBuild(); crewOpen(); egT(nm.toLowerCase() + ' joined your crew'); })); }
+
+// ---------- 7. seasonal events (by the real date): winter snow, ramadan lanterns, eid fireworks ----------
+function seasonNow() { const d = new Date(), y = d.getFullYear(), t = d.getTime(), D = (m, dd) => new Date(y, m - 1, dd).getTime();
+  const RAM = { 2027: [[2, 8], [3, 9], [3, 10], [3, 13], [5, 16], [5, 19]], 2028: [[1, 28], [2, 26], [2, 27], [3, 1], [5, 5], [5, 8]], 2026: [[2, 18], [3, 19], [3, 20], [3, 23], [5, 26], [5, 29]] }[y];
+  if (RAM) { if (t >= D(...RAM[0]) && t < D(...RAM[1])) return 'ramadan'; if ((t >= D(...RAM[2]) && t < D(...RAM[3]) + 864e5) || (t >= D(...RAM[4]) && t < D(...RAM[5]) + 864e5)) return 'eid'; }
+  const m = d.getMonth() + 1; if (m === 12 || (m === 1 && d.getDate() <= 15)) return 'winter'; return null; }
+const SEA = { id: seasonNow(), snow: null, tokens: [], deco: [], fwT: 0 };
+const SEA_INFO = { winter: ['❄️', 'snowflake', 'Winter in Coralina'], ramadan: ['🏮', 'lantern', 'Ramadan nights'], eid: ['🎁', 'gift', 'Eid Mubarak'] };
+function seasonBuild() { const id = SEA.id; if (!id) return; const st = EG.season[id] = EG.season[id] || { got: [] };
+  if (id === 'winter') { const N = 2500, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = rr(-60, 60); p[i * 3 + 1] = rr(0, 40); p[i * 3 + 2] = rr(-60, 60); } g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    SEA.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.16, transparent: true, opacity: 0.85, depthWrite: false })); SEA.snow.frustumCulled = false; scene.add(SEA.snow); }
+  if (id === 'ramadan' || id === 'eid') { const lm = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 1.4 }), cx = (HOT.x0 + HOT.x1) / 2, cz = (HOT.z0 + HOT.z1) / 2;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = 26, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; const l = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.5, 8), lm); l.position.set(x, groundAt(x, z, 20, 2) + 4.2, z); scene.add(l); SEA.deco.push(l); } }
+  // 15 collectable tokens around the city
+  const tm = new THREE.MeshStandardMaterial({ color: id === 'winter' ? '#bae6fd' : id === 'ramadan' ? '#fbbf24' : '#f472b6', emissive: id === 'winter' ? '#38bdf8' : id === 'ramadan' ? '#f59e0b' : '#db2777', emissiveIntensity: 1.2 });
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let i = 0, tries = 0; i < 15 && tries < 4000; tries++) { const x = -260 + rnd() * 520, z = -260 + rnd() * 520; if (query(x - 1, z - 1, x + 1, z + 1).length) continue; const y = groundAt(x, z, 30, 3); if (!(y > -0.5 && y < 8)) continue;
+    const m = new THREE.Mesh(id === 'winter' ? new THREE.OctahedronGeometry(0.45) : id === 'ramadan' ? new THREE.CylinderGeometry(0.3, 0.38, 0.7, 8) : new THREE.BoxGeometry(0.6, 0.6, 0.6), tm); m.position.set(x, y + 1.2, z); m.visible = !st.got.includes(i); scene.add(m); SEA.tokens.push({ m, i, x, y, z }); i++; }
+  setTimeout(() => egT(SEA_INFO[id][0] + ' ' + SEA_INFO[id][2].toLowerCase() + ' event is live! collect 15 ' + SEA_INFO[id][1] + 's around the city for a limited outfit (' + st.got.length + '/15)', 7), 6000); }
+function seasonFrame(dt) { const id = SEA.id; if (!id) return; const P = PLAYER;
+  if (SEA.snow) { const a = SEA.snow.geometry.attributes.position, p = a.array; for (let i = 0; i < p.length; i += 3) { p[i + 1] -= dt * (1.2 + (i % 7) * 0.12); p[i] += Math.sin(GAME.t + i) * dt * 0.3; if (p[i + 1] < 0) p[i + 1] += 40; } a.needsUpdate = true; SEA.snow.position.set(camera.position.x, camera.position.y - 15, camera.position.z); SEA.snow.visible = P.y < 40 && !interiorAt(P.x, P.y, P.z); }
+  const st = EG.season[id]; for (const t of SEA.tokens) { if (!t.m.visible) continue; t.m.rotation.y += dt * 2; t.m.position.y = t.y + 1.2 + Math.sin(GAME.t * 2 + t.i) * 0.2;
+    if (Math.hypot(P.x - t.x, P.z - t.z) < 1.8 && Math.abs(P.y - t.y) < 3) { t.m.visible = false; st.got.push(t.i); payExact(1e6, 'Season'); egT(SEA_INFO[id][0] + ' ' + st.got.length + '/15 · +$1,000,000'); if (st.got.length >= 15) { EG.troph['season_' + id] = 1; egCheckTroph(); } egSave(); } }
+  if (id === 'eid') { const h = (GAME.clock || 0); SEA.fwT -= dt; if (SEA.fwT <= 0) { SEA.fwT = 40; const night = typeof isNight === 'function' ? isNight() : true; if (night) try { launchShow((HOT.x0 + HOT.x1) / 2, (HOT.z0 + HOT.z1) / 2 - 40, 8); } catch (e) { } void h; } } }
+function seasonNext() { const ids = Object.keys(SEA_INFO); return 'events rotate with the real calendar: winter (dec to mid jan), ramadan, and both eids.'; void ids; }
+
+// ---------- 8. heists: buy gear, scout, drill the vault, escape ----------
+const GEAR = [['drill', 'Thermal drill', 5e6], ['mask', 'Masks', 1e6], ['hack', 'Hacking laptop', 8e6], ['van', 'Getaway plan', 3e6]];
+const HEISTS = [{ id: 'bank', name: 'Coralina Central Bank', pay: 6e7, need: ['drill', 'mask'], b: 3 }, { id: 'casino', name: 'Royal Casino Vault', pay: 1.2e8, need: ['drill', 'mask', 'hack'], b: 21 }, { id: 'gold', name: 'Gold Reserve', pay: 2.5e8, need: ['drill', 'mask', 'hack', 'van'], b: 42 }];
+const HEI = { on: null, ui: null };
+function heistSpot(h) { const B = WORLD.buildings[h.b % WORLD.buildings.length]; return { x: (B.x0 + B.x1) / 2, z: B.z1 + 2.2, sx: (B.x0 + B.x1) / 2 + 30, sz: B.z1 + 22 }; }
+function heistStart(h) { if (HEI.on) return egT('finish your current heist first'); const miss = h.need.filter(k => !EG.gear[k]); if (miss.length) return egT('you still need: ' + miss.map(k => GEAR.find(g => g[0] === k)[1].toLowerCase()).join(', '));
+  for (const k of h.need) EG.gear[k]--; egSave(); const s = heistSpot(h); HEI.on = { h, s, step: 0, t: 0, drill: 0 }; setWaypointQuiet(s.sx, s.sz, 'Scout: ' + h.name); egT('💼 heist started: ' + h.name.toLowerCase() + ' · step 1: scout the place (go to the waypoint)', 6); }
+function heistUI() { if (!HEI.ui) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:120px;z-index:5;padding:10px 14px;border-radius:12px;background:rgba(10,14,25,.78);font:700 13px Inter,system-ui,sans-serif;color:#e6edf7;max-width:260px;pointer-events:none;border:1px solid rgba(255,255,255,.12)'; document.body.appendChild(d); HEI.ui = d; }
+  const H = HEI.on; HEI.ui.hidden = !H; if (!H) return; const steps = ['Scout the place', 'Drill the vault', 'Escape to the safehouse']; HEI.ui.innerHTML = '💼 <b>' + H.h.name + '</b><br>' + steps.map((s, i) => (i < H.step ? '✅ ' : i === H.step ? '➡️ ' : '▫️ ') + s).join('<br>') + (H.step === 1 ? '<br>drill: ' + Math.round(H.drill / 8 * 100) + '% (stay close)' : '') + '<br><span style="color:#94a3b8">' + egS(H.t) + '</span>'; }
+function heistFrame(dt) { const H = HEI.on; if (!H) { if (HEI.ui) HEI.ui.hidden = true; return; } const P = PLAYER; H.t += dt; const s = H.s;
+  if (H.step === 0 && Math.hypot(P.x - s.sx, P.z - s.sz) < 6) { H.step = 1; setWaypointQuiet(s.x, s.z, 'Vault'); egT('scouted. step 2: get to the vault and drill it (stay within 4m)', 5); }
+  else if (H.step === 1 && Math.hypot(P.x - s.x, P.z - s.z) < 4 && !P.car) { H.drill += dt; if (Math.random() < dt * 8) try { FX.spark(s.x, P.y + 1, s.z); } catch (e) { } if (H.drill >= 8) { H.step = 2; crime('heist', 4, 4); const a = Math.random() * 6.28; H.ex = P.x + Math.sin(a) * 260; H.ez = P.z + Math.cos(a) * 260; H.ex = clamp(H.ex, -280, 280); H.ez = clamp(H.ez, -280, 280); setWaypointQuiet(H.ex, H.ez, 'Safehouse'); egT('🚨 vault open! step 3: escape to the safehouse with the cops on you', 5); } }
+  else if (H.step === 2 && Math.hypot(P.x - H.ex, P.z - H.ez) < 8) { const pay = H.h.pay; payExact(pay, H.h.name); EG.heists++; if (!EG.heistBest || H.t < EG.heistBest) EG.heistBest = H.t; xpAdd(2000); crewXP(250); WANT.heat = 0; WANT.stars = 0; HEI.on = null; clearWaypoint(); egSave(); egCheckTroph(); egT('💰 heist complete in ' + egS(H.t) + '! +' + fmt$(pay), 7); }
+  if (JAIL.active || GAME.ending) { HEI.on = null; clearWaypoint(); egT('heist failed'); } heistUI(); }
+function heistOpen() { const p = uiPanel('heiBox', '💼 Heists'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  w.innerHTML = '<p style="color:#94a3b8">buy the gear, then plan the job: scout → drill the vault → escape. gear is used up on each heist.</p><h3 style="margin:8px 0 2px">Gear</h3>';
+  for (const [k, n, c] of GEAR) w.appendChild(uiRow('<b>' + n + '</b> · you have ' + (EG.gear[k] || 0), fmt$(c), 'Buy', () => { if (MONEY.v < c) return egT('not enough cash'); addMoney(-c, n); EG.gear[k] = (EG.gear[k] || 0) + 1; egSave(); heistOpen(); }));
+  const h3 = document.createElement('h3'); h3.style.margin = '12px 0 2px'; h3.textContent = 'Jobs'; w.appendChild(h3);
+  for (const h of HEISTS) w.appendChild(uiRow('<b>' + h.name + '</b><br><span style="color:#94a3b8">needs ' + h.need.map(k => GEAR.find(g => g[0] === k)[1].toLowerCase()).join(', ') + '</span>', fmt$(h.pay), HEI.on ? 'Busy' : 'Start', () => { b.closest('.overlay').querySelector('.btn').click(); heistStart(h); }, !!HEI.on)); }
+
+// ---------- 9. hard mode: iron run (no deaths, double cash) + timed city hunts ----------
+const HARD = { iron: store.get('ironOn', false), ironT: 0, hunt: null };
+{ const _w = GAME.wasted; GAME.wasted = function () { if (HARD.iron) { const t = HARD.ironT; HARD.iron = false; store.set('ironOn', false); if (t > EG.ironBest) EG.ironBest = t; egSave(); setTimeout(() => egT('💀 iron run over after ' + egS(t) + (t >= EG.ironBest ? ' · new record!' : ''), 6), 2500); } return _w.apply(this, arguments); }; }
+function huntStart() { if (HARD.hunt) return; const P = PLAYER, list = [], tm = new THREE.MeshStandardMaterial({ color: '#f43f5e', emissive: '#e11d48', emissiveIntensity: 1.5 });
+  for (let tries = 0; list.length < 10 && tries < 3000; tries++) { const a = Math.random() * 6.28, r = 40 + Math.random() * 200, x = clamp(P.x + Math.sin(a) * r, -280, 280), z = clamp(P.z + Math.cos(a) * r, -280, 280); if (query(x - 1, z - 1, x + 1, z + 1).length) continue; const y = groundAt(x, z, 30, 3); if (!(y > -0.5 && y < 8)) continue;
+    const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.35, 0.12, 40, 6), tm); m.position.set(x, y + 1.3, z); scene.add(m); const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 60, 6, 1, true), new THREE.MeshBasicMaterial({ color: '#f43f5e', transparent: true, opacity: 0.35, depthWrite: false })); beam.position.set(x, y + 30, z); scene.add(beam); list.push({ m, beam, x, y, z }); }
+  HARD.hunt = { list, t: 0, got: 0 }; egT('🎯 city hunt! find the 10 red targets (follow the beams) in 5 minutes', 6); }
+function huntEnd(win) { const H = HARD.hunt; for (const o of H.list) { scene.remove(o.m); scene.remove(o.beam); } HARD.hunt = null; if (win) { payExact(2.5e7, 'City hunt'); xpAdd(1200); EG.troph.hunt = 1; if (!EG.huntBest || H.t < EG.huntBest) EG.huntBest = H.t; egSave(); egCheckTroph(); egT('🎯 hunt done in ' + egS(H.t) + '! +$25,000,000', 6); } else egT('⏱️ time up! hunt failed (' + H.got + '/10)', 5); }
+function hardFrame(dt) { if (HARD.iron) { HARD.ironT += dt; if (HARD.ironT >= 900 && !EG.troph.iron) { EG.troph.iron = 1; egCheckTroph(); } if (HARD.ironT > EG.ironBest) EG.ironBest = HARD.ironT; }
+  const H = HARD.hunt; if (H) { H.t += dt; const P = PLAYER; for (const o of H.list) { if (!o.m.visible) continue; o.m.rotation.y += dt * 3; if (Math.hypot(P.x - o.x, P.z - o.z) < 2.2 && Math.abs(P.y - o.y) < 3) { o.m.visible = false; o.beam.visible = false; H.got++; try { AUDIO.ding(); } catch (e) { } egT('🎯 ' + H.got + '/10'); } }
+    if (H.got >= 10) huntEnd(true); else if (H.t > 300) huntEnd(false); }
+  let d = $('hardHud'); if (!d) { d = document.createElement('div'); d.id = 'hardHud'; d.style.cssText = 'position:fixed;right:18px;top:194px;z-index:4;font:800 11px Inter,system-ui,sans-serif;color:#f87171;text-align:right;pointer-events:none;text-shadow:0 1px 3px #000'; document.body.appendChild(d); }
+  d.textContent = (HARD.iron ? '💀 IRON RUN ' + egS(HARD.ironT) + ' · x2 cash ' : '') + (H ? ' 🎯 ' + H.got + '/10 · ' + Math.max(0, Math.ceil(300 - H.t)) + 's' : ''); d.hidden = !GAME.started || !$('hud') || $('hud').hidden; }
+function hardOpen() { const p = uiPanel('hardBox', '💀 Hard mode'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  w.appendChild(uiRow('<b>Iron run</b><br><span style="color:#94a3b8">all cash x2 while it lasts. one death ends it. best: ' + egS(EG.ironBest) + '</span>', HARD.iron ? 'running ' + egS(HARD.ironT) : '', HARD.iron ? 'Quit' : 'Start', () => { HARD.iron = !HARD.iron; HARD.ironT = 0; store.set('ironOn', HARD.iron); egT(HARD.iron ? '💀 iron run started. don\'t die.' : 'iron run stopped'); hardOpen(); }));
+  w.appendChild(uiRow('<b>City hunt</b><br><span style="color:#94a3b8">find 10 targets in 5 minutes · $25M · best: ' + (EG.huntBest ? egS(EG.huntBest) : 'none') + '</span>', '', HARD.hunt ? 'Running' : 'Start', () => { b.closest('.overlay').querySelector('.btn').click(); huntStart(); }, !!HARD.hunt));
+  w.appendChild(uiRow('<b>Summon a boss</b><br><span style="color:#94a3b8">call one in right now</span>', fmt$(5e6), BOSS.on ? 'Busy' : 'Summon', () => { if (MONEY.v < 5e6) return egT('not enough cash'); addMoney(-5e6, 'Boss'); b.closest('.overlay').querySelector('.btn').click(); bossSpawn(); }, !!BOSS.on)); }
+
+// ---------- 10. photo mode: free camera, filters, poses, save a picture (F9 or phone app) ----------
+const PH = { on: false, yaw: 0, pitch: 0.2, dist: 3.5, f: 0, bar: null };
+const PH_F = [['None', ''], ['Vivid', 'saturate(1.6) contrast(1.1)'], ['Noir', 'grayscale(1) contrast(1.3)'], ['Vintage', 'sepia(.7) contrast(.95) brightness(1.05)'], ['Warm', 'sepia(.25) saturate(1.3) hue-rotate(-10deg)'], ['Cool', 'saturate(1.1) hue-rotate(15deg) brightness(1.05)'], ['Dream', 'blur(1px) saturate(1.4) brightness(1.1)']];
+function photoToggle(on) { PH.on = on == null ? !PH.on : on; if (!PH.bar) { const d = document.createElement('div'); d.id = 'photoBar'; d.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:70;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px 12px;border-radius:14px;background:rgba(10,14,25,.82);font:700 13px Inter,system-ui,sans-serif;color:#fff;max-width:92vw';
+    const btn = (t, f) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; b.onclick = f; d.appendChild(b); return b; };
+    PH.fb = btn('Filter: None', () => { PH.f = (PH.f + 1) % PH_F.length; canvas.style.filter = PH_F[PH.f][1]; PH.fb.textContent = 'Filter: ' + PH_F[PH.f][0]; });
+    for (const e of EMOTES.slice(0, 6)) btn(e.i, () => { try { doEmote(e); } catch (er) { } });
+    btn('📸 Save', () => { try { renderer.render(scene, camera); const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d'); x.filter = PH_F[PH.f][1] || 'none'; x.drawImage(canvas, 0, 0); const a = document.createElement('a'); a.download = 'coralina-' + Date.now() + '.png'; a.href = c.toDataURL('image/png'); a.click(); egT('📸 photo saved'); } catch (e) { egT('could not save the photo'); } });
+    btn('Exit (F9)', () => photoToggle(false)); const tip = document.createElement('div'); tip.style.cssText = 'width:100%;text-align:center;color:#94a3b8;font-size:11px'; tip.textContent = 'drag / move mouse to orbit · scroll to zoom · Q/E up/down'; d.appendChild(tip); document.body.appendChild(d); PH.bar = d;
+    const st = document.createElement('style'); st.textContent = 'body.photo>*:not(canvas):not(#photoBar):not(#c):not(.overlay){visibility:hidden!important}'; document.head.appendChild(st); }
+  PH.bar.hidden = !PH.on; document.body.classList.toggle('photo', PH.on); if (!PH.on) canvas.style.filter = ''; PH.yaw = CAM.yaw; PH.pitch = 0.15; PH.dist = 3.5; if (PH.on) egT('📸 photo mode'); }
+addEventListener('keydown', e => { if (e.code === 'F9' && GAME.started) { e.preventDefault(); photoToggle(); } });
+addEventListener('mousemove', e => { if (!PH.on) return; if (document.pointerLockElement === canvas || e.buttons) { PH.yaw -= e.movementX * 0.004; PH.pitch = clamp(PH.pitch + e.movementY * 0.003, -1.2, 1.3); } });
+addEventListener('wheel', e => { if (PH.on) PH.dist = clamp(PH.dist + Math.sign(e.deltaY) * 0.4, 1.2, 25); }, { passive: true });
+{ const _up = updatePlayer; updatePlayer = function (dt) { if (PH.on) { PLAYER.vx = PLAYER.vz = 0; return; } _up(dt); }; }
+{ const _uc = updateCamera; updateCamera = function (dt) { _uc(dt); if (!PH.on) return; const P = PLAYER, c = P.car || P; if (kd('KeyQ')) PH.lift = (PH.lift || 0) + dt * 2; if (kd('KeyE')) PH.lift = (PH.lift || 0) - dt * 2; const ty = c.y + 1.2 + (PH.lift || 0);
+  camera.position.set(c.x + Math.sin(PH.yaw) * Math.cos(PH.pitch) * PH.dist, ty + Math.sin(PH.pitch) * PH.dist, c.z + Math.cos(PH.yaw) * Math.cos(PH.pitch) * PH.dist); camera.up.set(0, 1, 0); camera.lookAt(c.x, ty, c.z); camera.fov = 55; camera.updateProjectionMatrix(); try { if (PM && PM.root) PM.root.visible = true; } catch (e) { } }; }
+
+// ---------- 11. mayor mode: spend billions to build new parts of the city ----------
+const MAYOR = [{ id: 'monument', name: 'Coralina Monument', cost: 1e9, inc: 2e6, w: 14, d: 14 }, { id: 'stadium', name: 'Coralina Stadium', cost: 2.5e9, inc: 6e6, w: 70, d: 50 }, { id: 'track', name: 'Grand Prix Racetrack', cost: 4e9, inc: 1e7, w: 90, d: 50 }, { id: 'tower', name: 'Skyline Tower', cost: 6e9, inc: 1.6e7, w: 24, d: 24 }, { id: 'statue', name: 'Statue of You', cost: 5e8, inc: 1e6, w: 10, d: 10 }];
+const MAY = { meshes: {} };
+function mayorSpot(p) { const P = PLAYER; let best = null, bd = 1e9; for (let x = -300; x <= 300; x += 15) for (let z = -300; z <= 300; z += 15) { const hw = p.w / 2 + 3, hd = p.d / 2 + 3; if (query(x - hw, z - hd, x + hw, z + hd).length) continue; let ok = true; for (const [ox, oz] of [[0, 0], [-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]]) { const y = groundAt(x + ox, z + oz, 30, 3); if (!(y > -0.3 && y < 3)) { ok = false; break; } } if (!ok) continue;
+    if (Object.values(EG.built).some(s => Math.abs(s.x - x) < 60 && Math.abs(s.z - z) < 60)) continue; const d = Math.hypot(x - P.x, z - P.z); if (d < bd) { bd = d; best = { x, z }; } } return best; }
+function mayorMesh(id) { const p = MAYOR.find(m => m.id === id), s = EG.built[id]; if (!p || !s) return; const g = new THREE.Group(), y0 = groundAt(s.x, s.z, 30, 3), M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6 }, o || {}));
+  const box = (x, y, z, a, b, c, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); };
+  const col = (x0, y0c, z0, x1, y1, z1) => addBox(s.x + x0, y0 + y0c, s.z + z0, s.x + x1, y0 + y1, s.z + z1);
+  if (id === 'monument') { box(0, 0.5, 0, 12, 1, 12, M('#e5e7eb')); const ob = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, 30, 4), M('#f5f5f4')); ob.position.y = 16; ob.rotation.y = Math.PI / 4; g.add(ob); const tip = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.5, 4), M('#d4a017', { metalness: 0.9 })); tip.position.y = 32.2; tip.rotation.y = Math.PI / 4; g.add(tip); col(-6, 0, -6, 6, 1, 6); col(-1.6, 0, -1.6, 1.6, 31, 1.6); }
+  else if (id === 'stadium') { const ring = new THREE.Mesh(new THREE.CylinderGeometry(34, 30, 14, 40, 1, true), M('#cbd5e1', { side: THREE.DoubleSide })); ring.scale.z = 0.7; ring.position.y = 7; g.add(ring); const field = new THREE.Mesh(new THREE.CircleGeometry(28, 40), M('#16a34a')); field.rotation.x = -Math.PI / 2; field.scale.y = 0.7; field.position.y = 0.05; g.add(field);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; const l = new THREE.Mesh(new THREE.BoxGeometry(1, 22, 1), M('#334155')); l.position.set(Math.cos(a) * 35, 11, Math.sin(a) * 25); g.add(l); const lt = new THREE.Mesh(new THREE.BoxGeometry(3, 1.4, 1), M('#fff', { emissive: '#fff', emissiveIntensity: 1 })); lt.position.set(Math.cos(a) * 35, 22, Math.sin(a) * 25); g.add(lt); }
+    for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; if (Math.abs(Math.sin(a)) < 0.12 && Math.cos(a) > 0) continue; col(Math.cos(a) * 32 - 2.5, 0, Math.sin(a) * 22.4 - 2.5, Math.cos(a) * 32 + 2.5, 14, Math.sin(a) * 22.4 + 2.5); } }
+  else if (id === 'track') { const sh = new THREE.Shape(); sh.absellipse(0, 0, 44, 24, 0, Math.PI * 2); const hole = new THREE.Path(); hole.absellipse(0, 0, 34, 15, 0, Math.PI * 2, true); sh.holes.push(hole); const tr = new THREE.Mesh(new THREE.ShapeGeometry(sh, 48), M('#1f2937')); tr.rotation.x = -Math.PI / 2; tr.position.y = 0.04; g.add(tr);
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(1, 40), M('#15803d')); inner.scale.set(34, 15, 1); inner.rotation.x = -Math.PI / 2; inner.position.y = 0.03; g.add(inner); box(0, 0.06, -19.5, 1.2, 0.02, 9, M('#fff')); box(0, 4, -32, 30, 8, 3, M('#e5e7eb')); col(-15, 0, -33.5, 15, 8, -30.5); }
+  else if (id === 'tower') { box(0, 60, 0, 20, 120, 20, M('#1e3a8a', { metalness: 0.6, roughness: 0.25 })); box(0, 125, 0, 12, 10, 12, M('#93c5fd', { emissive: '#60a5fa', emissiveIntensity: 0.6 })); const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.6, 30, 8), M('#e5e7eb')); sp.position.y = 145; g.add(sp); col(-10, 0, -10, 10, 120, 10); }
+  else if (id === 'statue') { box(0, 1.5, 0, 6, 3, 6, M('#e5e7eb')); const o = OUTFITS[PLAYER.outfit] || {}; const H = makeHuman(Object.assign({}, o, { baggy: true })); const gm = M('#d4a017', { metalness: 0.95, roughness: 0.25 }); H.root.traverse(m => { if (m.isMesh) m.material = gm; }); H.root.scale.setScalar(4); H.root.position.y = 3; g.add(H.root); col(-3, 0, -3, 3, 3, 3); col(-1.2, 3, -0.8, 1.2, 10.5, 0.8); }
+  g.position.set(s.x, y0, s.z); scene.add(g); MAY.meshes[id] = g; }
+function mayorBuild(p) { if (EG.built[p.id]) return; if (MONEY.v < p.cost) return egT('you need ' + fmt$(p.cost)); const s = mayorSpot(p); if (!s) return egT('no free land found for that'); addMoney(-p.cost, p.name); EG.built[p.id] = s; egSave(); mayorMesh(p.id); setWaypoint(s.x, s.z, p.name); try { launchShow(s.x, s.z, 10); } catch (e) { } egT('🏛️ ' + p.name.toLowerCase() + ' has been built! it earns ' + fmt$(p.inc) + ' every 10 minutes', 6); egCheckTroph(); }
+function mayorFrame(dt) { const ks = Object.keys(EG.built); if (!ks.length) return; EG.mayorT += dt; if (EG.mayorT >= 600) { EG.mayorT = 0; let n = 0; for (const k of ks) { const p = MAYOR.find(m => m.id === k); if (p) n += p.inc; } payExact(n, 'City projects'); egT('🏛️ your city projects earned ' + fmt$(n)); egSave(); } }
+function mayorOpen() { const p = uiPanel('mayBox', '🏛️ Mayor mode'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w);
+  w.innerHTML = '<p style="color:#94a3b8">spend billions to build new landmarks. each one is placed on the nearest free land and pays you every 10 minutes.</p>';
+  for (const m of MAYOR) { const s = EG.built[m.id]; w.appendChild(uiRow('<b>' + m.name + '</b><br><span style="color:#94a3b8">+' + fmt$(m.inc) + ' / 10 min</span>', s ? 'built' : fmt$(m.cost), s ? 'Go' : 'Build', () => { if (s) { setWaypoint(s.x, s.z, m.name); return; } mayorBuild(m); mayorOpen(); })); } }
+
+// ---------- endgame hub (phone app + menu) ----------
+function egHub() { const p = uiPanel('egBox', '👑 Endgame'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w); const go = f => () => { f(); };
+  w.appendChild(uiRow('<b>✦ Prestige</b><br><span style="color:#94a3b8">level ' + EG.pres + ' · next needs ' + fmt$(presNeed()) + ' cash · next boost x' + (1 + 0.15 * (EG.pres + 1)).toFixed(2) + '</span>', '', 'Prestige', () => { presDo(); egHub(); }, MONEY.v < presNeed()));
+  for (const [t, d, f] of [['🏆 Leaderboards', 'your records vs the city', lbOpen], ['🏅 Collections', 'challenge-only outfits', collOpen], ['🏠 Mansion builder', 'furnish your penthouse', manOpen], ['🧑‍🤝‍🧑 Crew', EG.crew.length + '/3 members', crewOpen], ['💼 Heists', 'plan big jobs with gear', heistOpen], ['💀 Hard mode', 'iron run, city hunt, summon a boss', hardOpen], ['🏛️ Mayor mode', 'build new parts of the city', mayorOpen], ['📸 Photo mode', 'F9 anytime', () => { b.closest('.overlay').querySelector('.btn').click(); photoToggle(true); }]])
+    w.appendChild(uiRow('<b>' + t + '</b><br><span style="color:#94a3b8">' + d + '</span>', '', 'Open', go(f)));
+  if (SEA.id) w.appendChild(uiRow('<b>' + SEA_INFO[SEA.id][0] + ' ' + SEA_INFO[SEA.id][2] + '</b><br><span style="color:#94a3b8">' + ((EG.season[SEA.id] || { got: [] }).got.length) + '/15 ' + SEA_INFO[SEA.id][1] + 's found · limited outfit</span>', '', 'Live', () => { }, true)); }
+APPS.splice(1, 0, { name: 'Endgame', col: '#facc15', fn: () => { closePhone(); egHub(); } }, { name: 'Photo', col: '#f472b6', fn: () => { closePhone(); photoToggle(true); } });
+
+// ---------- tick + startup ----------
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { bossFrame(dt); crewFrame(dt); seasonFrame(dt); heistFrame(dt); hardFrame(dt); mayorFrame(dt); presBadge(); } catch (e) { console.warn('endgame', e); } }; }
+setTimeout(() => { try { furnAll(); crewBuild(); seasonBuild(); for (const k in EG.built) mayorMesh(k); egCheckTroph(); } catch (e) { console.warn('endgame init', e); } }, 1200);
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EG, BOSS, bossSpawn, bossHurt, HEI, heistStart, HEISTS, HARD, huntStart, PH, photoToggle, mayorBuild, MAYOR, egHub, presDo, SEA, ECREW, crewBuild, lbOpen, manOpen, FURN, TROPHIES }); }, 1600);
 }
 </script>
 </body></html>
