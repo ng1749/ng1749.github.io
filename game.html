@@ -13760,6 +13760,11 @@ function wbSplash(x, y, z) {
     const a = s.pts.geometry.attributes.position.array; for (let k = 0; k < s.vel.length; k++) { const v = s.vel[k]; v[1] -= 15 * dt; a[k * 3] += v[0] * dt; a[k * 3 + 1] = Math.max(s.ring.position.y, a[k * 3 + 1] + v[1] * dt); a[k * 3 + 2] += v[2] * dt; } s.pts.geometry.attributes.position.needsUpdate = true; s.pts.material.opacity = Math.max(0, 0.95 - s.t * 0.6);
     if (s.t > 1.8) { scene.remove(s.ring); scene.remove(s.pts); WB.splash.splice(i, 1); } } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WB }); }, 1700);
+// tell the player when the water clutch is possible
+{ const _up = updatePlayer; updatePlayer = function (dt) { const r = _up.apply(this, arguments); const P = PLAYER; let show = false;
+  if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -9 && WB.cd <= 0) { const h = P.y - groundAt(P.x, P.z, P.y, 0.5); show = h <= 9 && h > 1.4; }
+  let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'press <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">Q</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
+  el.hidden = !show; if (show) el.style.transform = 'translate(-50%,-50%) scale(' + (1 + Math.abs(Math.sin(GAME.t * 12)) * 0.08).toFixed(3) + ')'; return r; }; }
 // ================= Pets you send home live in your penthouse (and get collars, eyes, tongues) =================
 const HPET = { list: [], room: { x0: 186, x1: 212, z0: -12, z1: 12 } };
 function petDetail(o, id) {
@@ -14501,6 +14506,52 @@ function isChildOf(o, root) { for (let p = o.parent; p; p = p.parent) if (p === 
 setTimeout(() => { try { perfTrimShadows(); } catch (e) { } }, 4000);
 setTimeout(() => { try { perfTrimShadows(); } catch (e) { } }, 15000);
 setTimeout(() => { if (window.__coralina) window.__coralina.PERF = PERF; }, 1600);
+// ================= NPCs interact with each other: happy chats, fist fights, and the odd shootout =================
+ACTLINES.chat2 = ['Haha, no way!', 'Bro, that is hilarious 😂', 'How is the family?', 'We should get food later.', 'Did you see the game last night?', 'Long time, my friend!', 'Wallah that is crazy.', 'Same time tomorrow?', 'You look great, man!', 'Hahaha stop it!', 'I missed you, bro!', 'Coffee on me next time.'];
+ACTLINES.brawl = ['Say that again!', 'You want some?!', 'Come here!', 'That was my parking spot!', 'You spilled my coffee!'];
+ACTLINES.aim = ['Back off!', "Don't move!", 'You had it coming!'];
+const SOC = { next: 8, guns: [], log: 0 };
+function socOK(p) { return p && p.active && !p.fixed && !p.crash && !p.act && p.persona && p.state === 'walk' && !p.beach; }
+function socGun() { let g = SOC.guns.find(x => !x.visible); if (!g) { g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#1f2937', metalness: 0.6, roughness: 0.4 }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.24), m); a.position.z = 0.06; g.add(a); const h = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.06), m); h.position.set(0, -0.08, -0.03); h.rotation.x = 0.25; g.add(h); scene.add(g); SOC.guns.push(g); } g.visible = true; return g; }
+function socDown(v, fx, fz, dead) { if (v.act) { actEnd(v); } v.state = 'down'; v.downT = 0; v.rot = 0; v.vx = fx * 2.2; v.vz = fz * 2.2; v.vy = 1.2; v.dead = !!dead; v.soc = null; }
+function socStart(force) {
+  const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z; const cand = PEDS.filter(p => socOK(p) && Math.hypot(p.x - px, p.z - pz) < 60 && Math.abs(p.y - P.y) < 6);
+  for (let tries = 0; tries < 12 && cand.length > 1; tries++) { const a = cand[Math.floor(Math.random() * cand.length)]; let b = null, bd = 9; for (const q of cand) { if (q === a) continue; const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd && Math.abs(q.y - a.y) < 1) { bd = d; b = q; } } if (!b) continue;
+    const r = Math.random(), kind = force || (r < 0.6 ? 'chat' : r < 0.88 ? 'brawl' : 'gun'), hab = Math.atan2(b.x - a.x, b.z - a.z);
+    if (kind === 'chat') { const dur = rr(7, 14); actStart(a, 'chat2', dur, hab); actStart(b, 'chat2', dur, hab + Math.PI); a.act.talk = GAME.t + 0.4; b.act.talk = GAME.t + 1.8; }
+    else if (kind === 'brawl') { actStart(a, 'brawl', 30, hab); actStart(b, 'brawl', 30, hab + Math.PI); a.soc = { k: 'brawl', o: b, hp: rr(30, 60), cd: rr(0.3, 0.9) }; b.soc = { k: 'brawl', o: a, hp: rr(30, 60), cd: rr(0.3, 0.9) }; try { p_say(a, ACTLINES.brawl); } catch (e) { } }
+    else { actStart(a, 'aim', 6, hab); actStart(b, 'hands2', 6, hab + Math.PI); a.soc = { k: 'gun', o: b, t: 0, shots: 0, gun: socGun() }; b.soc = { k: 'victim', o: a }; try { p_say(a, ACTLINES.aim); } catch (e) { } }
+    return true; }
+  return false;
+}
+function p_say(p, list) { p.sayCd = 0; sayLine(p, pick(list), 'mad'); }
+function socFrame(dt) {
+  if (!GAME.started || JAIL.active) return; SOC.next -= dt; if (SOC.next <= 0) SOC.next = socStart() ? rr(7, 16) : 3;
+  const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z;
+  for (const p of PEDS) { const s = p.soc; if (!s) continue; const o = s.o;
+    if (!p.active || p.state !== 'act' || !p.act) { if (s.gun) s.gun.visible = false; p.soc = null; continue; }
+    if (s.k === 'brawl') { if (!o || !o.active || o.state === 'down' || !o.soc) { actEnd(p); p.soc = null; p.state = 'walk'; continue; }
+      const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; p.act.h = Math.atan2(dx, dz); p.act.t = 30;
+      if (d > 0.95) { p.x += dx / d * 2.2 * dt; p.z += dz / d * 2.2 * dt; } s.cd -= dt;
+      if (s.cd <= 0 && d < 1.25) { s.cd = rr(0.6, 1.1); const dmg = rr(6, 14); o.soc.hp -= dmg; try { AUDIO.crash(2.5); } catch (e) { } if (Math.random() < 0.5) bloodFX(o.x, o.y + 1.5, o.z, dx, dz, 2, true);
+        if (o.soc.hp <= 0) { const dead = Math.random() < 0.35; socDown(o, dx / d, dz / d, dead); actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 5; scarePeds(p.x, p.z, 14); if (Math.hypot(p.x - px, p.z - pz) < 40) toast((p.persona ? p.persona.name : 'someone') + ' won a street fight' + (dead ? ' and knocked the guy out cold' : ''), 3); } } }
+    else if (s.k === 'gun') { s.t += dt; if (!o || !o.active) { s.gun.visible = false; actEnd(p); p.soc = null; continue; } const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; p.act.h = Math.atan2(dx, dz);
+      const fx = Math.sin(p.act.h), fz = Math.cos(p.act.h), rx = Math.cos(p.act.h), rz = -Math.sin(p.act.h); s.gun.position.set(p.x + fx * 0.62 - rx * 0.2, p.y + 1.42 * (p.scale || 1), p.z + fz * 0.62 - rz * 0.2); s.gun.rotation.set(0, p.act.h, 0);
+      if (s.t > 1.4 + s.shots * 0.35 && s.shots < 3 && o.state !== 'down') { s.shots++; const ex = o.x, ey = o.y + 1.2, ez = o.z; try { FX.tracer(s.gun.position.x, s.gun.position.y, s.gun.position.z, ex, ey, ez, 0xffe6a0); FX.flash(s.gun.position.x, s.gun.position.y, s.gun.position.z); AUDIO.gun(0.6, p.x, p.z); } catch (e) { }
+        if (Math.random() < 0.7 || s.shots === 3) { bloodFX(ex, ey, ez, dx / d, dz / d, 6); socDown(o, dx / d, dz / d, true); } scarePeds(p.x, p.z, 35); }
+      if (s.t > 2.8) { s.gun.visible = false; actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 9; if (Math.hypot(p.x - px, p.z - pz) < 50) toast('shots fired nearby! somebody had a shootout', 3); } }
+    else if (s.k === 'victim') { if (!o || !o.soc) { actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 6; } else p.act.h = Math.atan2(o.x - p.x, o.z - p.z); }
+  }
+}
+{ const _lp = lifePose; lifePose = function (p, T) { const k = p.act && p.act.k; if (k !== 'chat2' && k !== 'brawl' && k !== 'aim' && k !== 'hands2') return _lp(p, T);
+  const o = { by: 0, bp: 0, yaw: 0, roll: 0, arm: [[-0.05, -0.08], [-0.05, 0.08]], leg: [0, 0] }, S = Math.sin, s = p.act.seed;
+  if (k === 'chat2') { const g = S(T * 2.2 + s); o.arm = [[-0.5 + g * 0.45, -0.25], [-0.35 - S(T * 1.7 + s) * 0.35, 0.25]]; o.bp = -0.04 + Math.abs(S(T * 0.9 + s)) * 0.06; o.yaw = S(T * 0.7 + s) * 0.15; if (S(T * 0.4 + s) > 0.85) { o.bp = -0.12 + S(T * 11) * 0.06; o.by = Math.abs(S(T * 11)) * 0.02; } }
+  else if (k === 'brawl') { const j = S(T * 9 + s), mv = p.soc && p.soc.o && Math.hypot(p.soc.o.x - p.x, p.soc.o.z - p.z) > 1; o.by = Math.abs(S(T * 5)) * 0.05; o.arm = [[j > 0.3 ? -1.65 : -0.8, 0.18], [j < -0.3 ? -1.65 : -0.8, -0.18]]; o.leg = mv ? [S(T * 11) * 0.6, -S(T * 11) * 0.6] : [-0.15, 0.15]; o.bp = 0.12; }
+  else if (k === 'aim') { o.arm = [[-1.55, 0.05], [-1.45, -0.25]]; o.bp = 0.05; }
+  else { o.arm = [[-2.9, -0.35], [-2.9, 0.35]]; o.bp = -0.06; }
+  return o; }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { socFrame(dt); } catch (e) { console.warn('soc', e); } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { SOC, socStart }); }, 1600);
 }
 </script>
 </body></html>
