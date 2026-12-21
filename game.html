@@ -14162,7 +14162,7 @@ function seasonNow() { const d = new Date(), y = d.getFullYear(), t = d.getTime(
 const SEA = { id: seasonNow(), snow: null, tokens: [], deco: [], fwT: 0 };
 const SEA_INFO = { winter: ['❄️', 'snowflake', 'Winter in Coralina'], ramadan: ['🏮', 'lantern', 'Ramadan nights'], eid: ['🎁', 'gift', 'Eid Mubarak'] };
 function seasonBuild() { const id = SEA.id; if (!id) return; const st = EG.season[id] = EG.season[id] || { got: [] };
-  if (id === 'winter') { const N = 2500, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = rr(-60, 60); p[i * 3 + 1] = rr(0, 40); p[i * 3 + 2] = rr(-60, 60); } g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  if (EG.snowOn && id === 'winter') { const N = 2500, g = new THREE.BufferGeometry(), p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = rr(-60, 60); p[i * 3 + 1] = rr(0, 40); p[i * 3 + 2] = rr(-60, 60); } g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     SEA.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.16, transparent: true, opacity: 0.85, depthWrite: false })); SEA.snow.frustumCulled = false; scene.add(SEA.snow); }
   if (id === 'ramadan' || id === 'eid') { const lm = new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#f59e0b', emissiveIntensity: 1.4 }), cx = (HOT.x0 + HOT.x1) / 2, cz = (HOT.z0 + HOT.z1) / 2;
     for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = 26, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; const l = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.5, 8), lm); l.position.set(x, groundAt(x, z, 20, 2) + 4.2, z); scene.add(l); SEA.deco.push(l); } }
