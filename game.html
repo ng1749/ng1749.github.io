@@ -12343,14 +12343,14 @@ function wpBuild() {
 function wpRide(sl) {
   const P = PLAYER; if (WP.ride || P.car) return;
   try { selectWeapon(0); } catch (e) { }
-  WP.ride = { sl, s: 0.4, v: 3.5, t: 0, top: 0, last: null }; P.vx = P.vz = P.vy = 0; P.slide = 0; P.swim = false;
+  WP.ride = { sl, s: 0.4, v: 10, t: 0, top: 0, last: null }; P.vx = P.vz = P.vy = 0; P.slide = 0; P.swim = false;
   playAct('sit', 1e9);
   try { sfxNoise(0.5, 900, 'bandpass', 0.25, 2400); } catch (e) { }
 }
 function wpRideStep(dt) {
   const R = WP.ride, P = PLAYER, sl = R.sl; R.t += dt;
   const u = clamp(R.s / sl.L, 0, 1), T = sl.curve.getTangentAt(u);
-  R.v += (-9.8 * T.y - sl.k * R.v * R.v - sl.c) * dt; R.v = Math.max(R.v, 3); R.top = Math.max(R.top, R.v);
+  R.v += (-9.8 * 2.2 * T.y - sl.k * 0.3 * R.v * R.v - sl.c * 0.3) * dt; R.v = Math.max(R.v, 9); R.top = Math.max(R.top, R.v);
   R.s += R.v * dt;
   const p = sl.curve.getPointAt(clamp(R.s / sl.L, 0, 1)), T2 = sl.curve.getTangentAt(clamp(R.s / sl.L, 0, 1));
   P.x = p.x; P.y = p.y + 0.05; P.z = p.z; P.h = Math.atan2(T2.x, T2.z); P.vx = P.vz = P.vy = 0; P.ground = false; P.spd = 0;
@@ -14227,7 +14227,7 @@ function photoToggle(on) { PH.on = on == null ? !PH.on : on; if (!PH.bar) { cons
     btn('Exit (F9)', () => photoToggle(false)); const tip = document.createElement('div'); tip.style.cssText = 'width:100%;text-align:center;color:#94a3b8;font-size:11px'; tip.textContent = 'drag / move mouse to orbit · scroll to zoom · Q/E up/down'; d.appendChild(tip); document.body.appendChild(d); PH.bar = d;
     const st = document.createElement('style'); st.textContent = 'body.photo>*:not(canvas):not(#photoBar):not(#c):not(.overlay){visibility:hidden!important}'; document.head.appendChild(st); }
   PH.bar.hidden = !PH.on; document.body.classList.toggle('photo', PH.on); if (!PH.on) canvas.style.filter = ''; PH.yaw = CAM.yaw; PH.pitch = 0.15; PH.dist = 3.5; if (PH.on) egT('📸 photo mode'); }
-addEventListener('keydown', e => { if (e.code === 'F9' && GAME.started) { e.preventDefault(); photoToggle(); } });
+
 addEventListener('mousemove', e => { if (!PH.on) return; if (document.pointerLockElement === canvas || e.buttons) { PH.yaw -= e.movementX * 0.004; PH.pitch = clamp(PH.pitch + e.movementY * 0.003, -1.2, 1.3); } });
 addEventListener('wheel', e => { if (PH.on) PH.dist = clamp(PH.dist + Math.sign(e.deltaY) * 0.4, 1.2, 25); }, { passive: true });
 { const _up = updatePlayer; updatePlayer = function (dt) { if (PH.on) { PLAYER.vx = PLAYER.vz = 0; return; } _up(dt); }; }
@@ -14260,15 +14260,221 @@ function mayorOpen() { const p = uiPanel('mayBox', '🏛️ Mayor mode'), b = p.
 // ---------- endgame hub (phone app + menu) ----------
 function egHub() { const p = uiPanel('egBox', '👑 Endgame'), b = p.querySelector('.card'); b.querySelectorAll('.lbx').forEach(e => e.remove()); const w = document.createElement('div'); w.className = 'lbx'; b.appendChild(w); const go = f => () => { f(); };
   w.appendChild(uiRow('<b>✦ Prestige</b><br><span style="color:#94a3b8">level ' + EG.pres + ' · next needs ' + fmt$(presNeed()) + ' cash · next boost x' + (1 + 0.15 * (EG.pres + 1)).toFixed(2) + '</span>', '', 'Prestige', () => { presDo(); egHub(); }, MONEY.v < presNeed()));
-  for (const [t, d, f] of [['🏆 Leaderboards', 'your records vs the city', lbOpen], ['🏅 Collections', 'challenge-only outfits', collOpen], ['🏠 Mansion builder', 'furnish your penthouse', manOpen], ['🧑‍🤝‍🧑 Crew', EG.crew.length + '/3 members', crewOpen], ['💼 Heists', 'plan big jobs with gear', heistOpen], ['💀 Hard mode', 'iron run, city hunt, summon a boss', hardOpen], ['🏛️ Mayor mode', 'build new parts of the city', mayorOpen], ['📸 Photo mode', 'F9 anytime', () => { b.closest('.overlay').querySelector('.btn').click(); photoToggle(true); }]])
+  for (const [t, d, f] of [['🏆 Leaderboards', 'your records vs the city', lbOpen], ['🏅 Collections', 'challenge-only outfits', collOpen], ['🏠 Mansion builder', 'furnish your penthouse', manOpen], ['🧑‍🤝‍🧑 Crew', EG.crew.length + '/3 members', crewOpen], ['💼 Heists', 'plan big jobs with gear', heistOpen], ['💀 Hard mode', 'iron run, city hunt, summon a boss', hardOpen], ['🏛️ Mayor mode', 'build new parts of the city', mayorOpen]])
     w.appendChild(uiRow('<b>' + t + '</b><br><span style="color:#94a3b8">' + d + '</span>', '', 'Open', go(f)));
   if (SEA.id) w.appendChild(uiRow('<b>' + SEA_INFO[SEA.id][0] + ' ' + SEA_INFO[SEA.id][2] + '</b><br><span style="color:#94a3b8">' + ((EG.season[SEA.id] || { got: [] }).got.length) + '/15 ' + SEA_INFO[SEA.id][1] + 's found · limited outfit</span>', '', 'Live', () => { }, true)); }
-APPS.splice(1, 0, { name: 'Endgame', col: '#facc15', fn: () => { closePhone(); egHub(); } }, { name: 'Photo', col: '#f472b6', fn: () => { closePhone(); photoToggle(true); } });
+APPS.splice(1, 0, { name: 'Endgame', col: '#facc15', fn: () => { closePhone(); egHub(); } }, { name: 'Mayor', col: '#60a5fa', fn: () => { closePhone(); mayorOpen(); } }, { name: 'Mansion', col: '#f59e0b', fn: () => { closePhone(); manOpen(); } });
 
 // ---------- tick + startup ----------
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { bossFrame(dt); crewFrame(dt); seasonFrame(dt); heistFrame(dt); hardFrame(dt); mayorFrame(dt); presBadge(); } catch (e) { console.warn('endgame', e); } }; }
 setTimeout(() => { try { furnAll(); crewBuild(); seasonBuild(); for (const k in EG.built) mayorMesh(k); egCheckTroph(); } catch (e) { console.warn('endgame init', e); } }, 1200);
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EG, BOSS, bossSpawn, bossHurt, HEI, heistStart, HEISTS, HARD, huntStart, PH, photoToggle, mayorBuild, MAYOR, egHub, presDo, SEA, ECREW, crewBuild, lbOpen, manOpen, FURN, TROPHIES }); }, 1600);
+// ================= MEGA ARCADE (a huge new arcade building) + CROWD RUN, a 3D crowd runner machine inside it =================
+const CR = { open: false, raf: 0, lvl: store.get('crLvl', 1), best: store.get('crBest', 0), state: 'menu', built: false };
+const CR_MAX = 600;
+function crBuildUI() {
+  if (CR.el) return;
+  const el = document.createElement('div'); el.id = 'crBox'; el.hidden = true; el.style.cssText = 'position:fixed;inset:0;z-index:80;background:#7dd3fc;touch-action:none;user-select:none;font-family:Inter,system-ui,sans-serif';
+  el.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>' +
+    '<div id="crTop" style="position:absolute;left:0;right:0;top:12px;display:flex;justify-content:center;gap:14px;font:900 18px Inter,system-ui,sans-serif;color:#0f172a;pointer-events:none"><span id="crLv"></span><span id="crSc"></span></div>' +
+    '<button id="crExit" class="btn" style="position:absolute;right:14px;top:10px;z-index:3">Exit ✕</button>' +
+    '<div id="crBadges" style="position:absolute;inset:0;pointer-events:none;overflow:hidden"></div>' +
+    '<div id="crPanel" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(14,165,233,.35);color:#fff;text-align:center;text-shadow:0 2px 6px rgba(0,0,0,.35)"></div>';
+  document.body.appendChild(el); CR.el = el; CR.cv = el.querySelector('canvas'); CR.panel = el.querySelector('#crPanel'); CR.badges = el.querySelector('#crBadges');
+  el.querySelector('#crExit').onclick = () => crClose();
+  // drag to steer
+  let drag = false, lx = 0;
+  CR.cv.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; CR.cv.setPointerCapture(e.pointerId); });
+  CR.cv.addEventListener('pointermove', e => { if (!drag || CR.state !== 'run') return; CR.tx = clamp(CR.tx + (e.clientX - lx) / innerWidth * 16, -CR.W / 2 + 0.4, CR.W / 2 - 0.4); lx = e.clientX; });
+  const up = () => { drag = false; }; CR.cv.addEventListener('pointerup', up); CR.cv.addEventListener('pointercancel', up);
+  addEventListener('keydown', e => { if (!CR.open) return; e.stopImmediatePropagation(); if (e.code === 'Escape') { crClose(); e.preventDefault(); return; } CR.keys[e.code] = true; if ((e.code === 'Space' || e.code === 'Enter') && CR.state !== 'run') { e.preventDefault(); CR.panel.querySelector('button')?.click(); } }, true);
+  addEventListener('keyup', e => { if (!CR.open) return; e.stopImmediatePropagation(); CR.keys[e.code] = false; }, true);
+  addEventListener('resize', () => { if (CR.r) { CR.r.setSize(innerWidth, innerHeight, false); CR.cam.aspect = innerWidth / innerHeight; CR.cam.updateProjectionMatrix(); } });
+}
+// ---------- 3D setup ----------
+function crStickGeo() {
+  const body = mergeGeos([new THREE.SphereGeometry(0.15, 12, 10).translate(0, 1.02, 0), new THREE.CylinderGeometry(0.075, 0.085, 0.46, 8).translate(0, 0.66, 0),
+    new THREE.CylinderGeometry(0.035, 0.035, 0.4, 6).rotateZ(0.5).translate(0.16, 0.66, 0), new THREE.CylinderGeometry(0.035, 0.035, 0.4, 6).rotateZ(-0.5).translate(-0.16, 0.66, 0)]);
+  const leg = new THREE.CylinderGeometry(0.045, 0.04, 0.44, 6).translate(0, -0.22, 0); return { body, leg };
+}
+function crInit3D() {
+  if (CR.r) return; CR.r = new THREE.WebGLRenderer({ canvas: CR.cv, antialias: true }); CR.r.setPixelRatio(Math.min(devicePixelRatio, 2)); CR.r.setSize(innerWidth, innerHeight, false);
+  CR.r.shadowMap.enabled = true; CR.r.shadowMap.type = THREE.PCFSoftShadowMap;
+  CR.cam = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 400);
+  const G = crStickGeo(); CR.geo = G;
+  CR.matB = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.45 }); CR.matR = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.45 });
+  CR.pop = []; const pg = new THREE.SphereGeometry(0.07, 6, 5); for (let i = 0; i < 160; i++) { const m = new THREE.Mesh(pg, CR.matB); m.visible = false; CR.pop.push({ m, t: 0, vx: 0, vy: 0, vz: 0 }); }
+}
+function crNewScene() {
+  const S = new THREE.Scene(); S.background = new THREE.Color('#7dd3fc'); S.fog = new THREE.Fog('#7dd3fc', 60, 170); CR.S = S;
+  S.add(new THREE.HemisphereLight('#ffffff', '#93c5fd', 0.9)); const d = new THREE.DirectionalLight('#ffffff', 1.4); d.position.set(8, 20, 6); d.castShadow = true; d.shadow.mapSize.set(2048, 2048);
+  const sc = d.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 60; d.shadow.radius = 4; S.add(d); S.add(d.target); CR.sun = d;
+  const mkIM = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, CR_MAX); m.castShadow = true; m.count = 0; m.frustumCulled = false; S.add(m); return m; };
+  CR.bB = mkIM(CR.geo.body, CR.matB); CR.bL = mkIM(CR.geo.leg, CR.matB); CR.bR = mkIM(CR.geo.leg, CR.matB);
+  CR.rB = mkIM(CR.geo.body, CR.matR); CR.rL = mkIM(CR.geo.leg, CR.matR); CR.rR = mkIM(CR.geo.leg, CR.matR);
+  for (const p of CR.pop) { p.m.visible = false; S.add(p.m); }
+}
+const crTex = (txt, bg, fg, w, h) => { const c = document.createElement('canvas'); c.width = w || 256; c.height = h || 128; const x = c.getContext('2d'); if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); } x.fillStyle = fg || '#fff'; x.font = '900 ' + Math.floor(c.height * 0.55) + 'px Inter,system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, c.width / 2, c.height / 2 + 4); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+// ---------- level generation ----------
+function crRand(seed) { let s = seed * 9301 + 49297; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function crGate(rnd, good) { const L = CR.lvl; if (good) { const r = rnd(); if (r < 0.25) return ['x', 2]; if (r < 0.33 && L > 1) return ['x', 3]; return ['+', 5 * Math.round((4 + rnd() * (6 + L * 2)) / 1)]; } const r = rnd(); if (r < 0.3) return ['/', 2]; return ['-', 5 * Math.round(2 + rnd() * (3 + L))]; }
+function crBuildLevel() {
+  crNewScene(); const S = CR.S, rnd = crRand(CR.lvl * 7 + 3), L = CR.lvl; CR.W = 10; const W = CR.W;
+  const len = 180 + L * 30; CR.len = len; CR.items = []; CR.pits = []; CR.enemies = [];
+  const trackM = new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 0.8 }), railM = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.5 }), sideM = new THREE.MeshStandardMaterial({ color: '#cbd5e1' });
+  // plan sections
+  const secs = []; for (let z = -24; z > -len + 10; z -= 21 - Math.min(6, L * 0.6)) secs.push(z);
+  const kinds = secs.map((z, i) => i < 2 ? 'gate' : i % 4 === 3 ? 'enemy' : ['gate', 'gate', 'roller', 'hammer', 'pit'][Math.floor(rnd() * 5)]);
+  // track pieces (with pit holes cut out on one side)
+  const pits = []; kinds.forEach((k, i) => { if (k === 'pit') { const side = rnd() < 0.5 ? -1 : 1, w = W * (0.45 + Math.min(0.2, L * 0.03)); pits.push({ z0: secs[i] + 2, z1: secs[i] - 2.5, x0: side < 0 ? -W / 2 : W / 2 - w, x1: side < 0 ? -W / 2 + w : W / 2 }); } });
+  CR.pits = pits; const tz0 = 8, tz1 = -len - 4, slab = (x0, x1, z0, z1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1, z0 - z1), trackM); m.position.set((x0 + x1) / 2, -0.5, (z0 + z1) / 2); m.receiveShadow = true; S.add(m); const s = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 6, z0 - z1), sideM); s.position.set((x0 + x1) / 2, -4, (z0 + z1) / 2); S.add(s); };
+  let zc = tz0; for (const p of pits) { slab(-W / 2, W / 2, zc, p.z0); if (p.x0 > -W / 2) slab(-W / 2, p.x0, p.z0, p.z1); if (p.x1 < W / 2) slab(p.x1, W / 2, p.z0, p.z1); zc = p.z1; } slab(-W / 2, W / 2, zc, tz1);
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, tz0 - tz1), railM); r.position.set(s * (W / 2 + 0.12), 0.25, (tz0 + tz1) / 2); r.castShadow = true; S.add(r); }
+  // stripes for a sense of speed
+  const stM = new THREE.MeshStandardMaterial({ color: '#d1d5db' }); for (let z = 0; z > -len; z -= 6) { const st = new THREE.Mesh(new THREE.BoxGeometry(W, 0.02, 0.4), stM); st.position.set(0, 0.01, z); S.add(st); }
+  // sections
+  kinds.forEach((k, i) => { const z = secs[i];
+    if (k === 'gate') { const goodSide = rnd() < 0.5 ? -1 : 1, both = rnd() < 0.25; for (const s of [-1, 1]) { const op = crGate(rnd, s === goodSide || both), pos = op[0] === '+' || op[0] === 'x', col = pos ? '#3b82f6' : '#ef4444';
+        const g = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.15, 2.6, 0.12), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.45, emissive: col, emissiveIntensity: 0.25 })); g.position.set(s * W / 4, 1.3, z); S.add(g);
+        const lbl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicMaterial({ map: crTex((op[0] === 'x' ? '×' : op[0] === '/' ? '÷' : op[0]) + op[1], null, '#ffffff'), transparent: true })); lbl.position.set(s * W / 4, 1.5, z + 0.08); S.add(lbl);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.8, 0.2), railM); post.position.set(s * (W / 2 - 0.05), 1.4, z); S.add(post); CR.items.push({ t: 'gate', z, s, op, mesh: g, lbl, used: false }); }
+      const mid = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.8, 0.2), railM); mid.position.set(0, 1.4, z); S.add(mid); }
+    else if (k === 'roller') { const side = rnd() < 0.5 ? -1 : 1, w = W * 0.62, x0 = side < 0 ? -W / 2 : W / 2 - w; const g = new THREE.Group(); const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, w, 16), new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.4 })); cyl.rotation.z = Math.PI / 2; g.add(cyl);
+      const spM = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6 }); for (let a = 0; a < 6; a++) for (let u = 0; u < w / 0.7; u++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 6), spM); const ang = a / 6 * 6.283; sp.position.set(-w / 2 + 0.35 + u * 0.7, Math.cos(ang) * 0.6, Math.sin(ang) * 0.6); sp.rotation.x = ang; g.add(sp); }
+      g.position.set(x0 + w / 2, 0.5, z); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); S.add(g); CR.items.push({ t: 'roller', z, x0, x1: x0 + w, mesh: g }); }
+    else if (k === 'hammer') { const g = new THREE.Group(); g.position.set(0, 6.2, z); const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.4, 0.18), new THREE.MeshStandardMaterial({ color: '#64748b' })); arm.position.y = -2.7; g.add(arm);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.6, 16), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.35 })); head.rotation.x = Math.PI / 2; head.position.y = -5.4; g.add(head); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(W + 1, 0.3, 0.3), railM); top.position.set(0, 6.3, z); S.add(top); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6.4, 0.3), railM); p.position.set(s * (W / 2 + 0.4), 3.2, z); S.add(p); }
+      S.add(g); CR.items.push({ t: 'hammer', z, mesh: g, ph: rnd() * 6, sp: 1.5 + Math.min(1.2, L * 0.12) }); }
+    else if (k === 'pit') { const p = pits.find(q => Math.abs(q.z0 - (z + 2)) < 0.01); if (p) { const warn = new THREE.Mesh(new THREE.PlaneGeometry(p.x1 - p.x0, 0.5), new THREE.MeshBasicMaterial({ color: '#facc15' })); warn.rotation.x = -Math.PI / 2; warn.position.set((p.x0 + p.x1) / 2, 0.02, p.z0 + 0.4); S.add(warn); } }
+    else if (k === 'enemy') { const n = Math.round(8 + L * 6 + rnd() * (6 + L * 4)); CR.enemies.push({ z, n, n0: n }); } });
+  // finish line + multiplier staircase
+  const fz = -len; CR.fz = fz; const chk = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.6), new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = 160; c.height = 32; const x = c.getContext('2d'); for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); } return new THREE.CanvasTexture(c); })() }));
+  chk.rotation.x = -Math.PI / 2; chk.position.set(0, 0.02, fz); S.add(chk);
+  const mults = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5]; CR.steps = []; const cols = ['#60a5fa', '#34d399', '#facc15', '#fb923c', '#f472b6', '#a78bfa', '#f87171', '#fbbf24'];
+  mults.forEach((m, i) => { const z0 = fz - 4 - i * 2.4, h = 0.45 * (i + 1); const st = new THREE.Mesh(new THREE.BoxGeometry(W, h, 2.4), new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.6 })); st.position.set(0, h / 2, z0 - 1.2); st.receiveShadow = st.castShadow = true; S.add(st);
+    const lb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), new THREE.MeshBasicMaterial({ map: crTex(m + 'x', null, '#ffffff'), transparent: true })); lb.position.set(0, h + 0.02, z0 - 1.2); lb.rotation.x = -Math.PI / 2; S.add(lb); CR.steps.push({ z0, z1: z0 - 2.4, h, m }); });
+  const boss = new THREE.Mesh(new THREE.BoxGeometry(W, 4, 1), new THREE.MeshStandardMaterial({ color: '#fde68a' })); boss.position.set(0, 0.45 * 8 + 2, CR.steps[7].z1 - 0.5); S.add(boss);
+  CR.endZ = CR.steps[7].z1 + 0.6;
+  // enemy crowds: fixed formations
+  for (const e of CR.enemies) { e.pos = []; for (let i = 0; i < e.n; i++) { const r = 0.3 * Math.sqrt(i), a = i * 2.39996; e.pos.push([Math.sin(a) * r * 1.3, e.z - 1.5 + Math.cos(a) * r * 0.8]); } }
+  // player crowd
+  CR.n = 0; CR.ux = []; CR.uz = []; CR.uy = []; CR.uph = []; CR.cx = 0; CR.tx = 0; CR.cz = 4; CR.speed = 0; CR.t = 0; CR.battle = null; CR.score = 0; CR.climb = null; CR.badgeEls = [];
+  crAdd(5); for (let i = 0; i < CR.n; i++) { CR.ux[i] = crSlot(i)[0]; CR.uz[i] = CR.cz + crSlot(i)[1]; }
+  CR.badges.innerHTML = ''; CR.myBadge = crBadge('#2563eb'); for (const e of CR.enemies) e.badge = crBadge('#dc2626');
+  CR.lvlEl = CR.el.querySelector('#crLv'); CR.scEl = CR.el.querySelector('#crSc'); CR.lvlEl.textContent = 'LEVEL ' + CR.lvl; CR.scEl.textContent = 'BEST ' + CR.best;
+}
+function crBadge(col) { const b = document.createElement('div'); b.style.cssText = 'position:absolute;transform:translate(-50%,-100%);padding:3px 10px;border-radius:999px;background:' + col + ';color:#fff;font:900 16px Inter,system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.25);white-space:nowrap'; CR.badges.appendChild(b); return b; }
+function crSlot(i) { const r = 0.3 * Math.sqrt(i), a = i * 2.39996; return [Math.sin(a) * r, Math.cos(a) * r]; }
+function crAdd(k) { for (let j = 0; j < k && CR.n < CR_MAX; j++) { const i = CR.n++, s = crSlot(i); CR.ux[i] = CR.cx + s[0] * 0.3; CR.uz[i] = CR.cz + s[1] * 0.3; CR.uy[i] = 0; CR.uph[i] = Math.random() * 6; } }
+function crKill(i, popY) { crPop(CR.ux[i], (popY || 0) + 0.7, CR.uz[i], CR.matB); const l = --CR.n; CR.ux[i] = CR.ux[l]; CR.uz[i] = CR.uz[l]; CR.uy[i] = CR.uy[l]; CR.uph[i] = CR.uph[l]; }
+function crPop(x, y, z, mat) { let n = 0; for (const p of CR.pop) { if (p.t > 0) continue; p.t = 0.5; p.m.material = mat; p.m.visible = true; p.m.position.set(x, y, z); p.vx = (Math.random() - 0.5) * 5; p.vy = 2 + Math.random() * 3; p.vz = (Math.random() - 0.5) * 5; if (++n >= 5) break; } }
+function crApply(op) { const n = CR.n; let to = op[0] === '+' ? n + op[1] : op[0] === '-' ? n - op[1] : op[0] === 'x' ? n * op[1] : Math.floor(n / op[1]); to = clamp(Math.round(to), 0, CR_MAX);
+  if (to > n) crAdd(to - n); else while (CR.n > to) crKill(CR.n - 1); try { (to > n ? SND.blip : sfxTone)(to > n ? 880 : 220); } catch (e) { } if (CR.n <= 0) crOver(); }
+// ---------- frame ----------
+const CRM = new THREE.Matrix4(), CRQ = new THREE.Quaternion(), CRE = new THREE.Euler(), CRV = new THREE.Vector3(), CRS = new THREE.Vector3(1, 1, 1);
+function crSet(im, i, x, y, z, rx, ry) { CRE.set(rx || 0, ry || 0, 0); CRQ.setFromEuler(CRE); CRV.set(x, y, z); CRM.compose(CRV, CRQ, CRS); im.setMatrixAt(i, CRM); }
+function crunFrame(dt) {
+  const st = CR.state; if (CR.keys.KeyA || CR.keys.ArrowLeft) CR.tx = clamp(CR.tx - dt * 9, -CR.W / 2 + 0.4, CR.W / 2 - 0.4); if (CR.keys.KeyD || CR.keys.ArrowRight) CR.tx = clamp(CR.tx + dt * 9, -CR.W / 2 + 0.4, CR.W / 2 - 0.4);
+  if (st === 'run') { CR.t += dt; const want = CR.battle ? 0 : CR.climb ? 5 : 8.5 + Math.min(4, CR.lvl * 0.35); CR.speed = damp(CR.speed, want, 6, dt); CR.cz -= CR.speed * dt; CR.cx = damp(CR.cx, CR.climb ? 0 : CR.tx, 10, dt); }
+  // units follow their slot in a tight circle
+  const runA = CR.speed > 0.5;
+  for (let i = 0; i < CR.n; i++) { const s = crSlot(i); CR.ux[i] = damp(CR.ux[i], CR.cx + s[0], 9, dt); CR.uz[i] = damp(CR.uz[i], CR.cz + s[1], 9, dt); CR.uph[i] += dt * (runA ? 14 : 3);
+    let gy = 0; if (CR.climb || CR.cz < CR.fz) for (const sp of CR.steps) if (CR.uz[i] < sp.z0 && CR.uz[i] >= sp.z1) gy = sp.h; CR.uy[i] = damp(CR.uy[i], gy, 14, dt); }
+  if (st === 'run') {
+    // gates
+    for (const it of CR.items) { if (it.t === 'gate' && !it.used && CR.cz <= it.z && (Math.sign(CR.cx || 0.01) === it.s)) { it.used = true; for (const o of CR.items) if (o.t === 'gate' && o.z === it.z) { o.used = true; o.mesh.material.opacity = o === it ? 0.12 : 0.25; o.lbl.visible = o !== it; } crApply(it.op); } }
+    // hazards
+    for (const it of CR.items) { if (Math.abs(it.z - CR.cz) > 12) continue;
+      if (it.t === 'roller') { it.mesh.rotation.x -= dt * 8; for (let i = CR.n - 1; i >= 0; i--) if (Math.abs(CR.uz[i] - it.z) < 0.55 && CR.ux[i] > it.x0 && CR.ux[i] < it.x1) crKill(i); }
+      else if (it.t === 'hammer') { const a = Math.sin(CR.t * it.sp + it.ph) * 0.95; it.mesh.rotation.z = a; const hx = Math.sin(a) * 5.4, hy = 6.2 - Math.cos(a) * 5.4; if (hy < 1.6) for (let i = CR.n - 1; i >= 0; i--) if (Math.abs(CR.uz[i] - it.z) < 0.9 && Math.abs(CR.ux[i] + hx) < 0.95) crKill(i); } }
+    for (const it of CR.items) if (it.t === 'hammer' && Math.abs(it.z - CR.cz) > 12) it.mesh.rotation.z = Math.sin(CR.t * it.sp + it.ph) * 0.95;
+    // pits and the edges
+    for (let i = CR.n - 1; i >= 0; i--) { const x = CR.ux[i], z = CR.uz[i]; if (Math.abs(x) > CR.W / 2 + 0.05 && z > CR.fz) { crKill(i, -1); continue; } for (const p of CR.pits) if (z < p.z0 && z > p.z1 && x > p.x0 && x < p.x1) { crKill(i, -1.5); break; } }
+    // enemy crowds
+    for (const e of CR.enemies) { if (e.n <= 0) continue; if (!CR.battle && CR.cz <= e.z + 1.2) { CR.battle = { e, t: 0 }; } }
+    if (CR.battle) { const b = CR.battle, e = b.e; b.t += dt; const rate = Math.max(0.012, 0.05 - (e.n0 > 40 ? 0.03 : 0)); while (b.t > rate && e.n > 0 && CR.n > 0) { b.t -= rate; const k = e.n - 1, ep = e.pos[k]; crPop(ep[0], 0.7, ep[1], CR.matR); e.n--; crKill(CR.n - 1); }
+      if (CR.n <= 0) return crOver(); if (e.n <= 0) CR.battle = null; }
+    if (CR.n <= 0) return crOver();
+    // finish + staircase
+    if (CR.cz < CR.fz && !CR.climb) { CR.climb = { start: CR.n, step: -1 }; CR.score = CR.n; }
+    if (CR.climb) { const c = CR.climb; let k = -1; CR.steps.forEach((sp, i) => { if (CR.cz < sp.z0) k = i; }); if (k > c.step) { c.step = k; const cost = Math.max(2, Math.ceil(c.start / 9)); for (let j = 0; j < cost && CR.n > 0; j++) crKill(CR.n - 1, CR.steps[k].h); try { SND.blip(500 + k * 80); } catch (e) { } }
+      if (CR.n <= 0 || CR.cz <= CR.endZ) crWin(CR.steps[Math.max(0, c.step)].m, c.start); }
+  }
+  // pops
+  for (const p of CR.pop) { if (p.t <= 0) continue; p.t -= dt; p.vy -= 14 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt; p.m.scale.setScalar(Math.max(0.01, p.t * 2)); if (p.t <= 0) p.m.visible = false; }
+  // draw crowds
+  const n = Math.min(CR.n, CR_MAX); for (let i = 0; i < n; i++) { const sw = runA ? Math.sin(CR.uph[i]) * 0.8 : 0, bob = runA ? Math.abs(Math.cos(CR.uph[i])) * 0.06 : 0, y = CR.uy[i] + bob;
+    crSet(CR.bB, i, CR.ux[i], y, CR.uz[i], runA ? -0.15 : 0, 0); crSet(CR.bL, i, CR.ux[i] - 0.06, y + 0.44, CR.uz[i], sw, 0); crSet(CR.bR, i, CR.ux[i] + 0.06, y + 0.44, CR.uz[i], -sw, 0); }
+  for (const im of [CR.bB, CR.bL, CR.bR]) { im.count = n; im.instanceMatrix.needsUpdate = true; }
+  let rn = 0; for (const e of CR.enemies) { if (Math.abs(e.z - CR.cz) > 90) continue; for (let i = 0; i < e.n && rn < CR_MAX; i++, rn++) { const p = e.pos[i], j = Math.sin(CR.t * 6 + i) * 0.03; crSet(CR.rB, rn, p[0], j, p[1], 0, Math.PI); crSet(CR.rL, rn, p[0] - 0.06, 0.44 + j, p[1], 0, 0); crSet(CR.rR, rn, p[0] + 0.06, 0.44 + j, p[1], 0, 0); } }
+  for (const im of [CR.rB, CR.rL, CR.rR]) { im.count = rn; im.instanceMatrix.needsUpdate = true; }
+  // camera follows behind the crowd
+  const cam = CR.cam, R = 0.3 * Math.sqrt(CR.n), back = 9 + R * 1.2, hgt = 7 + R * 0.8 + (CR.climb ? 3 : 0); CRV.set(CR.cx * 0.5, hgt, CR.cz + back); cam.position.lerp(CRV, 1 - Math.exp(-5 * dt)); cam.lookAt(CR.cx * 0.6, (CR.climb ? 2 : 0) + 0.5, CR.cz - 7);
+  CR.sun.position.set(CR.cx + 8, 20, CR.cz + 6); CR.sun.target.position.set(CR.cx, 0, CR.cz - 4);
+  // badges
+  const proj = (x, y, z, el, txt, show) => { CRV.set(x, y, z).project(cam); const on = show && CRV.z < 1 && Math.abs(CRV.x) < 1.2 && Math.abs(CRV.y) < 1.2; el.style.display = on ? '' : 'none'; if (on) { el.style.left = ((CRV.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - CRV.y) / 2 * innerHeight) + 'px'; el.textContent = txt; } };
+  proj(CR.cx, 1.9 + (CR.uy[0] || 0), CR.cz, CR.myBadge, CR.n, CR.state === 'run' || CR.state === 'menu');
+  for (const e of CR.enemies) proj(0, 1.9, e.z - 1.5, e.badge, e.n, e.n > 0 && Math.abs(e.z - CR.cz) < 70);
+  CR.r.render(CR.S, cam);
+}
+function crLoop(now) { if (!CR.open) return; CR.raf = requestAnimationFrame(crLoop); const dt = Math.min(0.05, (now - (CR.last || now)) / 1000); CR.last = now; try { crunFrame(dt); } catch (e) { console.warn('crowd run', e); } }
+// ---------- screens ----------
+function crPanel(html, btn, fn) { CR.panel.style.display = 'flex'; CR.panel.innerHTML = html + (btn ? '<button class="btn" style="font:900 22px Inter,system-ui,sans-serif;padding:14px 34px;border-radius:16px;background:#2563eb;color:#fff;border:0">' + btn + '</button>' : ''); const b = CR.panel.querySelector('button'); if (b) b.onclick = fn; }
+function crMenu() { CR.state = 'menu'; crBuildLevel(); crPanel('<div style="font:900 54px Inter,system-ui,sans-serif">CROWD RUN</div><div style="font:800 18px Inter,system-ui,sans-serif">level ' + CR.lvl + ' · drag left and right to steer · blue gates good, red gates bad</div>', 'Tap to Run', () => { CR.panel.style.display = 'none'; CR.state = 'run'; }); }
+function crOver() { if (CR.state !== 'run') return; CR.state = 'over'; try { AUDIO.crash(4); } catch (e) { } crPanel('<div style="font:900 50px Inter,system-ui,sans-serif">GAME OVER</div><div style="font:800 18px Inter,system-ui,sans-serif">your crowd was wiped out on level ' + CR.lvl + '</div>', 'Restart', () => crMenu()); }
+function crWin(mult, start) { if (CR.state !== 'run') return; CR.state = 'win'; const score = Math.round(start * mult * 10), cash = score * 25000; if (score > CR.best) { CR.best = score; store.set('crBest', score); }
+  payExact(cash, 'Crowd Run'); try { xpAdd(150 + CR.lvl * 40); AUDIO.ding(); } catch (e) { }
+  crPanel('<div style="font:900 50px Inter,system-ui,sans-serif">LEVEL ' + CR.lvl + ' CLEAR!</div><div style="font:800 20px Inter,system-ui,sans-serif">' + start + ' runners × ' + mult + 'x · score ' + score.toLocaleString('en-US') + '<br>+' + fmt$(cash) + '</div>', 'Next Level ▶', () => { CR.lvl++; store.set('crLvl', CR.lvl); crMenu(); }); }
+function crOpen() { crBuildUI(); crInit3D(); CR.open = true; CR.keys = {}; CR.el.hidden = false; GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } for (const k in keys) keys[k] = false;
+  CR.r.setSize(innerWidth, innerHeight, false); CR.cam.aspect = innerWidth / innerHeight; CR.cam.updateProjectionMatrix(); crMenu(); CR.last = performance.now(); cancelAnimationFrame(CR.raf); CR.raf = requestAnimationFrame(crLoop); }
+function crClose() { if (!CR.open) return; CR.open = false; CR.el.hidden = true; cancelAnimationFrame(CR.raf); GAME.modal = false; resume(); }
+
+// ================= the third giant machine in the Mega Arcade (east wall, south of Circuit Climb) =================
+function crCabBuild() {
+  if (CR.cab) return; CR.cab = true;
+  const F = 0.12, cx0 = 270.2, cx1 = 277.6, cz0 = -263.4, cz1 = -249.6, cz = -256.5;
+  const cab = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45, metalness: 0.2 }), cabSide = new THREE.MeshStandardMaterial({ color: 0x172554, roughness: 0.5 });
+  wallBox(cabSide, cx0, F, cz0, cx1, 9.3, cz0 + 0.6); wallBox(cabSide, cx0, F, cz1 - 0.6, cx1, 9.3, cz1);
+  wallBox(cab, cx0 + 1.4, F, cz0 + 0.6, cx1, 9.3, cz1 - 0.6);
+  bucket(cab, boxGeo(cx0 - 0.4, 7.9, cz0, cx1, 9.3, cz1));
+  bucket(NEON.cyan, boxGeo(cx0 - 0.42, 7.86, cz0, cx0 - 0.38, 7.92, cz1)); bucket(NEON.pink, boxGeo(cx0 - 0.42, 9.26, cz0, cx0 - 0.38, 9.32, cz1));
+  for (const z of [cz0, cz1]) bucket(NEON.cyan, boxGeo(cx0 - 0.02, F, z - 0.05, cx0 + 0.02, 9.3, z + 0.05));
+  addSign('CROWD RUN', '#60a5fa', cx0 - 0.43, 8.6, cz, 13, -Math.PI / 2);
+  wallBox(cab, cx0 - 1.6, F, cz0 + 0.8, cx0 + 1.4, 1.25, cz1 - 0.8);
+  bucket(NEON.cyan, boxGeo(cx0 - 1.62, 1.18, cz0 + 0.8, cx0 - 1.58, 1.25, cz1 - 0.8));
+  // a giant trackball and big buttons on the deck
+  { const bl = new THREE.SphereGeometry(0.55, 22, 16); bl.translate(cx0 - 0.4, 1.4, cz - 1.6); bucket(cm(0x60a5fa), bl);
+    for (const [z, c] of [[cz + 0.6, 0x22c55e], [cz + 2.0, 0xef4444]]) { const b = new THREE.CylinderGeometry(0.38, 0.38, 0.16, 22); b.translate(cx0 - 0.3, 1.33, z); bucket(cm(c), b); } }
+  // little blue and red runner statues around the machine
+  for (const [x, z, c] of [[cx0 - 2.4, cz0 + 0.2, 0x2563eb], [cx0 - 3.2, cz0 + 1.0, 0x2563eb], [cx0 - 2.6, cz1 - 0.4, 0xef4444]]) { const g = mergeGeos([new THREE.SphereGeometry(0.28, 14, 10).translate(x, F + 1.9, z), new THREE.CylinderGeometry(0.14, 0.16, 0.9, 10).translate(x, F + 1.25, z), new THREE.CylinderGeometry(0.08, 0.08, 0.8, 8).translate(x - 0.12, F + 0.4, z), new THREE.CylinderGeometry(0.08, 0.08, 0.8, 8).translate(x + 0.12, F + 0.4, z)]); bucket(cm(c), g); addBox(x - 0.3, 0, z - 0.3, x + 0.3, F + 2.2, z + 0.3); }
+  // the screen shows a little crowd running through gates
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288; const x2 = cv.getContext('2d');
+  x2.fillStyle = '#7dd3fc'; x2.fillRect(0, 0, 512, 288); x2.fillStyle = '#e5e7eb'; x2.beginPath(); x2.moveTo(200, 0); x2.lineTo(312, 0); x2.lineTo(470, 288); x2.lineTo(42, 288); x2.fill();
+  x2.fillStyle = 'rgba(59,130,246,.6)'; x2.fillRect(150, 90, 100, 52); x2.fillStyle = 'rgba(239,68,68,.6)'; x2.fillRect(262, 90, 100, 52); x2.fillStyle = '#fff'; x2.font = '900 30px sans-serif'; x2.textAlign = 'center'; x2.fillText('×3', 200, 127); x2.fillText('-20', 312, 127);
+  for (let k = 0; k < 50; k++) { x2.fillStyle = '#2563eb'; x2.beginPath(); x2.arc(256 + Math.sin(k * 2.4) * Math.sqrt(k) * 11, 225 + Math.cos(k * 2.4) * Math.sqrt(k) * 5, 5, 0, 7); x2.fill(); }
+  x2.fillStyle = '#2563eb'; x2.beginPath(); x2.roundRect ? x2.roundRect(232, 160, 48, 26, 13) : x2.rect(232, 160, 48, 26); x2.fill(); x2.fillStyle = '#fff'; x2.font = '900 18px sans-serif'; x2.fillText('50', 256, 179);
+  x2.fillStyle = '#0f172a'; x2.font = '900 34px sans-serif'; x2.fillText('CROWD RUN', 256, 40);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 6.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(cx0 + 1.38, 4.6, cz); scr.rotation.y = -Math.PI / 2; scene.add(scr);
+  bucket(NEON.pink, boxGeo(cx0 + 1.3, 1.36, cz0 + 0.6, cx0 + 1.36, 1.42, cz1 - 0.6)); bucket(NEON.pink, boxGeo(cx0 + 1.3, 7.8, cz0 + 0.6, cx0 + 1.36, 7.86, cz1 - 0.6));
+  INTER.push({ x: cx0 - 2.4, y: 0, z: cz, r: 3.2, label: 'Play CROWD RUN on the giant machine ($5)', fn: () => { if (payFor(5, 'Crowd Run')) crOpen(); } });
+}
+{ const _bj = buildJobs; buildJobs = function () { _bj(); crCabBuild(); }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { CR, crOpen, crClose }); }, 1700);
+// ================= Performance: same look, more FPS =================
+// 1) the sun's shadow map is redrawn every other frame while you move slowly (every frame when you or your car move fast, so nothing lags)
+// 2) tiny detail meshes (smaller than one shadow texel) stop casting shadows that could never show up anyway
+const PERF = { f: 0 };
+{ const _rf = renderFrame; renderFrame = function () { PERF.f++; const P = PLAYER, c = P.car, sp = c ? Math.hypot(c.vx, c.vz) : Math.hypot(P.vx || 0, P.vz || 0) + Math.abs(P.vy || 0) + ((typeof WP !== 'undefined' && WP.ride) ? 20 : 0);
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = sp > 7 || (PERF.f & 1) === 0 || !!PERF.force; PERF.force = false; return _rf.apply(this, arguments); }; }
+function perfTrimShadows() { const tex = 190 / (QUAL[qualityName] ? QUAL[qualityName].shadow : 2048), v = new THREE.Vector3(); let n = 0;
+  scene.traverse(m => { if (!m.isMesh || !m.castShadow || m.isInstancedMesh || !m.geometry || !m.geometry.attributes.position) return; if (PM && PM.root && m.parent && (m === PM.root || isChildOf(m, PM.root))) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); m.getWorldScale(v); if (m.geometry.boundingSphere.radius * Math.max(v.x, v.y, v.z) < tex * 0.9) { m.castShadow = false; n++; } });
+  PERF.trimmed = n; PERF.force = true; }
+function isChildOf(o, root) { for (let p = o.parent; p; p = p.parent) if (p === root) return true; return false; }
+setTimeout(() => { try { perfTrimShadows(); } catch (e) { } }, 4000);
+setTimeout(() => { try { perfTrimShadows(); } catch (e) { } }, 15000);
+setTimeout(() => { if (window.__coralina) window.__coralina.PERF = PERF; }, 1600);
 }
 </script>
 </body></html>
