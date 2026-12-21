@@ -13762,7 +13762,7 @@ function wbSplash(x, y, z) {
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WB }); }, 1700);
 // tell the player when the water clutch is possible
 { const _up = updatePlayer; updatePlayer = function (dt) { const r = _up.apply(this, arguments); const P = PLAYER; let show = false;
-  if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -9 && WB.cd <= 0) { const h = P.y - groundAt(P.x, P.z, P.y, 0.5); show = h <= 9 && h > 1.4; }
+  if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -4.5 && WB.cd <= 0) { const h = P.y - groundAt(P.x, P.z, P.y, 0.5); show = h <= 22 && h > 1.4; }
   let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'press <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">Q</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
   el.hidden = !show; if (show) el.style.transform = 'translate(-50%,-50%) scale(' + (1 + Math.abs(Math.sin(GAME.t * 12)) * 0.08).toFixed(3) + ')'; return r; }; }
 // ================= Pets you send home live in your penthouse (and get collars, eyes, tongues) =================
@@ -14512,15 +14512,20 @@ ACTLINES.brawl = ['Say that again!', 'You want some?!', 'Come here!', 'That was 
 ACTLINES.aim = ['Back off!', "Don't move!", 'You had it coming!'];
 const SOC = { next: 8, guns: [], log: 0 };
 function socOK(p) { return p && p.active && !p.fixed && !p.crash && !p.act && p.persona && p.state === 'walk' && !p.beach; }
-function socGun() { let g = SOC.guns.find(x => !x.visible); if (!g) { g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#1f2937', metalness: 0.6, roughness: 0.4 }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.24), m); a.position.z = 0.06; g.add(a); const h = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.06), m); h.position.set(0, -0.08, -0.03); h.rotation.x = 0.25; g.add(h); scene.add(g); SOC.guns.push(g); } g.visible = true; return g; }
+function socGun() { let g = SOC.guns.find(x => !x.visible); if (!g) { g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#1f2937', metalness: 0.6, roughness: 0.4 }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.24), m); a.position.z = 0.06; g.add(a); const h = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.06), m); h.position.set(0, -0.08, -0.03); h.rotation.x = 0.25; g.add(h); g.scale.setScalar(1.7); scene.add(g); SOC.guns.push(g); } g.visible = true; return g; }
+function socWarn() { let w = (SOC.warns = SOC.warns || []).find(x => !x.visible); if (!w) { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#dc2626'; g.beginPath(); g.moveTo(64, 8); g.lineTo(122, 112); g.lineTo(6, 112); g.closePath(); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 64px sans-serif'; g.textAlign = 'center'; g.fillText('!', 64, 100);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; w = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); w.scale.set(0.9, 0.9, 1); w.renderOrder = 9; scene.add(w); SOC.warns.push(w); } w.visible = true; return w; }
 function socDown(v, fx, fz, dead) { if (v.act) { actEnd(v); } v.state = 'down'; v.downT = 0; v.rot = 0; v.vx = fx * 2.2; v.vz = fz * 2.2; v.vy = 1.2; v.dead = !!dead; v.soc = null; }
+// is a spot on screen and close enough for the player to actually watch it?
+function socSeen(x, y, z) { const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z; if (Math.hypot(x - px, z - pz) > 32) return false; const v = new THREE.Vector3(x, y + 1.2, z).project(camera); if (v.z > 1 || Math.abs(v.x) > 0.8 || Math.abs(v.y) > 0.85) return false;
+  try { const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, dx = x - cx, dy = y + 1.4 - cy, dz = z - cz, d = Math.hypot(dx, dy, dz); const h = rayCast(cx, cy, cz, dx / d, dy / d, dz / d, d - 1); if (typeof h === "number" && h < d - 1.5) return false; } catch (e) { } return true; }
 function socStart(force) {
   const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z; const cand = PEDS.filter(p => socOK(p) && Math.hypot(p.x - px, p.z - pz) < 60 && Math.abs(p.y - P.y) < 6);
   for (let tries = 0; tries < 12 && cand.length > 1; tries++) { const a = cand[Math.floor(Math.random() * cand.length)]; let b = null, bd = 9; for (const q of cand) { if (q === a) continue; const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd && Math.abs(q.y - a.y) < 1) { bd = d; b = q; } } if (!b) continue;
-    const r = Math.random(), kind = force || (r < 0.6 ? 'chat' : r < 0.88 ? 'brawl' : 'gun'), hab = Math.atan2(b.x - a.x, b.z - a.z);
+    const r = Math.random(); let kind = force || (r < 0.55 ? 'chat' : r < 0.82 ? 'brawl' : 'gun'); if (kind !== 'chat' && !force && !socSeen((a.x + b.x) / 2, a.y, (a.z + b.z) / 2)) { if (tries < 11) continue; kind = 'chat'; } const hab = Math.atan2(b.x - a.x, b.z - a.z);
     if (kind === 'chat') { const dur = rr(7, 14); actStart(a, 'chat2', dur, hab); actStart(b, 'chat2', dur, hab + Math.PI); a.act.talk = GAME.t + 0.4; b.act.talk = GAME.t + 1.8; }
     else if (kind === 'brawl') { actStart(a, 'brawl', 30, hab); actStart(b, 'brawl', 30, hab + Math.PI); a.soc = { k: 'brawl', o: b, hp: rr(30, 60), cd: rr(0.3, 0.9) }; b.soc = { k: 'brawl', o: a, hp: rr(30, 60), cd: rr(0.3, 0.9) }; try { p_say(a, ACTLINES.brawl); } catch (e) { } }
-    else { actStart(a, 'aim', 6, hab); actStart(b, 'hands2', 6, hab + Math.PI); a.soc = { k: 'gun', o: b, t: 0, shots: 0, gun: socGun() }; b.soc = { k: 'victim', o: a }; try { p_say(a, ACTLINES.aim); } catch (e) { } }
+    else { actStart(a, 'aim', 9, hab); actStart(b, 'hands2', 9, hab + Math.PI); a.soc = { k: 'gun', o: b, t: 0, shots: 0, gun: socGun(), warn: socWarn() }; b.soc = { k: 'victim', o: a }; try { p_say(a, ACTLINES.aim); sayLine(b, pick(['Woah woah, easy!', 'Please, chill bro!', 'Put it down man!']), 'mad'); } catch (e) { } toast('⚠️ someone pulled a gun nearby!', 3); try { sfxTone(880, 0.25, 'square', 0.12, 660); sfxTone(880, 0.25, 'square', 0.12, 660, 0.3); } catch (e) { } }
     return true; }
   return false;
 }
@@ -14529,17 +14534,18 @@ function socFrame(dt) {
   if (!GAME.started || JAIL.active) return; SOC.next -= dt; if (SOC.next <= 0) SOC.next = socStart() ? rr(7, 16) : 3;
   const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z;
   for (const p of PEDS) { const s = p.soc; if (!s) continue; const o = s.o;
-    if (!p.active || p.state !== 'act' || !p.act) { if (s.gun) s.gun.visible = false; p.soc = null; continue; }
+    if (!p.active || p.state !== 'act' || !p.act) { if (s.gun) s.gun.visible = false; if (s.warn) s.warn.visible = false; p.soc = null; continue; }
     if (s.k === 'brawl') { if (!o || !o.active || o.state === 'down' || !o.soc) { actEnd(p); p.soc = null; p.state = 'walk'; continue; }
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; p.act.h = Math.atan2(dx, dz); p.act.t = 30;
       if (d > 0.95) { p.x += dx / d * 2.2 * dt; p.z += dz / d * 2.2 * dt; } s.cd -= dt;
       if (s.cd <= 0 && d < 1.25) { s.cd = rr(0.6, 1.1); const dmg = rr(6, 14); o.soc.hp -= dmg; try { AUDIO.crash(2.5); } catch (e) { } if (Math.random() < 0.5) bloodFX(o.x, o.y + 1.5, o.z, dx, dz, 2, true);
         if (o.soc.hp <= 0) { const dead = Math.random() < 0.35; socDown(o, dx / d, dz / d, dead); actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 5; scarePeds(p.x, p.z, 14); if (Math.hypot(p.x - px, p.z - pz) < 40) toast((p.persona ? p.persona.name : 'someone') + ' won a street fight' + (dead ? ' and knocked the guy out cold' : ''), 3); } } }
-    else if (s.k === 'gun') { s.t += dt; if (!o || !o.active) { s.gun.visible = false; actEnd(p); p.soc = null; continue; } const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; p.act.h = Math.atan2(dx, dz);
+    else if (s.k === 'gun') { s.t += dt; if (!o || !o.active) { s.gun.visible = false; if (s.warn) s.warn.visible = false; actEnd(p); p.soc = null; continue; } const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; p.act.h = Math.atan2(dx, dz);
       const fx = Math.sin(p.act.h), fz = Math.cos(p.act.h), rx = Math.cos(p.act.h), rz = -Math.sin(p.act.h); s.gun.position.set(p.x + fx * 0.62 - rx * 0.2, p.y + 1.42 * (p.scale || 1), p.z + fz * 0.62 - rz * 0.2); s.gun.rotation.set(0, p.act.h, 0);
-      if (s.t > 1.4 + s.shots * 0.35 && s.shots < 3 && o.state !== 'down') { s.shots++; const ex = o.x, ey = o.y + 1.2, ez = o.z; try { FX.tracer(s.gun.position.x, s.gun.position.y, s.gun.position.z, ex, ey, ez, 0xffe6a0); FX.flash(s.gun.position.x, s.gun.position.y, s.gun.position.z); AUDIO.gun(0.6, p.x, p.z); } catch (e) { }
+      if (s.warn) { s.warn.position.set(p.x, p.y + 2.5 * (p.scale || 1) + Math.abs(Math.sin(s.t * 6)) * 0.15, p.z); s.warn.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(s.t * 8)); }
+      if (s.t > 2.6 + s.shots * 0.5 && s.shots < 3 && o.state !== 'down') { s.shots++; const ex = o.x, ey = o.y + 1.2, ez = o.z; try { FX.tracer(s.gun.position.x, s.gun.position.y, s.gun.position.z, ex, ey, ez, 0xffe6a0); FX.flash(s.gun.position.x, s.gun.position.y, s.gun.position.z); FX.spark(s.gun.position.x, s.gun.position.y, s.gun.position.z); AUDIO.gun(1, p.x, p.z); } catch (e) { }
         if (Math.random() < 0.7 || s.shots === 3) { bloodFX(ex, ey, ez, dx / d, dz / d, 6); socDown(o, dx / d, dz / d, true); } scarePeds(p.x, p.z, 35); }
-      if (s.t > 2.8) { s.gun.visible = false; actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 9; if (Math.hypot(p.x - px, p.z - pz) < 50) toast('shots fired nearby! somebody had a shootout', 3); } }
+      if (s.t > 4.4) { s.gun.visible = false; if (s.warn) s.warn.visible = false; actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 9; if (Math.hypot(p.x - px, p.z - pz) < 50) toast('shots fired! somebody got shot in front of you', 3); } }
     else if (s.k === 'victim') { if (!o || !o.soc) { actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 6; } else p.act.h = Math.atan2(o.x - p.x, o.z - p.z); }
   }
 }
@@ -14802,18 +14808,18 @@ const CL_DIRT = [{ n: 'mud', c: '#6b4423', d: '#3f2a14', s: '#8b5a2b' }, { n: 'g
 function clCan() { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; return c; }
 function clUI() {
   if (CL.el) return; const el = document.createElement('div'); el.id = 'clBox'; el.hidden = true; el.style.cssText = 'position:fixed;inset:0;z-index:80;background:#0f172a;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;font-family:Inter,system-ui,sans-serif';
-  el.innerHTML = '<canvas width="1280" height="720" style="max-width:100vw;max-height:100vh;aspect-ratio:16/9;width:100vw;height:auto;display:block;cursor:none"></canvas>' +
+  el.innerHTML = '<div style="position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9"><canvas id="clc3" width="1280" height="720" style="position:absolute;inset:0;width:100%;height:100%;cursor:none;background:#bae6fd"></canvas><canvas id="clc2" width="1280" height="720" hidden style="position:absolute;inset:0;width:100%;height:100%;cursor:none"></canvas></div>' +
     '<div style="position:absolute;left:0;right:0;top:10px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;color:#fff;font:800 15px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(15,23,42,.6);padding:6px 12px;border-radius:14px">' +
     '<span id="clLv"></span><span style="display:inline-flex;align-items:center;gap:6px">✨ <span id="clPc"></span><i style="display:inline-block;width:170px;height:10px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden"><b id="clBar" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#a7f3d0)"></b></i></span>' +
     '<button class="btn" id="clSp" style="pointer-events:auto">🧽 Sponge (1)</button><button class="btn" id="clHo" style="pointer-events:auto">🚿 Hose (2)</button><button class="btn" id="clEx" style="pointer-events:auto">Exit ✕</button></div></div>' +
     '<div id="clTip" style="position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fff;font:800 17px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none"></div>' +
     '<div id="clPop" hidden style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(2,6,23,.45);color:#fff;text-align:center"></div>';
-  document.body.appendChild(el); CL.el = el; CL.cv = el.querySelector('canvas'); CL.g = CL.cv.getContext('2d'); CL.pop = el.querySelector('#clPop');
+  document.body.appendChild(el); CL.el = el; CL.cv3 = el.querySelector('#clc3'); CL.cv2 = el.querySelector('#clc2'); CL.comp = clCan(); if (!cl3Init()) { CL.cv3.hidden = true; CL.cv2.hidden = false; CL.cv = CL.cv2; } else CL.cv = CL.cv3; CL.g = CL.cv2.getContext('2d'); CL.pop = el.querySelector('#clPop');
   CL.obj = clCan(); CL.dirt = clCan(); CL.foam = clCan();
   el.querySelector('#clEx').onclick = () => clClose(); el.querySelector('#clSp').onclick = () => clTool('sponge'); el.querySelector('#clHo').onclick = () => clTool('hose');
-  const pt = e => { const r = CL.cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * CL.W, y: (e.clientY - r.top) / r.height * CL.H }; };
-  CL.cv.addEventListener('pointerdown', e => { const p = pt(e); CL.down = true; CL.px = p.x; CL.py = p.y; CL.mx = p.x; CL.my = p.y; try { CL.cv.setPointerCapture(e.pointerId); } catch (er) { } clAudio(); clStroke(p.x, p.y, p.x, p.y); });
-  CL.cv.addEventListener('pointermove', e => { const p = pt(e); CL.mx = p.x; CL.my = p.y; if (CL.down) { clStroke(CL.px, CL.py, p.x, p.y); CL.act = Math.min(1, CL.act + Math.hypot(p.x - CL.px, p.y - CL.py) / 60); } CL.px = p.x; CL.py = p.y; });
+  const pt = e => { const r = CL.cv.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height; if (!CL.r3) return { x: nx * CL.W, y: ny * CL.H }; return cl3Pick(nx, ny); };
+  CL.cv.addEventListener('pointerdown', e => { const p = pt(e); CL.down = true; try { CL.cv.setPointerCapture(e.pointerId); } catch (er) { } clAudio(); if (!p) { CL.px = null; return; } CL.px = p.x; CL.py = p.y; CL.mx = p.x; CL.my = p.y; CL.hit = true; clStroke(p.x, p.y, p.x, p.y); });
+  CL.cv.addEventListener('pointermove', e => { const p = pt(e); CL.hit = !!p; if (!p) { CL.px = null; return; } CL.mx = p.x; CL.my = p.y; if (CL.down && CL.px != null) { clStroke(CL.px, CL.py, p.x, p.y); CL.act = Math.min(1, CL.act + Math.hypot(p.x - CL.px, p.y - CL.py) / 60); } CL.px = p.x; CL.py = p.y; });
   const up = () => { CL.down = false; }; CL.cv.addEventListener('pointerup', up); CL.cv.addEventListener('pointercancel', up);
   addEventListener('keydown', e => { if (!CL.open) return; e.stopImmediatePropagation(); if (e.code === 'Escape') { clClose(); e.preventDefault(); } else if (e.code === 'Digit1') clTool('sponge'); else if (e.code === 'Digit2') clTool('hose'); }, true);
   addEventListener('keyup', e => { if (CL.open) e.stopImmediatePropagation(); }, true);
@@ -14883,7 +14889,7 @@ function clAudioSet() { if (!CL.au) return; const c = AUDIO.ctx, t = c.currentTi
   CL.au.scrub.g.gain.setTargetAtTime(on && CL.tool === 'sponge' ? 0.05 + CL.act * 0.22 : 0, t, 0.05); CL.au.scrub.fl.frequency.setTargetAtTime(1500 + CL.act * 1600, t, 0.08);
   CL.au.water.g.gain.setTargetAtTime(on && CL.tool === 'hose' ? 0.28 : 0, t, 0.08); }
 // ---------- frame ----------
-function clLevel(n) { CL.lvl = n; CL.S = { n, done: false, t: 0, spark: [] }; CL.drops = []; CL.pct = 0; CL.foamPct = 1; clDrawObj(CL.obj.getContext('2d'), (n - 1) % CL_OBJS.length); clDirty(n); clTool('sponge'); CL.pop.hidden = true; CL.mt = 0; }
+function clLevel(n) { CL.lvl = n; CL.S = { n, done: false, t: 0, spark: [] }; CL.drops = []; CL.pct = 0; CL.foamPct = 1; clDrawObj(CL.obj.getContext('2d'), (n - 1) % CL_OBJS.length); clDirty(n); CL.objDirty = true; clTool('sponge'); CL.pop.hidden = true; CL.mt = 0; }
 function clStep(dt) {
   const S = CL.S; if (!S) return; S.t += dt; if (CL.foamDirty) { CL.foamDirty = false; const f = CL.foam.getContext('2d'); f.globalCompositeOperation = 'destination-in'; f.drawImage(CL.obj, 0, 0); f.globalCompositeOperation = 'source-over'; } CL.act *= Math.exp(-dt * 6); CL.mt -= dt; if (CL.mt <= 0 && !S.done) { CL.mt = 0.25; clMeasure(); }
   for (const q of CL.drops) { q.t -= dt; q.x += q.vx; q.y += q.vy; q.vy += 0.5; } CL.drops = CL.drops.filter(q => q.t > 0);
@@ -14908,7 +14914,52 @@ function clDraw() {
   else { g.fillStyle = '#334155'; g.fillRect(10, 10, 70, 22); g.fillStyle = '#22c55e'; clRR(g, 70, 4, 40, 34, 8); g.fill(); if (CL.down) { g.strokeStyle = 'rgba(186,230,253,.8)'; g.lineWidth = 10; g.beginPath(); g.moveTo(10, 20); g.lineTo(0, 0); g.stroke(); } }
   g.restore();
 }
-function clLoop(now) { if (!CL.open) return; CL.raf = requestAnimationFrame(clLoop); const dt = Math.min(0.05, (now - (CL.last || now)) / 1000); CL.last = now; try { clStep(dt); clDraw(); } catch (e) { console.warn('squeaky clean', e); } }
+// ---------- 3D: the object is a thick cut-out on a turntable in a car-wash bay ----------
+function cl3Init() {
+  try { const r = new THREE.WebGLRenderer({ canvas: CL.cv3, antialias: true }); r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.setSize(1280, 720, false); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.outputColorSpace = THREE.SRGBColorSpace; CL.r3 = r; } catch (e) { CL.r3 = null; return false; }
+  const sc = CL.sc = new THREE.Scene(); sc.background = new THREE.Color(0xcfe8f7); sc.fog = new THREE.Fog(0xcfe8f7, 14, 30);
+  const cam = CL.cam = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 60); cam.position.set(0, 1.0, 7.6); cam.lookAt(0, 0.35, 0);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x8aa4b8, 1.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(4, 7, 6); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sun.shadow.mapSize.set(1024, 1024); sc.add(sun);
+  const tileT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#e2e8f0'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#f8fafc'; g.fillRect(3, 3, 58, 58); g.fillRect(67, 67, 58, 58); g.fillStyle = '#f1f5f9'; g.fillRect(67, 3, 58, 58); g.fillRect(3, 67, 58, 58); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const ft = tileT.clone(); ft.repeat.set(14, 8); ft.needsUpdate = true; const floor = new THREE.Mesh(new THREE.PlaneGeometry(28, 16), new THREE.MeshStandardMaterial({ map: ft, roughness: 0.25, metalness: 0.1 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -1.75; floor.receiveShadow = true; sc.add(floor);
+  const wt = tileT.clone(); wt.repeat.set(14, 6); wt.needsUpdate = true; const wall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshStandardMaterial({ map: wt, color: 0xbfe3f5, roughness: 0.4 })); wall.position.set(0, 4, -5); wall.receiveShadow = true; sc.add(wall);
+  const drain = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8, roughness: 0.3 })); drain.rotation.x = -Math.PI / 2; drain.position.set(2.6, -1.74, 2); sc.add(drain);
+  // turntable
+  const tt = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.25, 48), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 })); tt.position.y = -1.62; tt.receiveShadow = tt.castShadow = true; sc.add(tt);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.04, 8, 60), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1 })); ring.rotation.x = Math.PI / 2; ring.position.y = -1.5; sc.add(ring);
+  // the object: a stack of cut-out layers makes a solid-looking thick shape out of any drawing
+  CL.tex = new THREE.CanvasTexture(CL.comp); CL.tex.colorSpace = THREE.SRGBColorSpace; CL.objT = new THREE.CanvasTexture(CL.obj); CL.objT.colorSpace = THREE.SRGBColorSpace;
+  const grp = CL.grp = new THREE.Group(); grp.position.y = -0.2; grp.scale.setScalar(1.35); sc.add(grp); const W = 6.4, H = 3.6, plane = new THREE.PlaneGeometry(W, H);
+  for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ map: CL.objT, alphaTest: 0.5, color: 0x8a8f99, roughness: 0.5, side: THREE.DoubleSide })); m.position.z = -0.03 - i * 0.022; m.castShadow = true; grp.add(m); }
+  CL.front = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ map: CL.tex, alphaTest: 0.5, roughness: 0.3, metalness: 0.05 })); CL.front.castShadow = true; grp.add(CL.front);
+  // 3D tools
+  const sp = CL.sponge = new THREE.Group(); const sy = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.26), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.9 })); sy.position.z = 0.17; const sg = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.08), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })); sg.position.z = 0.04; sp.add(sy, sg); sp.traverse(o => o.castShadow = true); grp.add(sp);
+  const ho = CL.hose = new THREE.Group(); const nz = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.7, 14), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })); nz.rotation.x = Math.PI / 2; nz.position.z = 1.35; const hd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.24), new THREE.MeshStandardMaterial({ color: 0x22c55e })); hd.position.set(0, -0.2, 1.7); ho.add(nz, hd); grp.add(ho);
+  CL.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.09, 1, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.6 })); CL.stream.rotation.x = Math.PI / 2; grp.add(CL.stream);
+  // pools of droplets, sparkles and floating bubbles
+  CL.dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 6, 4), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85, roughness: 0.05 }), 300); CL.dropMesh.frustumCulled = false; grp.add(CL.dropMesh);
+  const spT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 0); g.lineTo(38, 26); g.lineTo(64, 32); g.lineTo(38, 38); g.lineTo(32, 64); g.lineTo(26, 38); g.lineTo(0, 32); g.lineTo(26, 26); g.fill(); return new THREE.CanvasTexture(c); })();
+  CL.sparkS = []; for (let i = 0; i < 40; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spT, transparent: true, depthWrite: false })); s.visible = false; grp.add(s); CL.sparkS.push(s); }
+  CL.bub = []; const bm = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0, metalness: 0.4 }); for (let i = 0; i < 26; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06 + Math.random() * 0.12, 14, 10), bm); b.position.set((Math.random() - 0.5) * 10, -1.5 + Math.random() * 6, -2 + Math.random() * 4); b.userData.v = 0.2 + Math.random() * 0.4; sc.add(b); CL.bub.push(b); }
+  CL.ray = new THREE.Raycaster(); return true;
+}
+function cl3Pick(nx, ny) { CL.ray.setFromCamera(new THREE.Vector2(nx * 2 - 1, -(ny * 2 - 1)), CL.cam); const h = CL.ray.intersectObject(CL.front, false)[0]; if (!h || !h.uv) return null; return { x: h.uv.x * 1280, y: (1 - h.uv.y) * 720 }; }
+function cl3Local(x, y, z) { return new THREE.Vector3((x / 1280 - 0.5) * 6.4, (0.5 - y / 720) * 3.6, z || 0); }
+function cl3Draw() {
+  const S = CL.S; if (!S) return; const c = CL.comp.getContext('2d'); c.clearRect(0, 0, 1280, 720); c.drawImage(CL.obj, 0, 0); c.drawImage(CL.dirt, 0, 0); c.drawImage(CL.foam, 0, 0); CL.tex.needsUpdate = true;
+  if (CL.objDirty) { CL.objDirty = false; CL.objT.needsUpdate = true; }
+  // gentle turntable sway, frozen while you scrub so it feels steady
+  if (!CL.down) CL.rotT = (CL.rotT || 0) + 1 / 60; CL.grp.rotation.y = Math.sin((CL.rotT || 0) * 0.5) * 0.28; CL.grp.rotation.x = -0.04;
+  const sp = CL.tool === 'sponge', show = CL.hit !== false && !S.done; CL.sponge.visible = sp && show; CL.hose.visible = !sp && show; const at = cl3Local(CL.mx || 640, CL.my || 360);
+  if (sp) { CL.sponge.position.copy(at); CL.sponge.rotation.z = -0.25 + (CL.down ? Math.sin(S.t * 30) * 0.1 : 0); CL.sponge.position.z = CL.down ? 0 : 0.15; }
+  else { CL.hose.position.set(at.x + 0.3, at.y - 0.25, 0); }
+  CL.stream.visible = !sp && CL.down && show; if (CL.stream.visible) { CL.stream.position.set(at.x + 0.3 * 0.5, at.y - 0.25 * 0.5, 0.55); CL.stream.scale.set(1, 1.1, 1); }
+  const dm = CL.dropMesh, M4 = new THREE.Matrix4(); let n = 0; for (const q of CL.drops) { if (n >= 300) break; const v = cl3Local(q.x, q.y, 0.05 + (0.5 - q.t) * 1.5); M4.makeTranslation(v.x, v.y, v.z); dm.setMatrixAt(n++, M4); } dm.count = n; dm.instanceMatrix.needsUpdate = true;
+  CL.sparkS.forEach((s, i) => { const p = S.spark[i]; s.visible = !!p; if (p) { const v = cl3Local(p.x, p.y, 0.05); s.position.copy(v); const k = Math.sin(p.t / 0.7 * Math.PI) * 0.35; s.scale.set(k, k, 1); } });
+  for (const b of CL.bub) { b.position.y += b.userData.v / 60; b.position.x += Math.sin(S.t + b.userData.v * 9) * 0.003; if (b.position.y > 5) b.position.y = -1.5; }
+  CL.r3.render(CL.sc, CL.cam);
+}
+function clLoop(now) { if (!CL.open) return; CL.raf = requestAnimationFrame(clLoop); const dt = Math.min(0.05, (now - (CL.last || now)) / 1000); CL.last = now; try { clStep(dt); if (CL.r3) cl3Draw(); else clDraw(); } catch (e) { console.warn('squeaky clean', e); } }
 function clWin() { const S = CL.S; S.done = true; CL.down = false; const cash = 1500000 + S.n * 250000; payExact(cash, 'Squeaky Clean'); try { xpAdd(150 + S.n * 30); } catch (e) { } [523, 659, 784, 1046, 1318].forEach((f, i) => { try { sfxTone(f, 0.35, 'sine', 0.14, f, i * 0.08); } catch (e) { } });
   CL.lvl = S.n + 1; store.set('clLvl', CL.lvl);
   setTimeout(() => { if (CL.S !== S || !CL.open) return; CL.pop.hidden = false; CL.pop.innerHTML = '<div style="font:900 52px Inter,sans-serif;color:#fff;text-shadow:0 2px 8px #0369a1">SPARKLING CLEAN! ✨</div><div style="font:800 20px Inter,sans-serif">' + CL_OBJS[(S.n - 1) % CL_OBJS.length] + ' · +' + fmt$(cash) + '</div><button class="btn" style="font:900 22px Inter,sans-serif;padding:12px 30px">Next Level ▶</button>'; CL.pop.querySelector('button').onclick = () => clLevel(S.n + 1); }, 1600); }
