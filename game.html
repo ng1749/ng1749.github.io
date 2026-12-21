@@ -14415,7 +14415,7 @@ function crunFrame(dt) {
       else if (it.t === 'hammer') { const a = Math.sin(CR.t * it.sp + it.ph) * 0.95; it.mesh.rotation.z = a; const hx = Math.sin(a) * 5.4, hy = 6.2 - Math.cos(a) * 5.4; if (hy < 1.6) for (let i = CR.n - 1; i >= 0; i--) if (Math.abs(CR.uz[i] - it.z) < 0.9 && Math.abs(CR.ux[i] + hx) < 0.95) crKill(i); } }
     for (const it of CR.items) if (it.t === 'hammer' && Math.abs(it.z - CR.cz) > 12) it.mesh.rotation.z = Math.sin(CR.t * it.sp + it.ph) * 0.95;
     // pits and the edges
-    for (let i = CR.n - 1; i >= 0; i--) { const x = CR.ux[i], z = CR.uz[i]; if (Math.abs(x) > CR.W / 2 - 0.2) { CR.ux[i] = Math.sign(x) * (CR.W / 2 - 0.2); } // the rails are walls: squeeze along them, never die for (const p of CR.pits) if (z < p.z0 && z > p.z1 && x > p.x0 && x < p.x1) { crKill(i, -1.5); break; } }
+    for (let i = CR.n - 1; i >= 0; i--) { const x = CR.ux[i], z = CR.uz[i]; if (Math.abs(x) > CR.W / 2 - 0.2) { CR.ux[i] = Math.sign(x) * (CR.W / 2 - 0.2); } /* rails are walls */ for (const p of CR.pits) if (z < p.z0 && z > p.z1 && x > p.x0 && x < p.x1) { crKill(i, -1.5); break; } }
     // enemy crowds
     for (const e of CR.enemies) { if (e.n <= 0) continue; if (!CR.battle && CR.cz <= e.z + 1.2) { CR.battle = { e, t: 0 }; } }
     if (CR.battle) { const b = CR.battle, e = b.e; b.t += dt; const rate = Math.max(0.012, 0.05 - (e.n0 > 40 ? 0.03 : 0)); while (b.t > rate && e.n > 0 && CR.n > 0) { b.t -= rate; const k = e.n - 1, ep = e.pos[k]; crPop(ep[0], 0.7, ep[1], CR.matR); e.n--; crKill(CR.n - 1); }
