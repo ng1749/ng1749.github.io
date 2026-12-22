@@ -14523,7 +14523,7 @@ function socSeen(x, y, z) { const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P
 function socStart(force) {
   const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z; const cand = PEDS.filter(p => socOK(p) && Math.hypot(p.x - px, p.z - pz) < 60 && Math.abs(p.y - P.y) < 6);
   for (let tries = 0; tries < 12 && cand.length > 1; tries++) { const a = cand[Math.floor(Math.random() * cand.length)]; let b = null, bd = 9; for (const q of cand) { if (q === a) continue; const d = Math.hypot(q.x - a.x, q.z - a.z); if (d < bd && Math.abs(q.y - a.y) < 1) { bd = d; b = q; } } if (!b) continue;
-    const r = Math.random(); let kind = force || (r < 0.55 ? 'chat' : r < 0.82 ? 'brawl' : 'gun'); if (kind !== 'chat' && !force && !socSeen((a.x + b.x) / 2, a.y, (a.z + b.z) / 2)) { if (tries < 11) continue; kind = 'chat'; } const hab = Math.atan2(b.x - a.x, b.z - a.z);
+    const r = Math.random(); let kind = force || (r < 0.4 ? 'chat' : r < 0.62 ? 'brawl' : 'gun'); if (kind !== 'chat' && !force && !socSeen((a.x + b.x) / 2, a.y, (a.z + b.z) / 2)) { if (tries < 11) continue; kind = 'chat'; } const hab = Math.atan2(b.x - a.x, b.z - a.z);
     if (kind === 'chat') { const dur = rr(7, 14); actStart(a, 'chat2', dur, hab); actStart(b, 'chat2', dur, hab + Math.PI); a.act.talk = GAME.t + 0.4; b.act.talk = GAME.t + 1.8; }
     else if (kind === 'brawl') { actStart(a, 'brawl', 30, hab); actStart(b, 'brawl', 30, hab + Math.PI); a.soc = { k: 'brawl', o: b, hp: rr(30, 60), cd: rr(0.3, 0.9) }; b.soc = { k: 'brawl', o: a, hp: rr(30, 60), cd: rr(0.3, 0.9) }; try { p_say(a, ACTLINES.brawl); } catch (e) { } }
     else { actStart(a, 'aim', 9, hab); actStart(b, 'hands2', 9, hab + Math.PI); a.soc = { k: 'gun', o: b, t: 0, shots: 0, gun: socGun(), warn: socWarn() }; b.soc = { k: 'victim', o: a }; try { p_say(a, ACTLINES.aim); sayLine(b, pick(['Woah woah, easy!', 'Please, chill bro!', 'Put it down man!']), 'mad'); } catch (e) { } toast('⚠️ someone pulled a gun nearby!', 3); try { sfxTone(880, 0.25, 'square', 0.12, 660); sfxTone(880, 0.25, 'square', 0.12, 660, 0.3); } catch (e) { } }
@@ -14532,7 +14532,7 @@ function socStart(force) {
 }
 function p_say(p, list) { p.sayCd = 0; sayLine(p, pick(list), 'mad'); }
 function socFrame(dt) {
-  if (!GAME.started || JAIL.active) return; SOC.next -= dt; if (SOC.next <= 0) SOC.next = socStart() ? rr(7, 16) : 3;
+  if (!GAME.started || JAIL.active) return; SOC.next -= dt; if (SOC.next <= 0) SOC.next = socStart() ? rr(5, 11) : 2.5;
   const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z;
   for (const p of PEDS) { const s = p.soc; if (!s) continue; const o = s.o;
     if (!p.active || p.state !== 'act' || !p.act) { if (s.gun) s.gun.visible = false; if (s.warn) s.warn.visible = false; p.soc = null; continue; }
