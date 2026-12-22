@@ -13762,8 +13762,9 @@ function wbSplash(x, y, z) {
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WB }); }, 1700);
 // tell the player when the water clutch is possible
 { const _up = updatePlayer; updatePlayer = function (dt) { const r = _up.apply(this, arguments); const P = PLAYER; let show = false;
-  if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -4.5 && WB.cd <= 0) { const h = P.y - groundAt(P.x, P.z, P.y, 0.5); show = h <= 22 && h > 1.4; }
-  let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'press <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">Q</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
+  if (P.ground || P.car || P.swim) WB.fallTop = P.y; else WB.fallTop = Math.max(WB.fallTop == null ? P.y : WB.fallTop, P.y);
+  if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -3 && WB.cd <= 0) { const gy = groundAt(P.x, P.z, P.y, 0.5), h = P.y - gy; show = (WB.fallTop - gy) >= 14 && h <= 30 && h > 1.2; }
+  let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'SPAM <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">Q</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
   el.hidden = !show; if (show) el.style.transform = 'translate(-50%,-50%) scale(' + (1 + Math.abs(Math.sin(GAME.t * 12)) * 0.08).toFixed(3) + ')'; return r; }; }
 // ================= Pets you send home live in your penthouse (and get collars, eyes, tongues) =================
 const HPET = { list: [], room: { x0: 186, x1: 212, z0: -12, z1: 12 } };
