@@ -2446,7 +2446,7 @@ function crime(kind, amount, minStars) {
   WANT.heat = Math.min(WANT.heat, 5.99);
   WANT.stars = Math.floor(WANT.heat);
   WANT.evade = 0; WANT.lastCrime = GAME.t;
-  if (WANT.stars > before) { toast(WANT.stars === 1 ? 'The police are on to you.' : `Wanted level ${WANT.stars}`); }
+  if (WANT.stars > before) { const why = { theft: 'stealing a car', robbery: 'robbery', heist: 'the heist', vandal: 'graffiti', hack: 'hacking an atm', pickpocket: 'pickpocketing', ramcop: 'ramming a cop', crash: 'crashing near a cop', ped: 'hitting someone with your car', carjack: 'carjacking', copcar: 'stealing a cop car', shootcop: 'shooting a cop', shootcar: 'shooting a cop car', shots: 'firing your gun', assaultcop: 'hitting a cop', cop: 'running over a cop' }[kind] || kind; toast((WANT.stars === 1 ? 'The police are on to you' : `Wanted level ${WANT.stars}`) + ' (for ' + why + ')'); }
 }
 function nearestCop(x, z, maxD) { let best = null, bd = maxD || 1e9; for (const c of CARS) if (c.police && !c.dead) { const d = Math.hypot(c.x - x, c.z - z); if (d < bd) { bd = d; best = c; } } return best; }
 function copControl(c, dt, tx, tz, tvx, tvz) {
@@ -13146,7 +13146,7 @@ function lifeFrame(dt) {
 }
 { const _up = updatePeds; updatePeds = function (dt, t, px, pz) { _up(dt, t, px, pz); try { lifeFrame(dt); } catch (e) { LIFE.err = String(e.stack).slice(0, 300); } }; }
 // cars and gunshots still scare people who are busy doing something
-{ const _sp = scarePeds; scarePeds = function (x, z, r) { for (const q of ACTP) if (Math.hypot(q.x - x, q.z - z) < r) actEnd(q); return _sp.apply(this, arguments); }; }
+{ const _sp = scarePeds; scarePeds = function (x, z, r) { for (const q of ACTP.slice()) if (!q.soc && Math.hypot(q.x - x, q.z - z) < r) actEnd(q); return _sp.apply(this, arguments); }; }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (GAME.shotT && GAME.t - GAME.shotT < 0.05) { const P = PLAYER; for (const q of ACTP.slice()) if (Math.hypot(q.x - P.x, q.z - P.z) < 25) { actEnd(q); if (!q.beach && q.persona && q.persona.temper !== 'brave') { q.state = 'flee'; q.fleeT = 5; } } } }; }
 // poses for each activity, drawn over the normal walk pose
 const _lb = new THREE.Matrix4(), _lm = new THREE.Matrix4(), _lq = new THREE.Quaternion(), _le = new THREE.Euler(), _lv = new THREE.Vector3(), _ls = new THREE.Vector3();
@@ -13696,21 +13696,27 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EVF
 // ================= Messy mod cut: shaggy textured top, fringe over the forehead, hair over the ears =================
 LOOKOPT.style.splice(1, 0, ['mod', 'Messy mod']);
 function modHairGeo() {
-  // one shaggy mop shell: full on top, a fringe down to the eyebrows, covering the ears, long at the nape, jagged strand tips all round
-  const g = new THREE.SphereGeometry(0.136, 56, 30, 0, Math.PI * 2, 0, Math.PI * 0.94), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
-  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  // one shaggy mop shell, high detail: full wavy top, fringe to the brows, long flicky sides over the ears to the jaw, long at the nape
+  const g = new THREE.SphereGeometry(0.136, 160, 90, 0, Math.PI * 2, 0, Math.PI * 0.97), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hs = n => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); };
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
-    const up = Math.max(0, dy); let r = 0.136 * (1.04 + up * 0.36 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.018 * Math.sin(phi * 23 + dy * 4));
-    const ybot = 1.738 - 0.155 * sm(0.13, 0.4, t) - 0.03 * sm(0.6, 1, t);
-    const strand = Math.floor((phi + Math.PI) * 9); const jag = (strand % 3 === 0 ? -0.018 : strand % 3 === 1 ? 0.004 : -0.008) * (1 - 0.4 * sm(0.4, 1, t));
-    let y = cy + dy * r + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up, x = dx * r, z = dz * r - 0.012;
-    if (y < ybot + jag) { const k = 0.97; y = ybot + jag; x = dx * 0.136 * 1.07 * k / Math.max(0.35, Math.sqrt(dx * dx + dz * dz)) * Math.sqrt(dx * dx + dz * dz); z = dz * 0.136 * 1.07 * k - 0.012; if (t < 0.2) z += 0.012; }
+    const up = Math.max(0, dy), side = sm(0.12, 0.4, t);
+    let r = 0.136 * (1.05 + up * 0.36 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.022 * Math.sin(phi * 23 + dy * 7) + 0.01 * Math.sin(phi * 47 - dy * 13));
+    // strand clumps: each clump has its own length so the edge looks choppy and messy
+    const sc = (phi + Math.PI) * 15, si = Math.floor(sc), sf = sc - si, clump = hs(si), tipV = Math.sin(sf * Math.PI);
+    const ybot = 1.738 - side * (0.172 + 0.022 * sm(0.6, 1, t)) - (1 - side) * 0.004;
+    const jag = (-0.03 * clump - 0.014 * tipV) * (0.35 + 0.65 * side);
+    let y = cy + dy * r * (dy < 0 ? 1 + 0.95 * side : 1) + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up;
+    let rh = Math.hypot(dx, dz) * r; if (dy < 0) rh = Math.max(rh, 0.136 * (1.06 + 0.03 * side) + 0.006 * Math.sin(phi * 31));
+    const lim = ybot + jag; if (y < lim) y = lim;
+    // flick the tips outward like a shag
+    const flick = sm(lim + 0.085, lim, y) * side; rh += flick * flick * (0.04 + 0.035 * clump) + (dy < 0 ? 0.006 * Math.sin(y * 70 + phi * 9) * side : 0); y += flick * 0.016 * clump;
+    const hl = Math.hypot(dx, dz) || 1; let x = dx / hl * rh, z = dz / hl * rh - 0.012; if (t < 0.2 && dy < 0.2) z += 0.012;
     p.setXYZ(i, x, y, z);
   }
   g.computeVertexNormals();
-  const parts = [g];
-  return mergeGeos(parts);
+  return mergeGeos([g]);
 }
 { const _cb = custBuild; custBuild = function () { const fresh = PM && CUST.built !== PM; _cb.apply(this, arguments); if ((fresh || !CUST.styles.mod) && PM && PM.body) { const m = new THREE.Mesh(modHairGeo(), PM.mats.hair); m.castShadow = true; PM.body.add(m); CUST.styles.mod = m; m.visible = false; FPV.head = null; FPV.belly = null; FPV.was = null; } }; }
 // the mod cut sits under a cap fine, but hide the fringe/side tufts when the cap is on (the cap covers it)
@@ -14513,7 +14519,7 @@ ACTLINES.brawl = ['Say that again!', 'You want some?!', 'Come here!', 'That was 
 ACTLINES.aim = ['Back off!', "Don't move!", 'You had it coming!'];
 const SOC = { next: 8, guns: [], log: 0 };
 function socOK(p) { return p && p.active && !p.fixed && !p.crash && !p.act && p.persona && p.state === 'walk' && !p.beach; }
-function socGun() { let g = SOC.guns.find(x => !x.visible); if (!g) { g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#1f2937', metalness: 0.6, roughness: 0.4 }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.24), m); a.position.z = 0.06; g.add(a); const h = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.06), m); h.position.set(0, -0.08, -0.03); h.rotation.x = 0.25; g.add(h); g.scale.setScalar(1.7); scene.add(g); SOC.guns.push(g); } g.visible = true; return g; }
+function socGun() { let g = SOC.guns.find(x => !x.visible); if (!g) { g = new THREE.Group(); const m = new THREE.MeshStandardMaterial({ color: '#4b5563', metalness: 0.85, roughness: 0.22, emissive: '#111827', emissiveIntensity: 0.4 }), grip = new THREE.MeshStandardMaterial({ color: '#7c4a21', roughness: 0.6 }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.24), m); a.position.z = 0.06; g.add(a); const h = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.06), grip); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 8), m); br.rotation.x = Math.PI / 2; br.position.set(0, 0.02, 0.21); g.add(br); h.position.set(0, -0.08, -0.03); h.rotation.x = 0.25; g.add(h); g.scale.setScalar(2.5); scene.add(g); SOC.guns.push(g); } g.visible = true; return g; }
 function socWarn() { let w = (SOC.warns = SOC.warns || []).find(x => !x.visible); if (!w) { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#dc2626'; g.beginPath(); g.moveTo(64, 8); g.lineTo(122, 112); g.lineTo(6, 112); g.closePath(); g.fill(); g.lineWidth = 6; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 64px sans-serif'; g.textAlign = 'center'; g.fillText('!', 64, 100);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; w = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); w.scale.set(0.9, 0.9, 1); w.renderOrder = 9; scene.add(w); SOC.warns.push(w); } w.visible = true; return w; }
 function socDown(v, fx, fz, dead) { if (v.act) { actEnd(v); } v.state = 'down'; v.downT = 0; v.rot = 0; v.vx = fx * 2.2; v.vz = fz * 2.2; v.vy = 1.2; v.dead = !!dead; v.soc = null; }
@@ -14526,7 +14532,7 @@ function socStart(force) {
     const r = Math.random(); let kind = force || (r < 0.4 ? 'chat' : r < 0.62 ? 'brawl' : 'gun'); if (kind !== 'chat' && !force && !socSeen((a.x + b.x) / 2, a.y, (a.z + b.z) / 2)) { if (tries < 11) continue; kind = 'chat'; } const hab = Math.atan2(b.x - a.x, b.z - a.z);
     if (kind === 'chat') { const dur = rr(7, 14); actStart(a, 'chat2', dur, hab); actStart(b, 'chat2', dur, hab + Math.PI); a.act.talk = GAME.t + 0.4; b.act.talk = GAME.t + 1.8; }
     else if (kind === 'brawl') { actStart(a, 'brawl', 30, hab); actStart(b, 'brawl', 30, hab + Math.PI); a.soc = { k: 'brawl', o: b, hp: rr(30, 60), cd: rr(0.3, 0.9) }; b.soc = { k: 'brawl', o: a, hp: rr(30, 60), cd: rr(0.3, 0.9) }; try { p_say(a, ACTLINES.brawl); } catch (e) { } }
-    else { actStart(a, 'aim', 90, hab); actStart(b, 'hands2', 90, hab + Math.PI); a.soc = { k: 'gun', o: b, t: 0, shots: 0, hp: 4 + Math.floor(Math.random() * 3), cd: 0, gun: socGun(), warn: socWarn() }; b.soc = { k: 'victim', o: a, t: 0, hp: 4 + Math.floor(Math.random() * 3) }; try { p_say(a, ACTLINES.aim); sayLine(b, pick(['Woah woah, easy!', 'Please, chill bro!', 'Put it down man!']), 'mad'); } catch (e) { } toast('⚠️ someone pulled a gun nearby!', 3); try { sfxTone(880, 0.25, 'square', 0.12, 660); sfxTone(880, 0.25, 'square', 0.12, 660, 0.3); } catch (e) { } }
+    else { actStart(a, 'aim', 120, hab); actStart(b, 'hands2', 120, hab + Math.PI); a.soc = { k: 'gun', o: b, t: 0, shots: 0, hp: 6 + Math.floor(Math.random() * 2), cd: 0, gun: socGun(), warn: socWarn() }; b.soc = { k: 'victim', o: a, t: 0, hp: 6 + Math.floor(Math.random() * 2) }; try { p_say(a, ACTLINES.aim); sayLine(b, pick(['Woah woah, easy!', 'Please, chill bro!', 'Put it down man!']), 'mad'); } catch (e) { } toast('⚠️ someone pulled a gun nearby!', 3); try { sfxTone(880, 0.25, 'square', 0.12, 660); sfxTone(880, 0.25, 'square', 0.12, 660, 0.3); } catch (e) { } }
     return true; }
   return false;
 }
@@ -14541,20 +14547,20 @@ function socFrame(dt) {
       if (d > 0.95) { p.x += dx / d * 2.2 * dt; p.z += dz / d * 2.2 * dt; } s.cd -= dt;
       if (s.cd <= 0 && d < 1.25) { s.cd = rr(0.6, 1.1); const dmg = rr(6, 14); o.soc.hp -= dmg; try { AUDIO.crash(2.5); } catch (e) { } if (Math.random() < 0.5) bloodFX(o.x, o.y + 1.5, o.z, dx, dz, 2, true);
         if (o.soc.hp <= 0) { const dead = Math.random() < 0.35; socDown(o, dx / d, dz / d, dead); actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 5; scarePeds(p.x, p.z, 14); if (Math.hypot(p.x - px, p.z - pz) < 40) toast((p.persona ? p.persona.name : 'someone') + ' won a street fight' + (dead ? ' and knocked the guy out cold' : ''), 3); } } }
-    else if (s.k === 'gun') { s.t += dt; p.act.t = 90; const done = () => { s.gun.visible = false; if (s.warn) s.warn.visible = false; actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 9; };
+    else if (s.k === 'gun') { s.t += dt; p.act.t = 120; const done = () => { s.gun.visible = false; if (s.warn) s.warn.visible = false; actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 9; };
       if (!o || !o.active) { done(); continue; } const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; p.act.h = Math.atan2(dx, dz);
       const fx = Math.sin(p.act.h), fz = Math.cos(p.act.h), rx = Math.cos(p.act.h), rz = -Math.sin(p.act.h);
       // a long two-way shootout: strafe side to side, back off to ~9 m, trade shots
       if (s.t > 2.6 && o.state !== 'down') { const st = Math.sin(s.t * 0.9 + (s.ph || (s.ph = Math.random() * 6))) * 1.6; p.x += rx * st * dt; p.z += rz * st * dt; if (d < 8) { p.x -= fx * 1.5 * dt; p.z -= fz * 1.5 * dt; } }
-      s.gun.position.set(p.x + fx * 0.62 - rx * 0.2, p.y + 1.42 * (p.scale || 1), p.z + fz * 0.62 - rz * 0.2); s.gun.rotation.set(0, p.act.h, 0);
+      s.gun.position.set(p.x + fx * 0.68 - rx * 0.12, p.y + 1.45 * (p.scale || 1), p.z + fz * 0.68 - rz * 0.12); s.gun.rotation.set(0, p.act.h, 0);
       if (s.warn) { s.warn.position.set(p.x, p.y + 2.5 * (p.scale || 1) + Math.abs(Math.sin(s.t * 6)) * 0.15, p.z); s.warn.material.opacity = 0.6 + 0.4 * Math.abs(Math.sin(s.t * 8)); }
-      s.cd -= dt; if (s.t > 2.6 && s.cd <= 0 && o.state !== 'down') { s.cd = rr(0.45, 1.3); s.shots++; const hit = Math.random() < 0.17, ex = o.x + (hit ? 0 : rr(-1.2, 1.2)), ey = o.y + (hit ? 1.2 : rr(0.3, 2.2)), ez = o.z + (hit ? 0 : rr(-1.2, 1.2));
+      s.cd -= dt; if (s.t > 2.6 && s.cd <= 0 && o.state !== 'down') { s.cd = rr(0.45, 1.3); s.shots++; const hit = Math.random() < 0.085, ex = o.x + (hit ? 0 : rr(-1.2, 1.2)), ey = o.y + (hit ? 1.2 : rr(0.3, 2.2)), ez = o.z + (hit ? 0 : rr(-1.2, 1.2));
         try { FX.tracer(s.gun.position.x, s.gun.position.y, s.gun.position.z, ex, ey, ez, 0xffe6a0); FX.flash(s.gun.position.x, s.gun.position.y, s.gun.position.z); FX.spark(ex, ey, ez); AUDIO.gun(1, p.x, p.z); } catch (e) { } scarePeds(p.x, p.z, 35);
         if (hit && o.soc) { o.soc.hp--; bloodFX(ex, ey, ez, dx / d, dz / d, 3); if (o.soc.hp <= 0) { if (o.soc.gun) o.soc.gun.visible = false; if (o.soc.warn) o.soc.warn.visible = false; socDown(o, dx / d, dz / d, true); if (Math.hypot(p.x - px, p.z - pz) < 60) toast((p.persona ? p.persona.name : 'someone') + ' won the shootout after ' + Math.round(s.t) + ' seconds', 3); } } }
-      if (o.state === 'down' || !o.soc) { s.end = (s.end || 0) + dt; if (s.end > 1.2) done(); } else if (s.t > 50) { done(); if (o.soc) { o.soc.k = 'victim'; } } }
+      if (o.state === 'down' || !o.soc) { s.end = (s.end || 0) + dt; if (s.end > 1.2) done(); } else if (s.t > 75) { done(); if (o.soc) { o.soc.k = 'victim'; } } }
     else if (s.k === 'victim') { s.t = (s.t || 0) + dt; if (!o || !o.soc) { actEnd(p); p.soc = null; p.state = 'flee'; p.fleeT = 6; continue; } p.act.h = Math.atan2(o.x - p.x, o.z - p.z);
       // after a couple of seconds the victim pulls his own gun and fires back
-      if (s.t > 2.2 && !s.armed && o.soc && o.soc.k === 'gun' && o.soc.t < 40) { s.armed = true; const hp = s.hp; actEnd(p); actStart(p, 'aim', 90, p.act ? p.act.h : 0); p.soc = { k: 'gun', o, t: 2.0, shots: 0, hp, cd: rr(0.2, 0.8), gun: socGun(), warn: socWarn() }; try { sayLine(p, pick(['Oh you want a shootout?!', 'Two can play that game!', 'Big mistake bro!']), 'mad'); } catch (e) { } toast('⚠️ he pulled a gun too! full shootout!', 3); } }
+      if (s.t > 2.2 && !s.armed && o.soc && o.soc.k === 'gun' && o.soc.t < 60) { s.armed = true; const hp = s.hp; actEnd(p); actStart(p, 'aim', 90, p.act ? p.act.h : 0); p.soc = { k: 'gun', o, t: 2.0, shots: 0, hp, cd: rr(0.2, 0.8), gun: socGun(), warn: socWarn() }; try { sayLine(p, pick(['Oh you want a shootout?!', 'Two can play that game!', 'Big mistake bro!']), 'mad'); } catch (e) { } toast('⚠️ he pulled a gun too! full shootout!', 3); } }
   }
 }
 { const _lp = lifePose; lifePose = function (p, T) { const k = p.act && p.act.k; if (k !== 'chat2' && k !== 'brawl' && k !== 'aim' && k !== 'hands2') return _lp(p, T);
