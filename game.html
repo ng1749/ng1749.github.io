@@ -15018,6 +15018,123 @@ function meCabBuild() {
 }
 { const _bj = buildJobs; buildJobs = function () { _bj(); meCabBuild(); }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { ME, meOpen, meClose, meStart }); }, 1700);
+// ================= Hair pack: every style rebuilt as a smooth high-detail shell + lots of new styles =================
+// hp: one generator; each style is a set of knobs. Head centre y 1.69, scalp radius ~0.131, face is +z.
+const HP_LIST = [
+  ['curlyslick', 'Curly slick back'], ['slick', 'Slick back'], ['quiff', 'Quiff'], ['pomp', 'Pompadour'], ['sidepart', 'Side part'],
+  ['crew', 'Crew cut'], ['crop', 'French crop'], ['curlyfade', 'Curly fade'], ['fauxhawk', 'Faux hawk'], ['mohawk', 'Mohawk'],
+  ['waves', '360 waves'], ['twists', 'Sponge twists'], ['dreads', 'Short dreads'], ['cornrows', 'Cornrows'], ['manbun', 'Man bun'],
+  ['flow', 'Surfer flow'], ['curtains', 'Middle part'], ['undercut', 'Undercut'], ['textured', 'Textured fringe'], ['burst', 'Burst fade'],
+  ['wolf', 'Wolf cut'], ['ivy', 'Ivy league'], ['flattop', 'Flat top'], ['caesar', 'Caesar']
+];
+for (const s of HP_LIST) LOOKOPT.style.splice(LOOKOPT.style.length - 1, 0, s);
+const HP_STY = {
+  short: { th: 0.016, top: 0.018, tex: 0.004, fade: 0.006 },
+  buzz: { th: 0.006, top: 0.002, tex: 0.0015, fade: 0.003, yf: 1.745, ys: 1.66, yb: 1.62, grain: 1 },
+  curly: { th: 0.02, top: 0.03, curl: 0.016, fade: 0.012, yf: 1.74 },
+  spiky: { th: 0.016, top: 0.02, spike: 0.06, fade: 0.008 },
+  afro: { full: 1, th: 0.06, top: 0.05, curl: 0.01, curlF: 70, yf: 1.758, ys: 1.672, yb: 1.62, out: 0.02 },
+  curlyslick: { full: 1, th: 0.014, top: 0.04, curl: 0.011, curlF: 75, back: 0.04, slick: 0.003, fade: 0.012, yf: 1.772, ys: 1.665, yb: 1.6, lift: 0.03 },
+  slick: { th: 0.018, top: 0.03, slick: 0.005, back: 0.022, fade: 0.008, yf: 1.758, lift: 0.012 },
+  quiff: { th: 0.016, top: 0.02, lift: 0.055, slick: 0.002, tex: 0.004, fade: 0.012, yf: 1.758 },
+  pomp: { th: 0.02, top: 0.03, lift: 0.08, slick: 0.004, back: 0.01, fade: 0.01, yf: 1.76 },
+  sidepart: { th: 0.016, top: 0.018, part: 0.4, slick: 0.003, side: 0.015, fade: 0.008, yf: 1.752 },
+  crew: { th: 0.012, top: 0.012, tex: 0.003, fade: 0.008, lift: 0.01, yf: 1.752 },
+  crop: { th: 0.016, top: 0.014, tex: 0.006, fade: 0.012, fringe: 1, yf: 1.73 },
+  curlyfade: { th: 0.026, top: 0.04, curl: 0.018, fade: 0.02, fadeH: 0.5, yf: 1.74 },
+  fauxhawk: { th: 0.012, top: 0.012, hawk: 0.035, hawkW: 0.3, tex: 0.005, fade: 0.012, yf: 1.752 },
+  mohawk: { th: 0.003, top: 0, hawk: 0.05, hawkW: 0.16, spike: 0.02, fade: 0.003, yf: 1.75 },
+  waves: { th: 0.007, top: 0.003, waves: 0.0035, fade: 0.003, yf: 1.748, grain: 1 },
+  twists: { th: 0.03, top: 0.03, twist: 0.022, fade: 0.014, yf: 1.74 },
+  dreads: { th: 0.014, top: 0.012, tex: 0.003, dreads: 1, yf: 1.745 },
+  cornrows: { th: 0.006, top: 0, rows: 0.006, fade: 0, yf: 1.752, ys: 1.66, yb: 1.62 },
+  manbun: { th: 0.012, top: 0.012, slick: 0.004, back: 0.02, bun: 1, yf: 1.758, ys: 1.66 },
+  flow: { full: 1, th: 0.02, top: 0.03, slick: 0.003, back: 0.03, long: 1, yf: 1.76, ys: 1.6, yb: 1.57, lift: 0.015 },
+  curtains: { full: 1, th: 0.02, top: 0.025, part: 0, curt: 1, tex: 0.003, yf: 1.72, ys: 1.64, yb: 1.61 },
+  undercut: { th: 0.003, top: 0, topOnly: 1, slick: 0.004, lift: 0.03, back: 0.02, yf: 1.76 },
+  textured: { th: 0.018, top: 0.022, tex: 0.009, fringe: 1, fade: 0.01, yf: 1.725, choppy: 1 },
+  burst: { th: 0.022, top: 0.03, curl: 0.015, fade: 0.025, burst: 1, yf: 1.745 },
+  wolf: { full: 1, th: 0.026, top: 0.04, tex: 0.009, fringe: 1, choppy: 1, yf: 1.722, ys: 1.62, yb: 1.585, out: 0.012 },
+  ivy: { th: 0.013, top: 0.014, part: 0.45, tex: 0.003, fade: 0.008, lift: 0.012, yf: 1.752 },
+  flattop: { th: 0.012, top: 0.06, flat: 1, tex: 0.002, fade: 0.006, yf: 1.752 },
+  caesar: { th: 0.01, top: 0.006, tex: 0.003, fringe: 1, fade: 0.006, yf: 1.738 }
+};
+function hpGeo(o) {
+  const SEG = o.flat ? 140 : 150, R = 0.131, cy = 1.69, g = new THREE.SphereGeometry(R, SEG, 84, 0, Math.PI * 2, 0, Math.PI * 0.95), p = g.attributes.position;
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hs = n => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); };
+  const yf = o.yf || 1.748, ys = o.ys || 1.675, yb = o.yb || 1.615, cf = o.curlF || 62;
+  for (let i = 0; i < p.count; i++) {
+    const x0 = p.getX(i), y0 = p.getY(i), z0 = p.getZ(i), L = Math.hypot(x0, y0, z0) || 1, dx = x0 / L, dy = y0 / L, dz = z0 / L;
+    const phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI, up = Math.max(0, dy), lat = Math.abs(dx), front = Math.max(0, dz);
+    // shell thickness above the scalp
+    let th = o.th + o.top * up * up;
+    if (o.fade) th -= o.fade * sm(0.62, 0.1, dy) * (o.fadeH ? 1 : sm(0.1, 0.5, t) * 0.6 + 0.4);
+    if (o.burst) th -= 0.014 * sm(0.4, 0.05, dy) * sm(0.2, 0.42, t) * sm(0.85, 0.6, t);
+    if (o.topOnly) th += 0.028 * sm(0.55, 0.75, dy);
+    if (o.lift) th += o.lift * Math.exp(-((dz - 0.62) ** 2) / 0.05) * sm(0.15, 0.6, dy) * (1 - 0.5 * lat);
+    if (o.back) th += o.back * sm(-0.3, 0.3, -dz) * sm(-0.2, 0.4, dy) * 0.5;
+    if (o.side) th += o.side * sm(0.3, 0.7, dy) * Math.max(0, dx);
+    let hk = 1; if (o.hawk) { const k = Math.exp(-(dx * dx) / (o.hawkW * o.hawkW * 0.5)) * sm(-0.1, 0.4, dy); th = th * (1 - k) + k * (th + o.hawk * (0.6 + 0.4 * up)); hk = k; if (lat > o.hawkW * 1.4) th = Math.min(th, 0.004); }
+    if (o.flat) { /* flat top: cut the top off level */ }
+    // surface detail
+    if (o.tex) th += o.tex * (0.6 * Math.sin(phi * 23 + dy * 17) + 0.4 * Math.sin(phi * 51 - dy * 29) + 0.3 * Math.sin(dx * 90 + dz * 70)) * (0.4 + 0.6 * up);
+    if (o.grain) th += 0.0008 * Math.sin(dx * 260 + dy * 190) * Math.sin(dz * 230);
+    if (o.slick) { const s = Math.sin(dx * 95 + Math.sin(dz * 6) * 1.5) * 0.6 + Math.sin(dx * 210 + dz * 9) * 0.4; th += o.slick * s * sm(0.1, 0.5, dy); }
+    if (o.curl) { const a = cf, c = Math.sin(dx * a) * Math.sin(dy * a + 1.3) * Math.sin(dz * a + 2.1) + 0.5 * Math.sin(dx * a * 1.9 + 0.7) * Math.sin(dz * a * 1.9) * Math.sin(dy * a * 1.9 + 0.4); th += o.curl * (0.35 + 0.65 * Math.abs(c)) * (o.fadeH ? sm(0.2, 0.6, dy) : 1); }
+    if (o.twist) { const a = 48, c = Math.abs(Math.sin(dx * a) * Math.sin(dz * a + 1.1)); th += o.twist * Math.pow(c, 0.6) * sm(0.1, 0.5, dy); }
+    if (o.spike) { const a = 24, c = Math.sin(dx * a) * Math.sin(dz * a + 1.7) * Math.sin(dy * a * 0.7 + 0.5); th += o.spike * Math.pow(Math.max(0, c), 2) * sm(0.2, 0.7, dy) * hk; }
+    if (o.waves) { const ang = Math.acos(clamp(dy, -1, 1)) + 0.12 * dz; th += o.waves * Math.sin(ang * 46 + Math.sin(phi * 3) * 0.6); }
+    if (o.rows) { const r = Math.sin(dx * 46); th += o.rows * Math.pow(Math.abs(r), 0.5) + 0.0012 * Math.sin(dz * 160 + (r > 0 ? 0 : 1.6)); th -= o.rows * 0.4 * (Math.abs(r) < 0.18 ? 1 : 0); }
+    if (o.part !== undefined && !o.curt && o.part) { const d = dx - (o.part - 0.0); th -= 0.008 * Math.exp(-(d * d) / 0.0012) * sm(0.2, 0.6, dy) * front * 1.4; }
+    if (o.curt) { th -= 0.012 * Math.exp(-(dx * dx) / 0.0015) * sm(0.3, 0.8, dy); th += 0.012 * Math.exp(-((lat - 0.35) ** 2) / 0.02) * front; }
+    if (o.choppy) { const si = Math.floor((phi + Math.PI) * 14); th += 0.004 * (hs(si) - 0.5); }
+    // tight sides: the shell hugs the scalp around the ears unless the style is long
+    if (!o.full) th = th * (1 - 0.72 * sm(0.42, 0.05, dy) * sm(0.15, 0.4, t) * (1 - 0.6 * sm(0.7, 0.95, t)));
+    th = Math.max(0.0015, th);
+    let r = R + th;
+    let x = dx * r, y = cy + dy * r, z = dz * r;
+    // hairline: below it the hair hugs the scalp edge
+    const side = sm(0.08, 0.36, t), backness = sm(0.55, 0.9, t);
+    // hairline: brow line at the front, temples recede a touch, down past the ear on the sides, nape at the back
+    let lim = yf + (-0.008) * sm(0.08, 0.22, t) + (ys - yf + 0.008) * sm(0.24, 0.46, t) + (yb - ys) * backness;
+    if (o.fringe) lim += -0.012 * (1 - side) + 0.006 * Math.sin(phi * 37) * (1 - side);
+    if (o.curt) lim += 0.02 * (1 - side) * Math.exp(-(dx * dx) / 0.02) + 0.006 * Math.sin(phi * 31) * (1 - side);
+    if (o.choppy) lim -= 0.012 * hs(Math.floor((phi + Math.PI) * 14)) * (0.3 + 0.7 * side);
+    if (o.long) lim -= 0.01 * Math.sin(phi * 17) * side;
+    if (y < lim) { const hy = lim - cy, rr0 = Math.sqrt(Math.max(0, R * R - hy * hy)) * 1.02 + (o.out || 0) * 0.3, hl = Math.hypot(dx, dz) || 1; x = dx / hl * rr0; z = dz / hl * rr0; y = lim - (lim - y) * 0.02; }
+    if (o.out && y > lim) { const hl = Math.hypot(dx, dz) || 1, k = o.out * sm(0.6, -0.2, dy) * (0.25 + 0.75 * sm(0.1, 0.35, t)); x += dx / hl * k; z += dz / hl * k; }
+    if (o.flat) y = Math.min(y, cy + R + 0.024 + 0.0015 * Math.sin(dx * 120) * Math.sin(dz * 120));
+    p.setXYZ(i, x, y, z - 0.012);
+  }
+  g.computeVertexNormals();
+  const parts = [g];
+  if (o.bun) { const b = new THREE.SphereGeometry(0.045, 40, 28), bp = b.attributes.position; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i), a = Math.atan2(x, y); const k = 1 + 0.08 * Math.sin(a * 9 + z * 80); bp.setXYZ(i, x * k, y * k * 0.9, z * k * 0.85); } b.computeVertexNormals(); b.translate(0, 1.79, -0.135); parts.push(b); }
+  if (o.dreads) {
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.399 + 0.3, ring = Math.sqrt((i + 0.5) / 46), el = ring * 1.35; // spherical spread over the scalp
+      const sx = Math.sin(el) * Math.sin(a), sy = Math.cos(el), sz = Math.sin(el) * Math.cos(a); if (sz > 0.2 && sy < 0.9) continue;
+      const len = 0.06 + 0.05 * hs(i) + 0.05 * Math.max(0, -sz), c = new THREE.CylinderGeometry(0.0115, 0.013, len, 14, 10), cp = c.attributes.position;
+      for (let j = 0; j < cp.count; j++) { const yy = cp.getY(j), tw = Math.sin(yy * 260 + Math.atan2(cp.getX(j), cp.getZ(j)) * 2) * 0.0012; const hl = Math.hypot(cp.getX(j), cp.getZ(j)) || 1; cp.setXYZ(j, cp.getX(j) + cp.getX(j) / hl * tw, yy, cp.getZ(j) + cp.getZ(j) / hl * tw); }
+      c.computeVertexNormals(); c.translate(0, -len / 2, 0);
+      // hang down and outward from the root on the scalp
+      const out = new THREE.Vector3(sx * 0.55, -1, sz * 0.55 - 0.15).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), out);
+      c.applyQuaternion(q); c.translate(sx * 0.14, 1.69 + sy * 0.14, sz * 0.14 - 0.012); parts.push(c);
+    }
+  }
+  return parts.length > 1 ? mergeGeos(parts) : g;
+}
+function hpBuild(k) {
+  // built lazily: only the style being worn gets its high-detail mesh
+  if (!PM || !PM.body || !CUST.styles || !HP_STY[k]) return;
+  {
+    const old = CUST.styles[k]; if (old && old.userData.hp) return;
+    if (old) { PM.body.remove(old); if (old.geometry) old.geometry.dispose(); }
+    const m = new THREE.Mesh(hpGeo(HP_STY[k]), PM.mats.hair); m.castShadow = true; m.userData.hp = 1; m.visible = false; PM.body.add(m); CUST.styles[k] = m;
+  }
+  FPV.head = null; FPV.belly = null; FPV.was = null;
+}
+// the old base back-hair would poke through the new shells: hide it for every pack style
+{ const _lv = lookVis; lookVis = function () { if (PM && PM.body) { custBuild(); hpBuild(LOOK.style); } _lv.apply(this, arguments); if (CUST.hairBack && HP_STY[LOOK.style]) CUST.hairBack.visible = false; }; }
 }
 </script>
 </body></html>
