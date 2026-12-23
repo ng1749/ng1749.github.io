@@ -13709,6 +13709,8 @@ function modHairGeo() {
     const jag = (-0.02 * clump - 0.01 * tipV) * (0.35 + 0.65 * side);
     let y = cy + dy * r * (dy < 0 ? 1 + 0.5 * side : 1) + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up;
     let rh = Math.hypot(dx, dz) * r; if (dy < 0) rh = Math.max(rh, 0.136 * (1.04 + 0.01 * side) + 0.006 * Math.sin(phi * 31));
+    // side volume: puff the sides out (widest around the temples/ears) for a slight mushroom shape
+    const puff = side * (1 - 0.35 * sm(0.75, 1, t)) * Math.exp(-((dy - 0.05) * (dy - 0.05)) / 0.16); rh += 0.024 * puff + 0.006 * puff * Math.sin(phi * 13 + dy * 6);
     const lim = ybot + jag; if (y < lim) y = lim;
     // flick the tips outward like a shag
     const flick = sm(lim + 0.085, lim, y) * side; rh += flick * flick * (0.012 + 0.012 * clump) + (dy < 0 ? 0.006 * Math.sin(y * 70 + phi * 9) * side : 0); y += flick * 0.006 * clump;
