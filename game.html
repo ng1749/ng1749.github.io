@@ -12984,8 +12984,7 @@ function custBuild() {
     const pv = new THREE.Group(); pv.position.set(0, 1.5, -0.12); B.add(pv); const m = new THREE.Mesh(mergeGeos([boxGeo(-0.14, -0.44, -0.17, 0.14, -0.03, 0), boxGeo(-0.1, -0.36, -0.2, 0.1, -0.15, -0.17)]), CUST.mats.pack); m.castShadow = true; pv.add(m); CUST.acc.backpack = pv;
     CUST.swing.push({ g: pv, k: 45, c: 6, gain: 0.03, max: 0.55, ax: 0, az: 0, vx: 0, vz: 0, base: 0, on: () => LOOK.backpack }); }
   // untucked shirt hem: swings and flares when you run, jump and turn
-  { const pv = new THREE.Group(); pv.position.set(0, 1.0, 0); B.add(pv); const g = new THREE.CylinderGeometry(0.183, 0.2, 0.14, 16, 1, true); g.scale(0.98, 1, 0.66); g.translate(0, -0.05, 0); const m = new THREE.Mesh(g, mats.shirt); m.castShadow = true; pv.add(m); CUST.acc.hem = pv;
-    CUST.swing.push({ g: pv, k: 90, c: 7, gain: 0.018, max: 0.32, ax: 0, az: 0, vx: 0, vz: 0, base: 0, hem: true, on: () => true }); }
+  { const pv = new THREE.Group(); pv.position.set(0, 1.0, 0); B.add(pv); const g = new THREE.CylinderGeometry(0.183, 0.2, 0.14, 16, 1, true); g.scale(0.98, 1, 0.66); g.translate(0, -0.05, 0); g.dispose(); CUST.acc.hem = pv; } // the swinging hem was removed (Zeyad didn't like it); the empty group keeps other code happy
   // hair and cap bounce a little (whole head-top meshes wobble on a spring)
   CUST.wob = { y: 0, v: 0 };
   FPV.head = null; FPV.belly = null; FPV.was = null;
