@@ -366,7 +366,7 @@ const store = {
 
 // ---------- renderer ----------
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, logarithmicDepthBuffer: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
@@ -13917,7 +13917,7 @@ setTimeout(() => { for (const c of CARS) if (!c.det && c.mesh) try { const m = n
 // ================= Faces for every full body person (you, friends, cops, crowds): eyes, brows, nose, ears, mouth =================
 const FACEM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 });
 const FACEG = (() => { const w = [], sh = (g, hex) => w.push(tint(g, hex));
-  for (const s of [-1, 1]) { sh(new THREE.SphereGeometry(0.017, 10, 8).scale(1.25, 0.85, 0.5).translate(s * 0.042, 1.682, 0.107), 0xf4f4f4); sh(new THREE.SphereGeometry(0.0095, 8, 6).scale(1, 1, 0.5).translate(s * 0.042, 1.682, 0.114), 0x1a120c); sh(new THREE.SphereGeometry(0.003, 4, 3).translate(s * 0.039, 1.686, 0.118), 0xffffff); }
+  for (const s of [-1, 1]) sh(new THREE.SphereGeometry(0.0105, 12, 10).scale(1, 1.15, 0.5).translate(s * 0.042, 1.684, 0.11), 0x0d0a08); // simple dot eyes
   sh(boxGeo(-0.022, -0.0035, -0.004, 0.022, 0.0035, 0.004).translate(0, 1.618, 0.112), 0x8a4a3a);
   return mergeGeos(w); })();
 const FACEB = (() => { const w = []; for (const s of [-1, 1]) { const b = boxGeo(-0.024, -0.005, -0.007, 0.024, 0.006, 0.007); b.rotateZ(-s * 0.12); b.translate(s * 0.043, 1.711, 0.11); w.push(b); } return mergeGeos(w); })();
@@ -15189,7 +15189,7 @@ function fitLathe(prof, len, seg) { // prof(t) -> radius, t 0 top .. 1 bottom; c
   const g = new THREE.LatheGeometry(pts, seg || 28); g.computeVertexNormals(); return g;
 }
 const FIT_LEG = {
-  baggy: { th: t => 0.09 + 0.034 * _fsm(0, 1, t), sh: t => 0.125 + 0.02 * t, cuff: 1 },
+  baggy: { th: t => 0.09 + 0.034 * _fsm(0, 1, t), sh: t => 0.123 + 0.02 * t, cuff: 1 },
   regular: { th: t => 0.098 - 0.006 * t, sh: t => 0.09 - 0.004 * t },
   skinny: { th: t => 0.088 - 0.012 * t, sh: t => 0.078 - 0.014 * t },
   bootcut: { th: t => 0.094 - 0.01 * t, sh: t => 0.082 + 0.045 * _fsm(0.35, 1, t) },
@@ -15221,7 +15221,7 @@ function fitApply() {
   // ---- shirt ----
   const wide = sf === 'baggy' || sf === 'hoodie', tight = sf === 'slim' || sf === 'tank' || sf === 'turtle';
   if (F.torso) { F.torso.geometry.dispose(); F.torso.geometry = wide ? fitTorso(1.02, 0.72, 0.06) : tight ? fitTorso(0.86, 0.59, 0) : fitTorso(0.92, 0.63, 0); }
-  if (F.belt) { F.belt.geometry.dispose(); const b = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 24); b.scale(0.74, 1, 0.55); b.translate(0, 0.94, 0); F.belt.geometry = b; F.belt.visible = !wide; if (!F.beltMat) F.beltMat = new THREE.MeshStandardMaterial({ color: 0x1c1714, roughness: 0.55 }); F.belt.material = F.beltMat; }
+  if (F.belt) { F.belt.geometry.dispose(); const b = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 24); b.scale(0.74, 1, 0.55); b.translate(0, 0.94, 0); F.belt.geometry = b; F.belt.visible = false; if (!F.beltMat) F.beltMat = new THREE.MeshStandardMaterial({ color: 0x1c1714, roughness: 0.55 }); F.belt.material = F.beltMat; }
   for (const s of [-1, 1]) { const L = PM.limbs[s], q = F.limbs[s];
     L.sh.position.x = (wide ? 0.208 : tight ? 0.188 : 0.196) * s;
     if (q.up) { q.up.geometry.dispose(); let g; if (wide) { g = new THREE.CylinderGeometry(0.068, 0.082, 0.3, 24, 1); g.translate(0, -0.13, 0); } else { g = new THREE.CapsuleGeometry(tight ? 0.046 : 0.05, 0.24, 6, 16); g.translate(0, -0.15, 0); } q.up.geometry = g; q.up.material = sf === 'tank' ? m.skin : m.shirt; }
@@ -15239,7 +15239,10 @@ function fitApply() {
     if (sf === 'turtle') { const n = new THREE.CylinderGeometry(0.074, 0.086, 0.11, 28); n.translate(0, 1.55, 0); add(n, m.shirt); }
   }
   // ---- pants ----
-  if (!o.thobe) { const pv = new THREE.SphereGeometry(0.17, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.62); pv.rotateX(Math.PI); pv.scale(wide ? 1.02 : tight ? 0.86 : 0.92, 0.62, wide ? 0.72 : tight ? 0.59 : 0.63); pv.translate(0, 0.955, 0); add(pv, m.pants); }
+  if (!o.thobe) { const sx = wide ? 1.02 : tight ? 0.86 : 0.92, sz = wide ? 0.72 : tight ? 0.59 : 0.63;
+    // waistband: same size as the bottom of the shirt so the pants start seamlessly, and it covers the tops of the legs
+    const wb = new THREE.CylinderGeometry(0.176, 0.174, 0.15, 48, 1, true); wb.scale(sx * 1.03, 1, sz * 1.08); wb.translate(0, 0.925, 0); add(wb, m.pants);
+    const pv = new THREE.SphereGeometry(0.172, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.5); pv.rotateX(Math.PI); pv.scale(sx * 1.02, 0.45, sz * 1.07); pv.translate(0, 0.851, 0); add(pv, m.pants); }
   const P = FIT_LEG[pf] || FIT_LEG.baggy;
   for (const s of [-1, 1]) { const L = PM.limbs[s], q = F.limbs[s];
     if (q.thigh) { q.thigh.geometry.dispose(); const len = P.shorts ? 0.3 : 0.5, g = fitLathe(P.th, len); g.translate(0, 0.03, 0); q.thigh.geometry = g; }
@@ -15278,7 +15281,7 @@ function beltBuild() {
   for (const s of [-1, 1]) { const lp = new THREE.BoxGeometry(0.012, 0.058, 0.006); lp.rotateY(s * 0.55); lp.translate(s * 0.09, 0.945, 0.1); g.add(new THREE.Mesh(lp, leather)); }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); PM.body.add(g); PM.beltAcc = g; return g;
 }
-function beltApply() { const g = beltBuild(); if (!g) return; const o = OUTFITS[PLAYER.outfit] || {}, wide = LOOK.shirtFit === 'baggy' || LOOK.shirtFit === 'hoodie', on = !!LOOK.belt && !o.thobe; g.visible = on && !wide; const F = PM.fit; if (F && F.belt) F.belt.visible = !on && !wide; }
+function beltApply() { const g = beltBuild(); if (!g) return; const o = OUTFITS[PLAYER.outfit] || {}, wide = LOOK.shirtFit === 'baggy' || LOOK.shirtFit === 'hoodie', on = !!LOOK.belt && !o.thobe; g.visible = on && !wide; const F = PM.fit; if (F && F.belt) F.belt.visible = false; }
 { const _ao = applyOutfit; applyOutfit = function () { const r = _ao.apply(this, arguments); try { beltApply(); } catch (e) { } return r; }; }
 { const _cr = custRender; custRender = function () { _cr.apply(this, arguments); const body = $('custBody'); if (!body) return; const rows = [...body.children]; const hi = rows.findIndex(d => d.textContent === 'Accessories'); const row = hi >= 0 ? rows[hi + 1] : null; if (!row) return;
   const b = document.createElement('button'); b.className = 'btn' + (LOOK.belt ? ' primary' : ''); b.textContent = '🪢 Black belt' + (LOOK.belt ? ' ✓' : ''); b.style.padding = '6px 10px'; b.onclick = () => { LOOK.belt = !LOOK.belt; custApply(); }; row.appendChild(b); }; }
@@ -15338,6 +15341,13 @@ function laughAt(kind, n) {
   if (!P.car && GAME.t > LAUGH.tease && P.spd < 3) { LAUGH.tease = GAME.t + 40 + Math.random() * 50; const p = PEDS.find(q => q.active && !q.soc && !q.fixed && q.state !== 'flee' && Math.hypot(q.x - P.x, q.z - P.z) < 6); if (p && Math.random() < 0.5) { p.sayCd = 0; say(p, Math.random() < 0.5 ? 'tease' : 'laugh', ''); } }
 } catch (e) { } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { LAUGH, laughAt, PEDSx: () => PEDS }); }, 1500);
+// people who talk to you turn to look at you while their bubble is up (and anyone chatting with you on T)
+{ const _s2 = say; say = function (p, kind, cls) { const before = p && p.sayCd; _s2.apply(this, arguments); if (p && p.sayCd !== before) { const P = PLAYER; if (Math.hypot(p.x - P.x, p.z - P.z) < 12 && p.state !== 'flee' && p.state !== 'fight') p.lookT = GAME.t + 2.8; } }; }
+{ const _pm3 = pedMatrices; pedMatrices = function () { const P = PLAYER, px = P.car ? P.car.x : P.x, pz = P.car ? P.car.z : P.z, saved = [];
+  for (const p of PEDS) { if (!p.active) continue; const talking = (p.lookT && p.lookT > GAME.t) || (p.state === 'talk' && typeof CHAT !== 'undefined' && CHAT.open && CHAT.ped === p); if (!talking || p.state === 'down' || p.state === 'flee') continue;
+    const want = Math.atan2(px - p.x, pz - p.z); if (p.lookH === undefined) p.lookH = p.h || 0; let d = want - p.lookH; d = Math.atan2(Math.sin(d), Math.cos(d)); p.lookH += d * 0.2; saved.push([p, p.h]); p.h = p.lookH; }
+  for (const p of PEDS) if (!(p.lookT > GAME.t)) p.lookH = undefined;
+  try { _pm3.apply(this, arguments); } finally { for (const [p, h] of saved) p.h = h; } }; }
 // ================= Monster Edge: first person, almost pitch black, a flashlight in your hand (left click), scary sounds, jumpscares, random twists =================
 const MED = { on: true, drone: null };
 function medViewmodel() {
@@ -15388,7 +15398,12 @@ function medGrowl(vol, lvl, screech) {
     o.connect(ws); ws.connect(lp); lp.connect(g); g.connect(dst); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
     const n = c.createBufferSource(); n.buffer = AUDIO.noise; const nb = c.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = screech ? 2500 : 500; const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(vol * 0.7, t + 0.1); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9); n.connect(nb); nb.connect(ng); ng.connect(dst); n.start(t, Math.random()); n.stop(t + dur);
   } catch (e) { } }
-function medScream() { medGrowl(0.45, ME.S ? ME.S.lvl : 1, true); try { sfxNoise(0.5, 3000, 'highpass', 0.25, 800); } catch (e) { } }
+function medScreamVoice() { // a human-ish scream: two formants over a wobbling high tone, plus breath
+  if (!sfxOK()) return; try { const c = AUDIO.ctx, t = c.currentTime, dst = sfxBus(), dur = 1.1; const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(880, t + 0.12); o.frequency.linearRampToValueAtTime(700, t + dur);
+    const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 11; vg.gain.value = 35; vib.connect(vg); vg.connect(o.frequency); const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.04); g.gain.setValueAtTime(0.5, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    for (const [f, q, v] of [[950, 6, 1], [2600, 8, 0.6], [3400, 10, 0.3]]) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const bg = c.createGain(); bg.gain.value = v; o.connect(b); b.connect(bg); bg.connect(g); }
+    g.connect(dst); o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05); sfxNoise(dur * 0.8, 2200, 'bandpass', 0.18, 1200); } catch (e) { } }
+function medScream() { medScreamVoice(); medGrowl(0.45, ME.S ? ME.S.lvl : 1, true); try { sfxNoise(0.5, 3000, 'highpass', 0.25, 800); } catch (e) { } }
 // ---------- step: growls, screeches, twists ----------
 { const _ms = meStep; meStep = function (dt) { const S = ME.S; if (!S || S.over) return; _ms.apply(this, arguments); if (!ME.S || ME.S !== S || S.over) return;
   for (const m of S.mons) { const d = Math.hypot(S.x - m.x, S.z - m.z);
@@ -15449,12 +15464,12 @@ function pfitGeos() {
   const belt = () => sh(new THREE.CylinderGeometry(0.2, 0.2, 0.055, 16).scale(1.15, 1, 0.82).translate(0, 0.95, 0), 0.16);
   const crew = () => sh(new THREE.TorusGeometry(0.075, 0.018, 6, 18).rotateX(Math.PI / 2).translate(0, 1.55, 0), 0.85);
   const T = {};
-  T.tee = mergeGeos([body(1.26, 0.78, 0), crew(), belt()]);
-  T.vneck = mergeGeos([body(1.24, 0.77, 0), belt()]);
+  T.tee = mergeGeos([body(1.26, 0.78, 0), crew()]);
+  T.vneck = mergeGeos([body(1.24, 0.77, 0)]);
   T.polo = mergeGeos([body(1.26, 0.78, 0), sh(new THREE.CylinderGeometry(0.085, 0.1, 0.05, 18, 1, true).translate(0, 1.545, 0), 0.9), sh(boxGeo(-0.016, 1.38, 0.128, 0.016, 1.5, 0.134), 0.8), sh(new THREE.SphereGeometry(0.009, 6, 4).translate(0, 1.47, 0.137), 0.4), sh(new THREE.SphereGeometry(0.009, 6, 4).translate(0, 1.42, 0.137), 0.4), belt()]);
   { const hood = new THREE.TorusGeometry(0.1, 0.035, 8, 22, Math.PI * 1.4); hood.rotateX(Math.PI / 2); hood.rotateY(Math.PI * 0.8); hood.translate(0, 1.54, -0.01); const back = new THREE.SphereGeometry(0.13, 16, 10); back.scale(1, 1.05, 0.32); back.translate(0, 1.43, -0.12);
     T.hoodie = mergeGeos([body(1.34, 0.84, 0.05), sh(hood, 0.92), sh(back, 0.92), sh(boxGeo(-0.11, 1.0, 0.13, 0.11, 1.12, 0.15), 0.85), sh(new THREE.CylinderGeometry(0.005, 0.005, 0.13, 6).translate(-0.03, 1.45, 0.13), 1.4), sh(new THREE.CylinderGeometry(0.005, 0.005, 0.13, 6).translate(0.03, 1.45, 0.13), 1.4)]); }
-  T.baggy = mergeGeos([body(1.4, 0.86, 0.07), crew()]);
+  T.baggy = mergeGeos([body(1.4, 0.86, 0.07), crew()]); T.teeBelt = mergeGeos([body(1.26, 0.78, 0), crew(), belt()]);
   T.button = PIM.torso.geometry; // the original shirt with collar and buttons
   // legs: one piece from the hip down, with the original shoe
   const shoe = () => { const s = new THREE.CapsuleGeometry(0.065, 0.16, 4, 8); s.rotateX(Math.PI / 2); s.scale(1.05, 0.7, 1); s.translate(0, -0.85, 0.05); return [sh(s, 0.22), sh(boxGeo(-0.07, -0.905, -0.06, 0.07, -0.88, 0.17), 0.08), sh(boxGeo(-0.03, -0.83, 0.1, 0.03, -0.815, 0.16), 0.85)]; };
@@ -15475,7 +15490,7 @@ function pfitBuild() {
   if (PFIT.built || !PIM.torso || !PIM.leg) return; PFIT.built = true; const { T, Lg } = pfitGeos(), hs = (i, k) => { const h = Math.sin(i * k + 3.7) * 43758.5; return h - Math.floor(h); };
   const mk = (geos, src, per, pickFn) => { const ims = geos.map(g => { const im = new THREE.InstancedMesh(g, pedMat, NPED * per); im.castShadow = true; im.frustumCulled = false; for (let i = 0; i < NPED * per; i++) im.setColorAt(i, new THREE.Color(1, 1, 1)); im.count = 0; scene.add(im); return im; });
     const pick = []; for (let i = 0; i < NPED; i++) pick[i] = pickFn(i); PFIT.sets.push({ src, per, ims, pick }); src.visible = false; return pick; };
-  const tk = ['tee', 'vneck', 'polo', 'hoodie', 'baggy', 'button'], lk = ['straight', 'skinny', 'baggy', 'archive', 'bootcut', 'wide', 'joggers', 'orig'];
+  const tk = ['tee', 'vneck', 'polo', 'hoodie', 'baggy', 'button', 'teeBelt'], lk = ['straight', 'skinny', 'baggy', 'archive', 'bootcut', 'wide', 'joggers', 'orig'];
   const tp = mk(tk.map(k => T[k]), PIM.torso, 1, i => Math.floor(hs(i, 17.3) * tk.length));
   mk(lk.map(k => Lg[k]), PIM.leg, 2, i => Math.floor(hs(i, 29.1) * lk.length));
   // the v of skin at the neck of a v-neck: drawn with the head's (skin) colour
@@ -15493,6 +15508,17 @@ function pfitSync() {
     V.im.count = c; V.im.instanceMatrix.needsUpdate = true; if (V.im.instanceColor) V.im.instanceColor.needsUpdate = true; }
 }
 { const _ub = updateBubbles; updateBubbles = function (dt) { _ub.apply(this, arguments); pfitSync(); }; }
+// ================= No more flickering (z-fighting): log depth on the main renderer + thin details drawn just in front of the walls they sit on =================
+function zfixMat(m, f, u) { if (!m || m.userData.zfix || m.polygonOffset) return; m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = u; m.userData.zfix = 1; m.needsUpdate = true; }
+function zfixAll() {
+  // trims, bands, glass, neon strips, screens and signs are thin pieces placed on walls: nudge them toward the camera
+  for (const k of ['glass', 'trim', 'dark', 'steel', 'metal', 'lamp', 'white']) zfixMat(M[k], -1, -2);
+  for (const k in NEON) zfixMat(NEON[k], -1, -3);
+  if (M.screen) zfixMat(M.screen, -1, -3);
+  scene.traverse(o => { if (!o.isMesh || !o.material) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms) { if (m.transparent || (m.map && m.alphaTest > 0) || m.isMeshBasicMaterial) zfixMat(m, -1, -2); } });
+}
+setTimeout(() => { try { zfixAll(); } catch (e) { } }, 2500); setTimeout(() => { try { zfixAll(); } catch (e) { } }, 9000);
 }
 </script>
 </body></html>
