@@ -13893,7 +13893,7 @@ setTimeout(() => { for (const c of CARS) if (!c.det && c.mesh) try { const m = n
     for (const s of [-1, 1]) { parts.push(sh(new THREE.SphereGeometry(0.03, 8, 6).scale(0.45, 1, 0.8).translate(s * 0.113, 1.655, -0.005), 0.9));
       parts.push(sh(new THREE.SphereGeometry(0.016, 8, 6).scale(1.2, 0.8, 0.6).translate(s * 0.04, 1.685, 0.1), 0.98), sh(new THREE.SphereGeometry(0.009, 6, 5).translate(s * 0.04, 1.685, 0.108), 0.06));
       parts.push(sh(boxGeo(-0.022, -0.005, -0.006, 0.022, 0.005, 0.006).rotateZ(-s * 0.15).translate(s * 0.042, 1.712, 0.104), 0.25)); }
-    parts.push(sh(new THREE.ConeGeometry(0.018, 0.05, 6).rotateX(Math.PI / 2 + 0.25).translate(0, 1.655, 0.12), 0.93));
+    // no noses
     parts.push(sh(boxGeo(-0.026, -0.004, -0.004, 0.026, 0.004, 0.004).translate(0, 1.615, 0.103), 0.55));
     return mergeGeos(parts); })();
   const hair = (() => { const parts = [], g = new THREE.SphereGeometry(0.128, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55); g.translate(0, 1.685, -0.01); parts.push(sh(g, 1));
@@ -13922,7 +13922,7 @@ const FACEG = (() => { const w = [], sh = (g, hex) => w.push(tint(g, hex));
   sh(boxGeo(-0.022, -0.0035, -0.004, 0.022, 0.0035, 0.004).translate(0, 1.618, 0.112), 0x8a4a3a);
   return mergeGeos(w); })();
 const FACEB = (() => { const w = []; for (const s of [-1, 1]) { const b = boxGeo(-0.024, -0.005, -0.007, 0.024, 0.006, 0.007); b.rotateZ(-s * 0.12); b.translate(s * 0.043, 1.711, 0.11); w.push(b); } return mergeGeos(w); })();
-const FACES = (() => { const w = []; w.push(new THREE.ConeGeometry(0.019, 0.055, 6).rotateX(Math.PI / 2 + 0.3).translate(0, 1.652, 0.122)); for (const s of [-1, 1]) w.push(new THREE.SphereGeometry(0.032, 10, 8).scale(0.42, 1, 0.75).translate(s * 0.118, 1.662, -0.005)); return mergeGeos(w); })();
+const FACES = (() => { const w = []; for (const s of [-1, 1]) w.push(new THREE.SphereGeometry(0.032, 10, 8).scale(0.42, 1, 0.75).translate(s * 0.118, 1.662, -0.005)); return mergeGeos(w); })();
 function faceAdd(H) { if (!H || !H.body || H.face) return; const add = (g, m) => { const o = new THREE.Mesh(g, m); H.body.add(o); return o; }; H.face = [add(FACEG, FACEM), add(FACEB, H.mats.hair), add(FACES, H.mats.skin)]; }
 { const _mh = makeHuman; makeHuman = function () { const H = _mh.apply(this, arguments); try { faceAdd(H); } catch (e) { } return H; }; }
 setTimeout(() => { try { faceAdd(PM); FPV.head = null; FPV.belly = null; FPV.was = null; } catch (e) { } }, 1000);
