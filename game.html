@@ -13705,9 +13705,9 @@ function evfxFrame(dt) {
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { EVFX, evBannerShow }); }, 1700);
 // ================= Messy mod cut: shaggy textured top, fringe over the forehead, hair over the ears =================
 LOOKOPT.style.splice(1, 0, ['mod', 'Messy mod']);
-function modHairGeo() {
+function modHairGeo(lo) {
   // one shaggy mop shell, high detail: full wavy top, fringe to the brows, long flicky sides over the ears to the jaw, long at the nape
-  const g = new THREE.SphereGeometry(0.136, 160, 90, 0, Math.PI * 2, 0, Math.PI * 0.97), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
+  const g = new THREE.SphereGeometry(0.136, lo ? 64 : 160, lo ? 36 : 90, 0, Math.PI * 2, 0, Math.PI * 0.97), p = g.attributes.position, cy = 1.69, v = new THREE.Vector3();
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hs = n => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); };
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
@@ -13754,9 +13754,9 @@ function wbMesh() {
 }
 addEventListener('keydown', e => {
   if (e.code !== 'KeyQ' || e.repeat || !GAME.running || isTyping() || WB.cd > 0) return; const P = PLAYER;
-  if (P.car || P.swim || P.ground || P.chute || P.vy > -9) return;
-  const h = P.y - groundAt(P.x, P.z, P.y, 0.5); if (h > 9 || h < 0.05) return;
-  WB.armed = true; WB.t = 0.9; WB.cd = 1.2; const m = wbMesh(); m.visible = true; m.rotation.x = 0; try { AUDIO.whoosh(); } catch (er) { }
+  // only works while the "spam q" prompt is on screen
+  if (!WB.hintOn || P.car || P.swim || P.ground || P.chute) return;
+  WB.armed = true; WB.t = 4; WB.cd = 1.2; const m = wbMesh(); m.visible = true; m.rotation.x = 0; try { AUDIO.whoosh(); } catch (er) { }
 });
 function wbSplash(x, y, z) {
   const ring = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#60a5fa', transparent: true, opacity: 0.75, roughness: 0.05, metalness: 0.2, emissive: '#0b3a8a', depthWrite: false }));
@@ -13770,6 +13770,7 @@ function wbSplash(x, y, z) {
   const P = PLAYER;
   if (WB.armed && !P.ground) { const h = P.y - groundAt(P.x, P.z, P.y, 0.5); if (h < 1.4 && P.vy < -4) { P.vy = -3.5; WB.armed = false; WB.saved = true; wbSplash(P.x, P.y - h, P.z); } }
   const r = _up.apply(this, arguments);
+  if (WB.armed && P.ground) WB.armed = false;
   if (WB.saved && P.ground) { WB.saved = false; P.health = Math.max(P.health, 1); toast('bro ts isnt minecraft 😭', 3.5); GAME.sshake = 0.15; }
   return r; }; }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); WB.cd = Math.max(0, WB.cd - dt);
@@ -13783,7 +13784,7 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WB 
   if (P.ground || P.car || P.swim) WB.fallTop = P.y; else WB.fallTop = Math.max(WB.fallTop == null ? P.y : WB.fallTop, P.y);
   if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -3 && WB.cd <= 0) { const gy = groundAt(P.x, P.z, P.y, 0.5), h = P.y - gy; show = (WB.fallTop - gy) >= 14 && h <= 30 && h > 1.2; }
   let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'SPAM <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">Q</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
-  el.hidden = !show; if (show) el.style.transform = 'translate(-50%,-50%) scale(' + (1 + Math.abs(Math.sin(GAME.t * 12)) * 0.08).toFixed(3) + ')'; return r; }; }
+  WB.hintOn = show; el.hidden = !show; if (show) el.style.transform = 'translate(-50%,-50%) scale(' + (1 + Math.abs(Math.sin(GAME.t * 12)) * 0.08).toFixed(3) + ')'; return r; }; }
 // ================= Pets you send home live in your penthouse (and get collars, eyes, tongues) =================
 const HPET = { list: [], room: { x0: 186, x1: 212, z0: -12, z1: 12 } };
 function petDetail(o, id) {
@@ -14436,7 +14437,7 @@ function crunFrame(dt) {
     // hazards
     for (const it of CR.items) { if (Math.abs(it.z - CR.cz) > 12) continue;
       if (it.t === 'roller') { it.mesh.rotation.x -= dt * 8; for (let i = CR.n - 1; i >= 0; i--) if (Math.abs(CR.uz[i] - it.z) < 0.55 && CR.ux[i] > it.x0 && CR.ux[i] < it.x1) crKill(i); }
-      else if (it.t === 'hammer') { const a = Math.sin(CR.t * it.sp + it.ph) * 0.95; it.mesh.rotation.z = a; const hx = Math.sin(a) * 5.4, hy = 6.2 - Math.cos(a) * 5.4; if (hy < 1.6) for (let i = CR.n - 1; i >= 0; i--) if (Math.abs(CR.uz[i] - it.z) < 0.9 && Math.abs(CR.ux[i] + hx) < 0.95) crKill(i); } }
+      else if (it.t === 'hammer') { const a = Math.sin(CR.t * it.sp + it.ph) * 0.95; it.mesh.rotation.z = a; const hx = Math.sin(a) * 5.4, hy = 6.2 - Math.cos(a) * 5.4; if (hy < 1.9) for (let i = CR.n - 1; i >= 0; i--) if (Math.abs(CR.uz[i] - it.z) < 1.05 && Math.abs(CR.ux[i] - hx) < 0.9) crKill(i); } }
     for (const it of CR.items) if (it.t === 'hammer' && Math.abs(it.z - CR.cz) > 12) it.mesh.rotation.z = Math.sin(CR.t * it.sp + it.ph) * 0.95;
     // pits and the edges
     for (let i = CR.n - 1; i >= 0; i--) { const x = CR.ux[i], z = CR.uz[i]; if (Math.abs(x) > CR.W / 2 - 0.2) { CR.ux[i] = Math.sign(x) * (CR.W / 2 - 0.2); } /* rails are walls */ for (const p of CR.pits) if (z < p.z0 && z > p.z1 && x > p.x0 && x < p.x1) { crKill(i, -1.5); break; } }
@@ -15070,7 +15071,7 @@ const HP_STY = {
   caesar: { th: 0.01, top: 0.006, tex: 0.003, fringe: 1, fade: 0.006, yf: 1.738 }
 };
 function hpGeo(o) {
-  const SEG = o.flat ? 140 : 150, R = 0.131, cy = 1.69, g = new THREE.SphereGeometry(R, SEG, 84, 0, Math.PI * 2, 0, Math.PI * 0.95), p = g.attributes.position;
+  const SEG = o.lo ? 56 : o.flat ? 140 : 150, R = 0.131, cy = 1.69, g = new THREE.SphereGeometry(R, SEG, o.lo ? 32 : 84, 0, Math.PI * 2, 0, Math.PI * 0.95), p = g.attributes.position;
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, hs = n => { const q = Math.sin(n * 127.1 + 311.7) * 43758.5453; return q - Math.floor(q); };
   const yf = o.yf || 1.748, ys = o.ys || 1.675, yb = o.yb || 1.615, cf = o.curlF || 62;
   for (let i = 0; i < p.count; i++) {
@@ -15145,6 +15146,173 @@ function hpBuild(k) {
 }
 // the old base back-hair would poke through the new shells: hide it for every pack style
 { const _lv = lookVis; lookVis = function () { if (PM && PM.body) { custBuild(); hpBuild(LOOK.style); } _lv.apply(this, arguments); if (CUST.hairBack && HP_STY[LOOK.style]) CUST.hairBack.visible = false; }; }
+// NPCs wear the same hairstyles players can pick (lighter versions so a crowd stays fast)
+const PED_HAIR = { list: ['mod', 'short', 'curly', 'slick', 'crop', 'curlyfade', 'waves', 'sidepart', 'quiff', 'textured', 'buzz', 'curtains', 'twists', 'afro', 'burst'], ims: [], pick: [] };
+function pedHairBuild() {
+  if (PED_HAIR.ims.length || !PIM.hair) return;
+  for (const k of PED_HAIR.list) {
+    let g = k === 'mod' ? modHairGeo(true) : hpGeo(Object.assign({}, HP_STY[k], { lo: 1 }));
+    g = g.index ? g : g; g.translate(0, -1.67, 0); g.scale(0.96, 0.97, 0.96); g.translate(0, 1.66, 0);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3).fill(1); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const im = new THREE.InstancedMesh(g, pedMat, NPED); im.castShadow = true; im.frustumCulled = false; for (let i = 0; i < NPED; i++) { im.setMatrixAt(i, ZERO); im.setColorAt(i, _phC.set(1, 1, 1)); } im.count = 0; scene.add(im); PED_HAIR.ims.push(im);
+  }
+  for (let i = 0; i < NPED; i++) { const h = Math.sin(i * 91.7 + 13.1) * 43758.5; PED_HAIR.pick[i] = Math.floor((h - Math.floor(h)) * PED_HAIR.list.length); }
+  PIM.hair.visible = false;
+}
+const _phM = new THREE.Matrix4(), _phC = new THREE.Color();
+function pedHairSync() {
+  if (!PED_HAIR.ims.length) { try { pedHairBuild(); } catch (e) { console.warn('pedhair', e); return; } }
+  const H = PIM.hair, ims = PED_HAIR.ims; if (!ims.length) return;
+  // pack each style's instances together and draw only those (hidden peds have a zero matrix: skip them)
+  const n = new Array(ims.length).fill(0);
+  for (let i = 0; i < NPED; i++) { H.getMatrixAt(i, _phM); if (_phM.elements[0] === 0 && _phM.elements[5] === 0) continue; const s = PED_HAIR.pick[i], im = ims[s], k = n[s]++; im.setMatrixAt(k, _phM); if (H.instanceColor) { H.getColorAt(i, _phC); im.setColorAt(k, _phC); } }
+  ims.forEach((im, j) => { im.count = n[j]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
+}
+{ const _ub = updateBubbles; updateBubbles = function (dt) { _ub.apply(this, arguments); pedHairSync(); }; }
+// ================= Clothing fits: pick a shirt type and a pants type, slimmer torso =================
+const FIT_SHIRT = [['regular', 'Regular tee'], ['slim', 'Slim fit'], ['baggy', 'Baggy / oversized'], ['vneck', 'V-neck'], ['polo', 'Polo collar'], ['button', 'Button-up'], ['hoodie', 'Hoodie'], ['turtle', 'Turtleneck'], ['long', 'Long sleeve'], ['tank', 'Tank top']];
+const FIT_PANTS = [['baggy', 'Baggy'], ['regular', 'Straight'], ['skinny', 'Skinny'], ['bootcut', 'Boot cut'], ['archive', 'Archive flare (stacked)'], ['wide', 'Wide leg'], ['cargo', 'Cargo'], ['joggers', 'Joggers'], ['shorts', 'Shorts']];
+LOOK_DEF.shirtFit = 'regular'; LOOK_DEF.pantsFit = 'baggy';
+if (!LOOK.shirtFit) LOOK.shirtFit = 'regular'; if (!LOOK.pantsFit) LOOK.pantsFit = 'baggy';
+const _fsm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function fitTorso(sx, sz, hem) {
+  // a smooth torso: broad at the chest, tapering in to the waist
+  const g = new THREE.CapsuleGeometry(0.18, 0.42 + hem, 8, 28), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), w = 1 - 0.13 * _fsm(0.05, -0.2, y) * (hem > 0 ? 0.3 : 1) + 0.04 * _fsm(-0.05, 0.15, y) * _fsm(0.3, 0.15, y); p.setXYZ(i, p.getX(i) * sx * w, y, p.getZ(i) * sz * (0.96 + 0.06 * _fsm(-0.1, 0.15, y))); }
+  g.computeVertexNormals(); g.translate(0, 1.21 - hem / 2, 0); return g;
+}
+function fitLathe(prof, len, seg) { // prof(t) -> radius, t 0 top .. 1 bottom; centred like the old leg pieces
+  const pts = []; const n = 40; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector2(Math.max(0.001, prof(t)), -t * len)); }
+  pts.unshift(new THREE.Vector2(0.001, 0)); pts.push(new THREE.Vector2(0.001, -len));
+  const g = new THREE.LatheGeometry(pts, seg || 28); g.computeVertexNormals(); return g;
+}
+const FIT_LEG = {
+  baggy: { th: t => 0.122 + 0.004 * t, sh: t => 0.125 + 0.02 * t, cuff: 1 },
+  regular: { th: t => 0.098 - 0.006 * t, sh: t => 0.09 - 0.004 * t },
+  skinny: { th: t => 0.088 - 0.012 * t, sh: t => 0.078 - 0.014 * t },
+  bootcut: { th: t => 0.094 - 0.01 * t, sh: t => 0.082 + 0.045 * _fsm(0.35, 1, t) },
+  archive: { th: t => 0.1 - 0.008 * t, sh: t => 0.086 + 0.07 * _fsm(0.25, 1, t) + 0.012 * Math.sin(t * 34) * _fsm(0.3, 0.7, t) },
+  wide: { th: t => 0.13 + 0.006 * t, sh: t => 0.136 + 0.012 * t },
+  cargo: { th: t => 0.108, sh: t => 0.1 - 0.004 * t, pockets: 1 },
+  joggers: { th: t => 0.104 - 0.008 * t, sh: t => 0.094 - 0.026 * _fsm(0.6, 0.92, t) + 0.012 * _fsm(0.9, 0.96, t), band: 1 },
+  shorts: { th: t => 0.112, sh: null, shorts: 1 }
+};
+function fitFind() {
+  if (PM.fit && PM.fit.pm === PM) return PM.fit;
+  const B = PM.body, m = PM.mats, F = { pm: PM, key: '', extra: [], legX: [], limbs: {} };
+  F.torso = B.children.find(c => c.isMesh && c.material === m.shirt);
+  F.belt = B.children.find(c => c.isMesh && c.material === m.shoes && c.geometry.type === 'CylinderGeometry');
+  for (const s of [-1, 1]) { const L = PM.limbs[s], o = {};
+    o.thigh = L.hip.children.find(c => c.isMesh && c.material === m.pants);
+    const kp = L.knee.children.filter(c => c.isMesh && c.material === m.pants); o.shin = kp[0]; o.cuff = kp[1];
+    o.up = L.sh.children.find(c => c.isMesh && c.material === m.shirt);
+    o.fore = L.el.children.find(c => c.isMesh && c.material === m.skin);
+    F.limbs[s] = o; }
+  PM.fit = F; return F;
+}
+function fitApply() {
+  if (!PM || !PM.body || !PM.limbs) return; const F = fitFind(), m = PM.mats, o = OUTFITS[PLAYER.outfit] || {};
+  const sf = LOOK.shirtFit || 'regular', pf = LOOK.pantsFit || 'baggy', key = sf + '|' + pf + '|' + (o.thobe ? 1 : 0);
+  if (F.key === key) return; F.key = key;
+  for (const e of F.extra) { e.parent && e.parent.remove(e); e.geometry.dispose(); } F.extra = [];
+  const add = (g, mat, par) => { const x = new THREE.Mesh(g, mat); x.castShadow = true; (par || PM.body).add(x); F.extra.push(x); return x; };
+  // ---- shirt ----
+  const wide = sf === 'baggy' || sf === 'hoodie', tight = sf === 'slim' || sf === 'tank' || sf === 'turtle';
+  if (F.torso) { F.torso.geometry.dispose(); F.torso.geometry = wide ? fitTorso(0.98, 0.7, 0.06) : tight ? fitTorso(0.8, 0.56, 0) : fitTorso(0.86, 0.6, 0); }
+  if (F.belt) { F.belt.geometry.dispose(); const b = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 24); b.scale(0.74, 1, 0.55); b.translate(0, 0.94, 0); F.belt.geometry = b; F.belt.visible = !wide; }
+  for (const s of [-1, 1]) { const L = PM.limbs[s], q = F.limbs[s];
+    L.sh.position.x = (wide ? 0.2 : tight ? 0.178 : 0.186) * s;
+    if (q.up) { q.up.geometry.dispose(); let g; if (wide) { g = new THREE.CylinderGeometry(0.068, 0.082, 0.3, 24, 1); g.translate(0, -0.13, 0); } else { g = new THREE.CapsuleGeometry(tight ? 0.046 : 0.05, 0.24, 6, 16); g.translate(0, -0.15, 0); } q.up.geometry = g; q.up.material = sf === 'tank' ? m.skin : m.shirt; }
+    if (sf === 'tank') { const strap = new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12); strap.scale(1, 1, 1.6); strap.translate(0.165 * s, 1.5, 0); add(strap, m.shirt); }
+    if (sf === 'long' || sf === 'hoodie' || sf === 'turtle' || sf === 'button') { const sl = fitLathe(t => (wide ? 0.07 : 0.062) - 0.006 * t, 0.2); sl.translate(0, 0.0, 0); add(sl, m.shirt, L.el); }
+  }
+  if (!o.thobe) {
+    if (sf === 'vneck') { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.43, 0.11, 0.055, 1.565, 0.074, -0.055, 1.565, 0.074], 3)); g.computeVertexNormals(); const v = add(g, m.skin); v.material = m.skin; }
+    if (sf === 'polo' || sf === 'button') { const c = new THREE.CylinderGeometry(0.082, 0.1, 0.055, 28, 1, true); c.translate(0, 1.54, 0); add(c, m.shirt); const wh = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.4 });
+      const nb = sf === 'button' ? 6 : 2; for (let i = 0; i < nb; i++) { const y = 1.48 - i * 0.075, z = Math.sqrt(Math.max(0, 0.0324 - Math.max(0, y - 1.42 - 0.0) ** 2)) * 0.6 + 0.004; const b = new THREE.SphereGeometry(0.009, 10, 8); b.scale(1, 1, 0.5); b.translate(0, y, Math.min(0.112, z)); add(b, wh); }
+      const pk = new THREE.BoxGeometry(0.03, sf === 'button' ? 0.46 : 0.14, 0.004); pk.translate(0, sf === 'button' ? 1.28 : 1.45, 0.106); if (sf === 'polo') add(pk, m.shirt); }
+    if (sf === 'hoodie') { const h = new THREE.TorusGeometry(0.1, 0.03, 14, 40, Math.PI * 1.4); h.rotateX(Math.PI / 2); h.rotateY(Math.PI * 0.8); h.translate(0, 1.53, -0.005); add(h, m.shirt); const hb = new THREE.SphereGeometry(0.12, 32, 18); hb.scale(1, 1.05, 0.3); hb.translate(0, 1.42, -0.1); add(hb, m.shirt);
+      const pkt = new THREE.BoxGeometry(0.2, 0.1, 0.02); pkt.translate(0, 1.04, 0.112); add(pkt, m.shirt); const st = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.5 });
+      for (const s of [-1, 1]) { const c = new THREE.CylinderGeometry(0.005, 0.005, 0.13, 8); c.translate(0.03 * s, 1.44, 0.108); add(c, st); } }
+    if (sf === 'turtle') { const n = new THREE.CylinderGeometry(0.074, 0.086, 0.11, 28); n.translate(0, 1.55, 0); add(n, m.shirt); }
+  }
+  // ---- pants ----
+  const P = FIT_LEG[pf] || FIT_LEG.baggy;
+  for (const s of [-1, 1]) { const L = PM.limbs[s], q = F.limbs[s];
+    if (q.thigh) { q.thigh.geometry.dispose(); const len = P.shorts ? 0.3 : 0.5, g = fitLathe(P.th, len); g.translate(0, 0.03, 0); q.thigh.geometry = g; }
+    if (q.shin) { q.shin.geometry.dispose(); if (P.sh) { const g = fitLathe(P.sh, 0.47); g.translate(0, 0.06, 0); q.shin.geometry = g; q.shin.material = m.pants; q.shin.visible = !o.thobe; } else { const g = new THREE.CapsuleGeometry(0.056, 0.32, 6, 14); g.translate(0, -0.22, 0); q.shin.geometry = g; q.shin.material = m.skin; q.shin.visible = true; } }
+    if (q.cuff) q.cuff.visible = !!P.cuff && !o.thobe;
+    if (P.shorts && !o.thobe) { const k = new THREE.CapsuleGeometry(0.064, 0.24, 6, 14); k.translate(0, -0.33, 0); add(k, m.skin, L.hip); }
+    if (P.pockets && !o.thobe) { const b = new THREE.BoxGeometry(0.03, 0.12, 0.1); b.translate(0.1 * s, -0.26, 0); add(b, m.pants, L.hip); }
+    if (P.band && !o.thobe) { const b = new THREE.TorusGeometry(0.07, 0.012, 8, 24); b.rotateX(Math.PI / 2); b.translate(0, -0.4, 0); add(b, m.pants, L.knee); }
+  }
+  FPV.head = null; FPV.belly = null; FPV.was = null;
+}
+{ const _ao = applyOutfit; applyOutfit = function () { const r = _ao.apply(this, arguments); try { fitApply(); } catch (e) { console.warn('fit', e); } return r; }; }
+{ const _cr = custRender; custRender = function () { _cr.apply(this, arguments); const body = $('custBody'); if (!body) return; const last = body.lastElementChild ? body.lastElementChild.previousElementSibling : null;
+  const sec = (t, list, k) => { const h = document.createElement('div'); h.textContent = t; h.style.cssText = 'font-weight:700;margin:12px 0 6px;color:#e2e8f0'; const r = document.createElement('div'); r.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
+    for (const [v, n] of list) { const b = document.createElement('button'); b.className = 'btn' + (LOOK[k] === v ? ' primary' : ''); b.textContent = n; b.style.padding = '6px 10px'; b.onclick = () => { LOOK[k] = v; custApply(); }; r.appendChild(b); }
+    body.insertBefore(h, last); body.insertBefore(r, last); };
+  sec('Shirt type', FIT_SHIRT, 'shirtFit'); sec('Pants type', FIT_PANTS, 'pantsFit'); }; }
+setTimeout(() => { try { fitApply(); } catch (e) { } }, 1200);
+// only loose pants flap around; tight fits stay on the leg
+{ const _pm = pantsMeshes; pantsMeshes = function (s) { const f = LOOK.pantsFit || 'baggy'; if (f !== 'baggy' && f !== 'wide' && f !== 'archive') return []; return _pm(s); }; }
+// ================= More NPC voice lines, a voice mumble when they talk, and people who laugh at you =================
+const _addL = (k, a) => { SAY[k] = (SAY[k] || []).concat(a); };
+_addL('hands', ['Please, I have a family!', 'My wallet is right here!', "I didn't see anything!", 'Not the face!', 'Bro relax, relax!', "I'm just going to work, man!"]);
+_addL('flee', ['Move, move, move!', 'Not today!', "I'm too young for this!", 'Every man for himself!', 'Mommy!', 'I knew I should have stayed home!']);
+_addL('fight', ["You picked the wrong guy!", 'I box on weekends!', "Let's go then!", "You're gonna regret that!", 'Hold my coffee.']);
+_addL('shot', ['Bro what was that?!', 'Everybody down!', 'Is someone shooting?!', 'Not in this neighborhood again…', 'I heard that!']);
+_addL('speed', ['Learn to drive!', 'Are you insane?!', 'I almost died!', "It's not a racetrack!", 'Who gave you a license?!', 'My heart!']);
+_addL('horn', ['Bro, I am walking!', 'Chill with the horn!', 'Yeah yeah, I see you.', 'Beep beep yourself!']);
+_addL('car', ['Bro, that car is clean!', 'How much was that?!', 'One day I will have one.', 'That thing is fast!', 'Take me for a ride!', 'Okay, rich guy!']);
+_addL('move', ['Bro is a ninja!', "Okay, that was sick!", 'Do it again!', 'How did you do that?!', 'Someone record this!', 'Show-off… but nice.']);
+_addL('hit', ['Bro?!', 'Watch it!', "That's assault!", 'Ow, my arm!', 'Really?!']);
+SAY.hi.default = SAY.hi.default.concat(['Yo!', "What's good?", 'Peace, bro.', 'Nice fit.', 'Looking fresh!', 'Salam!', 'Good to see you.', 'Beautiful day in Coralina!', 'Love the hair, man.', "Bro, you're everywhere today."]);
+SAY.hi.grumpy = SAY.hi.grumpy.concat(['What do you want?', 'Not now.', 'Keep walking.', 'Ugh.']);
+SAY.hi.nervous = SAY.hi.nervous.concat(['H-hey…', "I'm not doing anything…", 'Oh, it is you.']);
+SAY.hi['overly friendly'] = SAY.hi['overly friendly'].concat(["Bro! My best friend!", 'Hug?', "Let's hang out sometime!"]);
+SAY.hi.sarcastic = SAY.hi.sarcastic.concat(['Wow. Amazing. A person.', 'Love that for you.', 'Cool story.']);
+SAY.hi.proud = SAY.hi.proud.concat(['You know who I am, right?', 'Take a picture, it lasts longer.']);
+SAY.laugh = ['HAHAHA 😂', 'Bro fell 💀', 'LMAO', 'Hahaha, nice one!', "I can't breathe 😂", 'Did you see that?! 😂', 'Bro tripped on air!', "That's going online 😂", 'Smooth, real smooth 😂', 'Hehehe…', 'Oof! 😂'];
+SAY.laughCar = ['HAHA nice parking 😂', 'Who taught you to drive?! 😂', 'Bro crashed 💀', 'That car is crying 😂', 'Insurance is gonna love that 😂'];
+SAY.laughWet = ['Bro went swimming in his clothes 😂', 'Splash! 😂', 'Hope your phone is waterproof 😂'];
+SAY.laughHit = ['He got cooked 😂', 'Ooooh! 😂', 'That had to hurt 😂', 'Bro got folded 💀'];
+SAY.tease = ['Nice shoes… not 😂', 'Bro walks funny 😂', 'Is that a costume? 😂', 'Hehe, look at this guy 😂', 'Who dressed you? 😂'];
+// a short voice: a few male formant blips so every bubble sounds like someone talking
+const VOX = { last: 0 };
+function voxBlip(f, t, dur, vol, c, dst) {
+  const o = c.createOscillator(), bp = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (0.9 + Math.random() * 0.2), t + dur);
+  bp.type = 'bandpass'; bp.frequency.value = 500 + Math.random() * 700; bp.Q.value = 3;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(bp); bp.connect(g); g.connect(dst); o.start(t); o.stop(t + dur + 0.03);
+}
+function voxSay(p, text, laugh) {
+  if (!sfxOK() || !p) return; const c = AUDIO.ctx; if (c.currentTime - VOX.last < 0.12) return; VOX.last = c.currentTime;
+  const d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z); if (d > 30) return; const vol = 0.09 * Math.max(0.15, 1 - d / 30);
+  if (!p.voxF) p.voxF = 95 + Math.random() * 60; const dst = sfxBus(); let t = c.currentTime + 0.02;
+  if (laugh) { const n = 5 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) { voxBlip(p.voxF * (1.5 - i * 0.05), t, 0.09, vol * 1.2, c, dst); t += 0.12 + Math.random() * 0.03; } return; }
+  const n = Math.min(9, 2 + Math.floor((text || '').length / 6)); for (let i = 0; i < n; i++) { const dur = 0.05 + Math.random() * 0.07; voxBlip(p.voxF * (0.9 + Math.random() * 0.35), t, dur, vol, c, dst); t += dur + 0.02 + Math.random() * 0.04; }
+}
+{ const _s = say; say = function (p, kind, cls) { const before = p && p.sayCd; _s.apply(this, arguments); if (p && p.sayCd !== before) { const b = BUBS.find(x => x.p === p); try { voxSay(p, b ? b.el.textContent : '', /^laugh/.test(kind)); } catch (e) { } } }; }
+// people nearby laugh at you when you fall, crash, get knocked down or land in the water
+const LAUGH = { cd: 0, down: 0, swim: false, cs: 0, hp: 100, tease: 0 };
+function laughAt(kind, n) {
+  if (GAME.t < LAUGH.cd) return; LAUGH.cd = GAME.t + 5; const P = PLAYER, c = P.car, px = c ? c.x : P.x, pz = c ? c.z : P.z;
+  const near = PEDS.filter(p => p.active && !p.fixed && !p.soc && p.state !== 'flee' && p.state !== 'hands' && p.state !== 'down' && p.state !== 'fight' && Math.hypot(p.x - px, p.z - pz) < 18).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz)).slice(0, n || 3);
+  near.forEach((p, i) => setTimeout(() => { if (!p.active) return; p.sayCd = 0; say(p, Math.random() < 0.6 ? kind : 'laugh', ''); p.laughT = GAME.t + 2.5; }, i * 350 + Math.random() * 300));
+}
+{ const _ub = updateBubbles; updateBubbles = function (dt) { _ub.apply(this, arguments); try {
+  const P = PLAYER; if (!PEDS || GAME.modal) return;
+  if ((P.down || 0) > 0.5 && LAUGH.down <= 0.5 && !P.car) laughAt(P.health < LAUGH.hp - 3 ? 'laughHit' : 'laugh', 3);
+  LAUGH.down = P.down || 0;
+  if (P.swim && !LAUGH.swim && !P.car) laughAt('laughWet', 2); LAUGH.swim = !!P.swim;
+  const c = P.car; if (c) { const sp = Math.hypot(c.vx || 0, c.vz || 0); if (LAUGH.cs - sp > 9) laughAt('laughCar', 3); LAUGH.cs = sp; } else LAUGH.cs = 0;
+  LAUGH.hp = P.health;
+  // now and then someone close by just roasts you
+  if (!P.car && GAME.t > LAUGH.tease && P.spd < 3) { LAUGH.tease = GAME.t + 40 + Math.random() * 50; const p = PEDS.find(q => q.active && !q.soc && !q.fixed && q.state !== 'flee' && Math.hypot(q.x - P.x, q.z - P.z) < 6); if (p && Math.random() < 0.5) { p.sayCd = 0; say(p, Math.random() < 0.5 ? 'tease' : 'laugh', ''); } }
+} catch (e) { } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { LAUGH, laughAt, PEDSx: () => PEDS }); }, 1500);
 }
 </script>
 </body></html>
