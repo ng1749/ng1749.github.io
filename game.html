@@ -3605,7 +3605,8 @@ canvas.addEventListener('mousedown', e => {
   if (w === 4) { if (typeof grFire === 'function') grFire('zip'); } else if (w === 0) punch(); else if (w === 1 || w === 2) { firing = true; if (fireCd <= 0) { fire(); fireCd = w === 1 ? 0.28 : 0.09; } }
 });
 addEventListener('mouseup', e => { if (e.button === 0) { firing = false; if (GAME.running) sportMouse(false); } });
-addEventListener('wheel', e => { if (!GAME.running || PLAYER.car || PHONE.open) return; const n = (PLAYER.weapon + (e.deltaY > 0 ? 1 : 2)) % 3; selectWeapon(n); }, { passive: true });
+addEventListener('wheel', e => { if (!GAME.running || GAME.modal || PLAYER.car || PHONE.open) return; if (e.target && e.target.tagName !== 'CANVAS' && e.target !== document.body && e.target !== document.documentElement) return; // scrolling a menu never swaps your weapon
+  const n = (PLAYER.weapon + (e.deltaY > 0 ? 1 : 2)) % 3; selectWeapon(n); }, { passive: true });
 function updateWeapons(dt) {
   fireCd -= dt; if (GAME.punchT > 0) GAME.punchT -= dt;
   if (firing && PLAYER.weapon === 2 && fireCd <= 0 && !PLAYER.car && !PHONE.open) { fire(); fireCd = 0.09; }
