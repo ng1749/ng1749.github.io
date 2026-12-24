@@ -15181,20 +15181,20 @@ function fitTorso(sx, sz, hem) {
   // a smooth torso: broad at the chest, tapering in to the waist
   const g = new THREE.CapsuleGeometry(0.18, 0.42 + hem, 8, 28), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), w = 1 - 0.13 * _fsm(0.05, -0.2, y) * (hem > 0 ? 0.3 : 1) + 0.04 * _fsm(-0.05, 0.15, y) * _fsm(0.3, 0.15, y); p.setXYZ(i, p.getX(i) * sx * w, y, p.getZ(i) * sz * (0.96 + 0.06 * _fsm(-0.1, 0.15, y))); }
-  g.computeVertexNormals(); g.translate(0, 1.21 - hem / 2, 0); return g;
+  g.translate(0, 1.21 - hem / 2, 0); const q = g.attributes.position, yb = 0.93 - hem; for (let i = 0; i < q.count; i++) if (q.getY(i) < yb) q.setY(i, yb); g.computeVertexNormals(); return g; // shirt ends at the belt
 }
 function fitLathe(prof, len, seg) { // prof(t) -> radius, t 0 top .. 1 bottom; centred like the old leg pieces
   const pts = []; const n = 40; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector2(Math.max(0.001, prof(t)), -t * len)); }
-  pts.unshift(new THREE.Vector2(0.001, 0)); pts.push(new THREE.Vector2(0.001, -len));
+  pts.unshift(new THREE.Vector2(0.001, 0)); pts.push(new THREE.Vector2(0.001, -len)); pts.reverse(); // bottom to top so the faces point outward
   const g = new THREE.LatheGeometry(pts, seg || 28); g.computeVertexNormals(); return g;
 }
 const FIT_LEG = {
-  baggy: { th: t => 0.122 + 0.004 * t, sh: t => 0.125 + 0.02 * t, cuff: 1 },
+  baggy: { th: t => 0.09 + 0.034 * _fsm(0, 1, t), sh: t => 0.125 + 0.02 * t, cuff: 1 },
   regular: { th: t => 0.098 - 0.006 * t, sh: t => 0.09 - 0.004 * t },
   skinny: { th: t => 0.088 - 0.012 * t, sh: t => 0.078 - 0.014 * t },
   bootcut: { th: t => 0.094 - 0.01 * t, sh: t => 0.082 + 0.045 * _fsm(0.35, 1, t) },
   archive: { th: t => 0.1 - 0.008 * t, sh: t => 0.086 + 0.07 * _fsm(0.25, 1, t) + 0.012 * Math.sin(t * 34) * _fsm(0.3, 0.7, t) },
-  wide: { th: t => 0.13 + 0.006 * t, sh: t => 0.136 + 0.012 * t },
+  wide: { th: t => 0.1 + 0.035 * _fsm(0, 0.9, t), sh: t => 0.136 + 0.012 * t },
   cargo: { th: t => 0.108, sh: t => 0.1 - 0.004 * t, pockets: 1 },
   joggers: { th: t => 0.104 - 0.008 * t, sh: t => 0.094 - 0.026 * _fsm(0.6, 0.92, t) + 0.012 * _fsm(0.9, 0.96, t), band: 1 },
   shorts: { th: t => 0.112, sh: null, shorts: 1 }
@@ -15220,10 +15220,10 @@ function fitApply() {
   const add = (g, mat, par) => { const x = new THREE.Mesh(g, mat); x.castShadow = true; (par || PM.body).add(x); F.extra.push(x); return x; };
   // ---- shirt ----
   const wide = sf === 'baggy' || sf === 'hoodie', tight = sf === 'slim' || sf === 'tank' || sf === 'turtle';
-  if (F.torso) { F.torso.geometry.dispose(); F.torso.geometry = wide ? fitTorso(0.98, 0.7, 0.06) : tight ? fitTorso(0.8, 0.56, 0) : fitTorso(0.86, 0.6, 0); }
+  if (F.torso) { F.torso.geometry.dispose(); F.torso.geometry = wide ? fitTorso(1.02, 0.72, 0.06) : tight ? fitTorso(0.86, 0.59, 0) : fitTorso(0.92, 0.63, 0); }
   if (F.belt) { F.belt.geometry.dispose(); const b = new THREE.CylinderGeometry(0.2, 0.2, 0.05, 24); b.scale(0.74, 1, 0.55); b.translate(0, 0.94, 0); F.belt.geometry = b; F.belt.visible = !wide; }
   for (const s of [-1, 1]) { const L = PM.limbs[s], q = F.limbs[s];
-    L.sh.position.x = (wide ? 0.2 : tight ? 0.178 : 0.186) * s;
+    L.sh.position.x = (wide ? 0.208 : tight ? 0.188 : 0.196) * s;
     if (q.up) { q.up.geometry.dispose(); let g; if (wide) { g = new THREE.CylinderGeometry(0.068, 0.082, 0.3, 24, 1); g.translate(0, -0.13, 0); } else { g = new THREE.CapsuleGeometry(tight ? 0.046 : 0.05, 0.24, 6, 16); g.translate(0, -0.15, 0); } q.up.geometry = g; q.up.material = sf === 'tank' ? m.skin : m.shirt; }
     if (sf === 'tank') { const strap = new THREE.CylinderGeometry(0.03, 0.03, 0.02, 12); strap.scale(1, 1, 1.6); strap.translate(0.165 * s, 1.5, 0); add(strap, m.shirt); }
     if (sf === 'long' || sf === 'hoodie' || sf === 'turtle' || sf === 'button') { const sl = fitLathe(t => (wide ? 0.07 : 0.062) - 0.006 * t, 0.2); sl.translate(0, 0.0, 0); add(sl, m.shirt, L.el); }
@@ -15239,6 +15239,7 @@ function fitApply() {
     if (sf === 'turtle') { const n = new THREE.CylinderGeometry(0.074, 0.086, 0.11, 28); n.translate(0, 1.55, 0); add(n, m.shirt); }
   }
   // ---- pants ----
+  if (!o.thobe) { const pv = new THREE.SphereGeometry(0.17, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.62); pv.rotateX(Math.PI); pv.scale(wide ? 1.02 : tight ? 0.86 : 0.92, 0.62, wide ? 0.72 : tight ? 0.59 : 0.63); pv.translate(0, 0.955, 0); add(pv, m.pants); }
   const P = FIT_LEG[pf] || FIT_LEG.baggy;
   for (const s of [-1, 1]) { const L = PM.limbs[s], q = F.limbs[s];
     if (q.thigh) { q.thigh.geometry.dispose(); const len = P.shorts ? 0.3 : 0.5, g = fitLathe(P.th, len); g.translate(0, 0.03, 0); q.thigh.geometry = g; }
@@ -15259,6 +15260,28 @@ function fitApply() {
 setTimeout(() => { try { fitApply(); } catch (e) { } }, 1200);
 // only loose pants flap around; tight fits stay on the leg
 { const _pm = pantsMeshes; pantsMeshes = function (s) { const f = LOOK.pantsFit || 'baggy'; if (f !== 'baggy' && f !== 'wide' && f !== 'archive') return []; return _pm(s); }; }
+// ---------- belt accessory: black leather with a polished metal buckle (Coralina "C" logo) ----------
+LOOK_DEF.belt = false; if (LOOK.belt === undefined) LOOK.belt = false;
+function beltBuild() {
+  if (!PM || !PM.body) return null; if (PM.beltAcc) return PM.beltAcc;
+  const g = new THREE.Group(), leather = new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.42, metalness: 0.05 }), metal = new THREE.MeshStandardMaterial({ color: 0xd9dde3, metalness: 1, roughness: 0.16 }), dark = new THREE.MeshStandardMaterial({ color: 0x8b9099, metalness: 1, roughness: 0.35 });
+  const strap = new THREE.CylinderGeometry(0.2, 0.2, 0.045, 48, 1, true); strap.scale(0.755, 1, 0.565); strap.translate(0, 0.945, 0); const sm = new THREE.Mesh(strap, leather); sm.material.side = THREE.DoubleSide; g.add(sm);
+  // stitching line
+  for (const dy of [-0.017, 0.017]) { const st = new THREE.TorusGeometry(0.2, 0.0016, 4, 64); st.rotateX(Math.PI / 2); st.scale(0.757, 1, 0.567); st.translate(0, 0.945 + dy, 0); g.add(new THREE.Mesh(st, new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 0.6 }))); }
+  // buckle plate
+  const shp = new THREE.Shape(), w = 0.05, h = 0.034, r = 0.008; shp.moveTo(-w + r, -h); shp.lineTo(w - r, -h); shp.quadraticCurveTo(w, -h, w, -h + r); shp.lineTo(w, h - r); shp.quadraticCurveTo(w, h, w - r, h); shp.lineTo(-w + r, h); shp.quadraticCurveTo(-w, h, -w, h - r); shp.lineTo(-w, -h + r); shp.quadraticCurveTo(-w, -h, -w + r, -h);
+  const plate = new THREE.ExtrudeGeometry(shp, { depth: 0.008, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3, curveSegments: 8 }); plate.translate(0, 0.945, 0.111); g.add(new THREE.Mesh(plate, metal));
+  // the logo: a bold "C" with a little wave through it
+  const c = new THREE.TorusGeometry(0.019, 0.0045, 12, 40, Math.PI * 1.55); c.rotateZ(Math.PI * 0.225); c.translate(0, 0.945, 0.125); g.add(new THREE.Mesh(c, dark));
+  const wv = new THREE.TorusGeometry(0.012, 0.0025, 8, 24, Math.PI); wv.translate(0.006, 0.942, 0.126); g.add(new THREE.Mesh(wv, dark));
+  // a belt loop each side
+  for (const s of [-1, 1]) { const lp = new THREE.BoxGeometry(0.012, 0.058, 0.006); lp.rotateY(s * 0.55); lp.translate(s * 0.09, 0.945, 0.1); g.add(new THREE.Mesh(lp, leather)); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); PM.body.add(g); PM.beltAcc = g; return g;
+}
+function beltApply() { const g = beltBuild(); if (!g) return; const o = OUTFITS[PLAYER.outfit] || {}, wide = LOOK.shirtFit === 'baggy' || LOOK.shirtFit === 'hoodie', on = !!LOOK.belt && !o.thobe; g.visible = on && !wide; const F = PM.fit; if (F && F.belt) F.belt.visible = !on && !wide; }
+{ const _ao = applyOutfit; applyOutfit = function () { const r = _ao.apply(this, arguments); try { beltApply(); } catch (e) { } return r; }; }
+{ const _cr = custRender; custRender = function () { _cr.apply(this, arguments); const body = $('custBody'); if (!body) return; const rows = [...body.children]; const hi = rows.findIndex(d => d.textContent === 'Accessories'); const row = hi >= 0 ? rows[hi + 1] : null; if (!row) return;
+  const b = document.createElement('button'); b.className = 'btn' + (LOOK.belt ? ' primary' : ''); b.textContent = '🪢 Black belt' + (LOOK.belt ? ' ✓' : ''); b.style.padding = '6px 10px'; b.onclick = () => { LOOK.belt = !LOOK.belt; custApply(); }; row.appendChild(b); }; }
 // ================= More NPC voice lines, a voice mumble when they talk, and people who laugh at you =================
 const _addL = (k, a) => { SAY[k] = (SAY[k] || []).concat(a); };
 _addL('hands', ['Please, I have a family!', 'My wallet is right here!', "I didn't see anything!", 'Not the face!', 'Bro relax, relax!', "I'm just going to work, man!"]);
@@ -15340,8 +15363,8 @@ function medViewmodel() {
 function medFlash(on) { const S = ME.S; MED.on = on; if (ME.spot) ME.spot.visible = on; if (ME.lens) ME.lens.material.color.set(on ? 0xfff6d8 : 0x333333); try { sfxTone(on ? 1800 : 1200, 0.03, 'square', 0.05); } catch (e) { } }
 // make every world dark
 { const _mw = meWorld; meWorld = function () { _mw.apply(this, arguments); const sc = ME.sc, S = ME.S;
-  sc.background = new THREE.Color(0x000000); sc.fog = new THREE.FogExp2([0x050208, 0x030409, 0x0a0503, 0x040306][S.lvl - 1], 0.05);
-  sc.traverse(o => { if (o.isHemisphereLight) o.intensity = 0.05; else if (o.isDirectionalLight) { o.intensity = 0.03; o.castShadow = false; } else if (o.isPointLight && !(ME.portal && o.parent === ME.portal)) o.intensity *= 0.3; });
+  sc.background = new THREE.Color(0x000000); sc.fog = new THREE.FogExp2([0x050208, 0x030409, 0x0a0503, 0x040306][S.lvl - 1], 0.034);
+  sc.traverse(o => { if (o.isHemisphereLight) o.intensity = 0.16; else if (o.isDirectionalLight) { o.intensity = 0.03; o.castShadow = false; } else if (o.isPointLight && !(ME.portal && o.parent === ME.portal)) o.intensity *= 0.3; });
   if (ME.sky) ME.sky.visible = false; if (ME.me) ME.me.visible = false;
   if (ME.portal) ME.portal.traverse(o => { if (o.material) { o.material.fog = false; } });
   for (const m of S.mons) m.g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial) o.material.fog = false; });
@@ -15353,7 +15376,7 @@ setTimeout(() => { meUI(); if (!ME.cv) return; ME.cv.addEventListener('mousedown
 // ---------- sounds ----------
 function medDroneStart() { if (MED.drone || !sfxOK()) return; try { const c = AUDIO.ctx, g = c.createGain(); g.gain.value = 0.0001; g.connect(sfxBus()); const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 38; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; o.connect(lp); lp.connect(g);
   const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency); const n = c.createBufferSource(); n.buffer = AUDIO.noise; n.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.6; const ng = c.createGain(); ng.gain.value = 0.35; n.connect(bp); bp.connect(ng); ng.connect(g);
-  o.start(); lfo.start(); n.start(); g.gain.exponentialRampToValueAtTime(0.07, c.currentTime + 2); MED.drone = { g, stop: () => { try { g.gain.setTargetAtTime(0.0001, c.currentTime, 0.2); setTimeout(() => { o.stop(); lfo.stop(); n.stop(); }, 900); } catch (e) { } } }; } catch (e) { } }
+  o.start(); lfo.start(); n.start(); g.gain.exponentialRampToValueAtTime(0.035, c.currentTime + 2); MED.drone = { g, stop: () => { try { g.gain.setTargetAtTime(0.0001, c.currentTime, 0.2); setTimeout(() => { o.stop(); lfo.stop(); n.stop(); }, 900); } catch (e) { } } }; } catch (e) { } }
 function medDroneStop() { if (MED.drone) { MED.drone.stop(); MED.drone = null; } }
 function medGrowl(vol, lvl, screech) {
   if (!sfxOK()) return; try { const c = AUDIO.ctx, t = c.currentTime, dst = sfxBus(), dur = screech ? 0.9 : 1.2 + Math.random() * 0.8;
@@ -15365,17 +15388,17 @@ function medGrowl(vol, lvl, screech) {
     o.connect(ws); ws.connect(lp); lp.connect(g); g.connect(dst); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
     const n = c.createBufferSource(); n.buffer = AUDIO.noise; const nb = c.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = screech ? 2500 : 500; const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(vol * 0.7, t + 0.1); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9); n.connect(nb); nb.connect(ng); ng.connect(dst); n.start(t, Math.random()); n.stop(t + dur);
   } catch (e) { } }
-function medScream() { medGrowl(0.9, ME.S ? ME.S.lvl : 1, true); medGrowl(0.7, 1, false); try { sfxNoise(1.0, 3000, 'highpass', 0.6, 800); } catch (e) { } }
+function medScream() { medGrowl(0.45, ME.S ? ME.S.lvl : 1, true); try { sfxNoise(0.5, 3000, 'highpass', 0.25, 800); } catch (e) { } }
 // ---------- step: growls, screeches, twists ----------
 { const _ms = meStep; meStep = function (dt) { const S = ME.S; if (!S || S.over) return; _ms.apply(this, arguments); if (!ME.S || ME.S !== S || S.over) return;
   for (const m of S.mons) { const d = Math.hypot(S.x - m.x, S.z - m.z);
-    if (m.state === 'chase' && m.ps !== 'chase' && d < 40) medGrowl(0.35 * (1 - d / 45), S.lvl, true);
+    if (m.state === 'chase' && m.ps !== 'chase' && d < 40) medGrowl(0.18 * (1 - d / 45), S.lvl, true);
     m.ps = m.state; m.gT = (m.gT || Math.random() * 3) - dt;
-    if (m.gT <= 0) { m.gT = m.state === 'chase' ? 1.6 + Math.random() * 2.2 : 5 + Math.random() * 6; if (d < 34) medGrowl(0.4 * Math.pow(1 - d / 34, 1.5) + 0.02, S.lvl, false); } }
+    if (m.gT <= 0) { m.gT = m.state === 'chase' ? 1.6 + Math.random() * 2.2 : 5 + Math.random() * 6; if (d < 34) medGrowl(0.22 * Math.pow(1 - d / 34, 1.5) + 0.01, S.lvl, false); } }
   // twists
   if (S.flOff > 0) { S.flOff -= dt; if (S.flOff <= 0) { medFlash(true); toast('your flashlight came back on', 1.5); } else if (ME.spot) ME.spot.visible = Math.random() < 0.06; }
   if (S.fzT > 0) { S.fzT -= dt; if (S.fzT <= 0) { S.fz = 1; toast('the monsters calmed down', 1.5); } }
-  if (S.dkT > 0) { S.dkT -= dt; ME.sc.fog.density = 0.05 + 0.04 * Math.min(1, S.dkT); }
+  if (S.dkT > 0) { S.dkT -= dt; ME.sc.fog.density = 0.034 + 0.025 * Math.min(1, S.dkT); }
   S.twT -= dt; if (S.twT <= 0) { S.twT = 22 + Math.random() * 22; const k = Math.random();
     if (k < 0.22) { S.flOff = 4; medFlash(false); toast('⚠️ twist: your flashlight died!', 2); }
     else if (k < 0.42) { S.fz = 1.22; S.fzT = 8; toast('⚠️ twist: frenzy! they are faster for 8 seconds', 2.2); for (const m of S.mons) if (Math.hypot(S.x - m.x, S.z - m.z) < 60) m.state = 'chase'; medGrowl(0.5, S.lvl, true); }
@@ -15389,16 +15412,16 @@ function medScream() { medGrowl(0.9, ME.S ? ME.S.lvl : 1, true); medGrowl(0.7, 1
 // ---------- jumpscare when caught ----------
 { const _me = meEnd; meEnd = function (win, why) { const S = ME.S;
   if (!win && S && !S.scareDone && why && !/^time/.test(why)) { let best = null, bd = 1e9; for (const m of S.mons) { const d = Math.hypot(S.x - m.x, S.z - m.z); if (d < bd) { bd = d; best = m; } }
-    if (best) { S.over = true; best.g.rotation.y = Math.atan2(S.x - best.x, S.z - best.z); best.g.updateMatrixWorld(true); let hy = 1.8 * best.g.scale.y; best.g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && hy === 1.8 * best.g.scale.y) { const v = new THREE.Vector3(); o.getWorldPosition(v); hy = v.y; } }); S.scare = { t: 1.15, why, m: best, hy }; medScream(); medFlash(true); try { document.exitPointerLock(); } catch (e) { }
-      const rl = new THREE.PointLight(0xff2a2a, 12, 6, 1.5); ME.sc.add(rl); S.scare.light = rl; if (GAME) GAME.shake = 1; return; } }
+    if (best) { S.over = true; best.g.rotation.y = Math.atan2(S.x - best.x, S.z - best.z); best.g.updateMatrixWorld(true); let hy = 1.8 * best.g.scale.y; best.g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && hy === 1.8 * best.g.scale.y) { const v = new THREE.Vector3(); o.getWorldPosition(v); hy = v.y; } }); S.scare = { t: 0.8, why, m: best, hy }; medScream(); medFlash(true); try { document.exitPointerLock(); } catch (e) { }
+      const rl = new THREE.PointLight(0xff6a4a, 8, 6, 1.5); ME.sc.add(rl); S.scare.light = rl; if (GAME) GAME.shake = 1; return; } }
   medDroneStop(); return _me.apply(this, arguments); }; }
 // ---------- first-person draw ----------
 meDraw = function () {
   const S = ME.S; if (!S || !ME.r) return; const w = ME.cv.clientWidth, h = ME.cv.clientHeight; if (ME.w !== w || ME.h !== h) { ME.w = w; ME.h = h; ME.r.setSize(w, h, false); ME.cam.aspect = w / h; ME.cam.updateProjectionMatrix(); }
   const cam = ME.cam, T = performance.now() / 1000, dtf = Math.min(0.05, T - (MED.lt || T)); MED.lt = T;
-  if (S.scare) { const sc = S.scare, m = sc.m, a = m.g.rotation.y, fx = Math.sin(a), fz = Math.cos(a), sh = 0.06 * Math.min(1, sc.t * 2);
+  if (S.scare) { const sc = S.scare, m = sc.m, a = m.g.rotation.y, fx = Math.sin(a), fz = Math.cos(a), sh = 0.025 * Math.min(1, sc.t * 2);
     cam.position.set(m.x + fx * 0.85 + (Math.random() - 0.5) * sh, sc.hy + (Math.random() - 0.5) * sh, m.z + fz * 0.85 + (Math.random() - 0.5) * sh); cam.lookAt(m.x, sc.hy - 0.05, m.z); cam.fov = 62; cam.updateProjectionMatrix();
-    sc.light.position.set(m.x + fx * 0.7, sc.hy + 0.3, m.z + fz * 0.7); if (ME.vm) ME.vm.visible = false; $('meVig').style.boxShadow = 'inset 0 0 220px 90px rgba(200,0,0,' + (0.5 + Math.random() * 0.4).toFixed(2) + ')';
+    sc.light.position.set(m.x + fx * 0.7, sc.hy + 0.3, m.z + fz * 0.7); if (ME.vm) ME.vm.visible = false; $('meVig').style.boxShadow = 'inset 0 0 180px 60px rgba(200,0,0,0.35)';
     ME.r.render(ME.sc, cam); sc.t -= dtf; if (sc.t <= 0) { ME.sc.remove(sc.light); S.scare = null; S.scareDone = true; if (ME.vm) ME.vm.visible = true; S.over = false; meEnd(false, sc.why); } return; }
   const sl = S.slideT > 0, eye = sl ? 0.8 : 1.62, moving = Math.hypot(S.vx, S.vz), bob = S.y > 0.01 || sl ? 0 : Math.sin(S.walk * 2) * 0.05 * Math.min(1, moving / 8);
   cam.position.set(S.x, S.y + eye + bob, S.z); cam.rotation.set(ME.pitch, ME.yaw, sl ? 0.08 : Math.sin(S.walk) * 0.006 * Math.min(1, moving / 8), 'YXZ');
