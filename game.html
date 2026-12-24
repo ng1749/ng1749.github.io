@@ -13916,9 +13916,9 @@ setTimeout(() => { for (const c of CARS) if (!c.det && c.mesh) try { const m = n
   pedMat.vertexColors = true; pedMat.needsUpdate = true;
 }
 // ================= Faces for every full body person (you, friends, cops, crowds): eyes, brows, nose, ears, mouth =================
-const FACEM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 });
+const FACEM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, envMapIntensity: 0.25 });
 const FACEG = (() => { const w = [], sh = (g, hex) => w.push(tint(g, hex));
-  for (const s of [-1, 1]) sh(new THREE.SphereGeometry(0.0105, 12, 10).scale(1, 1.15, 0.5).translate(s * 0.042, 1.684, 0.11), 0x0d0a08); // simple dot eyes
+  for (const s of [-1, 1]) { sh(new THREE.SphereGeometry(0.0165, 24, 16).scale(1, 1, 0.32).translate(s * 0.045, 1.68, 0.1165), 0x050505); sh(new THREE.SphereGeometry(0.0042, 10, 8).scale(1, 1, 0.4).translate(s * 0.045 + 0.006, 1.6865, 0.1222), 0xffffff); } // cute round black eyes with a little shine
   sh(boxGeo(-0.022, -0.0035, -0.004, 0.022, 0.0035, 0.004).translate(0, 1.618, 0.112), 0x8a4a3a);
   return mergeGeos(w); })();
 const FACEB = (() => { const w = []; for (const s of [-1, 1]) { const b = boxGeo(-0.024, -0.005, -0.007, 0.024, 0.006, 0.007); b.rotateZ(-s * 0.12); b.translate(s * 0.043, 1.711, 0.11); w.push(b); } return mergeGeos(w); })();
