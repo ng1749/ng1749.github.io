@@ -14959,7 +14959,7 @@ function meStart(lvl) {
   ME.flick = []; ME.yaw = 0; ME.pitch = -0.12; ME.pop.hidden = true; if (ME.sc) ME.sc.traverse(o => { if (o.geometry) o.geometry.dispose(); }); meWorld();
   toast('level ' + ME.S.lvl + ': ' + ME_LV[ME.S.lvl - 1].name.toLowerCase() + '. reach the portal!', 3);
 }
-function meSlide() { const S = ME.S; if (!S || S.over || S.slide <= 0) return; S.slide = 0; S.slideT = 1.8; try { sfxNoise(0.9, 300, 'bandpass', 0.4, 3000); sfxTone(180, 0.6, 'sawtooth', 0.1, 600); } catch (e) { } toast('mega slide! that was your only one this level', 2); }
+function meSlide() { const S = ME.S; if (!S || S.over || S.slide <= 0) return; S.slide = 0; S.slideT = 1.1; try { sfxNoise(0.9, 300, 'bandpass', 0.4, 3000); sfxTone(180, 0.6, 'sawtooth', 0.1, 600); } catch (e) { } toast('mega slide! that was your only one this level', 2); }
 function meJump() { const S = ME.S; if (!S || S.over || S.y > 0.01) return; S.vy = 6.5; }
 function meStep(dt) {
   const S = ME.S; if (!S || S.over) return; S.t -= dt; const K = ME.keys, fx = -Math.sin(ME.yaw), fz = -Math.cos(ME.yaw), rx = -fz, rz = fx;
@@ -14967,7 +14967,7 @@ function meStep(dt) {
   const sprint = (K.ShiftLeft || K.ShiftRight) && S.stam > 0.05 && (mx || mr); S.stam = clamp(S.stam + (sprint ? -0.14 : 0.16) * dt, 0, 1); let sp = sprint ? 13 : 9.5;
   let slow = false; for (const l of S.lava) if (l.slow && S.y < 0.2 && Math.hypot(S.x - l.x, S.z - l.z) < l.r) slow = true; if (slow) sp *= 0.6;
   let wx = (fx * mx + rx * mr) / ml * sp, wz = (fz * mx + rz * mr) / ml * sp;
-  if (S.slideT > 0) { S.slideT -= dt; const k = Math.max(0, S.slideT / 1.8), v = 18 + 46 * k; wx = fx * v; wz = fz * v; }
+  if (S.slideT > 0) { S.slideT -= dt; const k = Math.max(0, S.slideT / 1.1), v = 12 + 17 * k; wx = fx * v; wz = fz * v; }
   S.vx = damp(S.vx, wx, S.y > 0.01 ? 2 : 12, dt); S.vz = damp(S.vz, wz, S.y > 0.01 ? 2 : 12, dt); let [nx, nz] = mePush(S.x + S.vx * dt, S.z + S.vz * dt, 0.4);
   S.x = clamp(nx, -170, 170); S.z = clamp(nz, -360, 10); S.vy -= 18 * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0) S.vy = 0;
   for (const l of S.lava) if (!l.slow && S.y < 0.2 && Math.hypot(S.x - l.x, S.z - l.z) < l.r) { if (S.hurt <= 0) { S.t -= 8; toast('lava! -8 seconds', 1.5); try { sfxNoise(0.4, 900, 'lowpass', 0.3, 200); } catch (e) { } } S.hurt = 1; } S.hurt -= dt;
@@ -14977,7 +14977,7 @@ function meStep(dt) {
   let near = 1e9; for (const m of S.mons) { const dx = S.x - m.x, dz = S.z - m.z, d = Math.hypot(dx, dz); near = Math.min(near, d); m.t += dt;
     if (m.state === 'roam' && d < m.sight) { m.state = 'chase'; if (d < 45) try { sfxTone(S.lvl === 4 ? 300 : 70 + Math.random() * 40, 0.6, 'sawtooth', 0.12, S.lvl === 4 ? 120 : 40); } catch (e) { } }
     if (m.state === 'chase' && d > m.sight * 1.8) m.state = 'roam';
-    let vx, vz; if (m.state === 'chase') { const s = Math.min(8.6, m.sp * (1 + Math.min(0.1, (300 - S.t) / 2000))); vx = dx / d * s; vz = dz / d * s; } else { const a = m.t * 0.3 + m.gr; vx = Math.sin(a) * 1.4; vz = Math.cos(a) * 1.4; }
+    let vx, vz; if (m.state === 'chase') { const s = Math.min(8.6 * (S.fz || 1), m.sp * (S.fz || 1) * (1 + Math.min(0.1, (300 - S.t) / 2000))); vx = dx / d * s; vz = dz / d * s; } else { const a = m.t * 0.3 + m.gr; vx = Math.sin(a) * 1.4; vz = Math.cos(a) * 1.4; }
     [m.x, m.z] = mePush(m.x + vx * dt, m.z + vz * dt, m.rad);
     const run = m.state === 'chase'; m.g.position.set(m.x, Math.abs(Math.sin(m.t * (run ? 9 : 3))) * (S.lvl === 4 ? 0.05 : 0.15), m.z); m.g.rotation.y = Math.atan2(vx, vz); m.g.rotation.z = Math.sin(m.t * (S.lvl === 4 ? 13 : 7)) * (S.lvl === 4 ? 0.04 : 0.06);
     if (d < m.rad + 0.55 && S.y < 1.4) { meEnd(false, ['a monster caught you', 'the crowd caught you', 'the pizzas got you', 'an animatronic grabbed you'][S.lvl - 1]); return; } }
@@ -15010,22 +15010,25 @@ function meLoop(now) { if (!ME.open) return; ME.raf = requestAnimationFrame(meLo
 function meOpen() { meUI(); if (!ME.r) { toast('this machine needs webgl'); return; } ME.open = true; ME.el.hidden = false; GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } for (const k in keys) keys[k] = false; ME.keys = {}; meStart(1); ME.last = performance.now(); cancelAnimationFrame(ME.raf); ME.raf = requestAnimationFrame(meLoop);
   toast('reach the portal in 5 minutes. click to aim with the mouse', 3); }
 function meClose() { if (!ME.open) return; ME.open = false; try { document.exitPointerLock(); } catch (e) { } ME.el.hidden = true; cancelAnimationFrame(ME.raf); GAME.modal = false; resume(); }
-// ---------- the machine: free-standing in the middle of the Mega Arcade, screen facing the doors ----------
+// ---------- the machine: a full-size cabinet of its own on the north wall of the Mega Arcade, screen facing the room ----------
 function meCabBuild() {
-  if (ME.cab) return; ME.cab = true; const F = 0.12, x0 = 276.5, x1 = 279.5, z0 = -234.5, z1 = -227.5, cz = (z0 + z1) / 2;
+  if (ME.cab) return; ME.cab = true; const F = 0.12, x0 = 255.4, x1 = 268.0, z0 = -263.9, z1 = -256.4, cx = (x0 + x1) / 2;
   const cab = new THREE.MeshStandardMaterial({ color: 0x3b0a2a, roughness: 0.45, metalness: 0.2 }), side = new THREE.MeshStandardMaterial({ color: 0x1a0612, roughness: 0.5 });
-  wallBox(side, x0, F, z0, x1, 6.2, z0 + 0.5); wallBox(side, x0, F, z1 - 0.5, x1, 6.2, z1); wallBox(cab, x0 + 0.9, F, z0 + 0.5, x1, 6.2, z1 - 0.5);
-  bucket(cab, boxGeo(x0 - 0.3, 5.2, z0, x1, 6.2, z1)); bucket(NEON.purple, boxGeo(x0 - 0.32, 5.16, z0, x0 - 0.28, 5.22, z1)); bucket(NEON.pink, boxGeo(x0 - 0.32, 6.16, z0, x0 - 0.28, 6.22, z1));
-  addSign('MONSTER EDGE', '#c084fc', x0 - 0.33, 5.7, cz, 6.6, -Math.PI / 2);
-  wallBox(cab, x0 - 1.2, F, z0 + 0.7, x0 + 0.9, 1.15, z1 - 0.7); bucket(NEON.purple, boxGeo(x0 - 1.22, 1.08, z0 + 0.7, x0 - 1.18, 1.15, z1 - 0.7));
-  // a mini portal on top of the machine
-  { const fm = cm(0x140b24); for (const s of [-1, 1]) bucket(fm, boxGeo(x0 + 1.2, 6.2, cz + s * 0.9 - 0.2, x0 + 1.6, 8.0, cz + s * 0.9 + 0.2)); bucket(fm, boxGeo(x0 + 1.2, 7.8, cz - 1.1, x0 + 1.6, 8.1, cz + 1.1)); bucket(NEON.purple, boxGeo(x0 + 1.38, 6.2, cz - 0.7, x0 + 1.42, 7.8, cz + 0.7)); }
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288; const g = cv.getContext('2d'); g.fillStyle = '#1a0612'; g.fillRect(0, 0, 512, 288); g.fillStyle = '#ff5a1f'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(60 + i * 80, 250, 30, 8, 0, 0, 7); g.fill(); }
-  g.fillStyle = '#140b24'; g.fillRect(370, 70, 22, 170); g.fillRect(450, 70, 22, 170); g.fillRect(370, 60, 102, 22); g.fillStyle = '#a855f7'; g.fillRect(392, 82, 58, 158);
-  g.fillStyle = '#111'; for (const [x, s] of [[120, 1.2], [200, 0.9], [260, 1.4]]) { g.beginPath(); g.ellipse(x, 220 - 40 * s, 16 * s, 40 * s, 0, 0, 7); g.fill(); g.beginPath(); g.arc(x, 165 - 40 * (s - 1), 14 * s, 0, 7); g.fill(); g.fillStyle = '#ff2222'; g.fillRect(x - 6 * s, 162 - 40 * (s - 1), 4, 3); g.fillRect(x + 3 * s, 162 - 40 * (s - 1), 4, 3); g.fillStyle = '#111'; }
-  g.fillStyle = '#e9d5ff'; g.font = '900 40px sans-serif'; g.textAlign = 'center'; g.fillText('MONSTER EDGE', 256, 46);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const scr = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.15), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(x0 + 0.88, 3.0, cz); scr.rotation.y = -Math.PI / 2; scene.add(scr);
-  INTER.push({ x: x0 - 2.2, y: 0, z: cz, r: 2.6, label: 'Play MONSTER EDGE on the machine ($5)', fn: () => { if (payFor(5, 'Monster Edge')) meOpen(); } });
+  wallBox(side, x0, F, z0, x0 + 0.6, 9.3, z1); wallBox(side, x1 - 0.6, F, z0, x1, 9.3, z1); wallBox(cab, x0 + 0.6, F, z0, x1 - 0.6, 9.3, z1 - 1.4);
+  bucket(cab, boxGeo(x0, 7.9, z0, x1, 9.3, z1 + 0.4)); bucket(NEON.purple, boxGeo(x0, 7.86, z1 + 0.38, x1, 7.92, z1 + 0.42)); bucket(NEON.pink, boxGeo(x0, 9.26, z1 + 0.38, x1, 9.32, z1 + 0.42));
+  for (const x of [x0, x1]) bucket(NEON.purple, boxGeo(x - 0.05, F, z1 - 0.02, x + 0.05, 9.3, z1 + 0.02));
+  addSign('MONSTER EDGE', '#c084fc', cx, 8.6, z1 + 0.43, 11, 0);
+  wallBox(cab, x0 + 0.8, F, z1 - 1.4, x1 - 0.8, 1.25, z1 + 1.6); bucket(NEON.purple, boxGeo(x0 + 0.8, 1.18, z1 + 1.58, x1 - 0.8, 1.25, z1 + 1.62));
+  // a portal frame standing on top of the cabinet
+  { const fm = cm(0x140b24); for (const s of [-1, 1]) bucket(fm, boxGeo(cx + s * 1.5 - 0.25, 9.3, z0 + 1, cx + s * 1.5 + 0.25, 12, z0 + 1.6)); bucket(fm, boxGeo(cx - 1.75, 11.6, z0 + 1, cx + 1.75, 11.95, z0 + 1.6)); bucket(NEON.purple, boxGeo(cx - 1.25, 9.3, z0 + 1.28, cx + 1.25, 11.6, z0 + 1.32)); }
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576; const g = cv.getContext('2d'); g.fillStyle = '#020005'; g.fillRect(0, 0, 1024, 576);
+  // the screen: a flashlight cone in the dark, glowing eyes and the portal far away
+  const gr = g.createRadialGradient(512, 360, 10, 512, 360, 330); gr.addColorStop(0, 'rgba(255,240,200,.55)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(512, 576); g.lineTo(220, 200); g.lineTo(804, 200); g.closePath(); g.fill();
+  g.fillStyle = '#140b24'; g.fillRect(740, 150, 30, 230); g.fillRect(850, 150, 30, 230); g.fillRect(740, 135, 140, 30); g.fillStyle = '#a855f7'; g.fillRect(770, 165, 80, 215);
+  for (const [x, y, s] of [[160, 250, 1.4], [330, 300, 1], [620, 240, 0.9], [930, 330, 1.2], [80, 420, 1.1]]) { g.fillStyle = '#ff1a1a'; g.shadowColor = '#ff0000'; g.shadowBlur = 18; g.beginPath(); g.ellipse(x - 12 * s, y, 7 * s, 4 * s, 0.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + 12 * s, y, 7 * s, 4 * s, -0.2, 0, 7); g.fill(); } g.shadowBlur = 0;
+  g.fillStyle = '#e9d5ff'; g.font = '900 84px sans-serif'; g.textAlign = 'center'; g.fillText('MONSTER EDGE', 512, 96); g.font = '700 30px sans-serif'; g.fillStyle = '#c4b5fd'; g.fillText('find the portal in the dark', 512, 545);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const scr = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.96), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(cx, 4.6, z1 - 1.38); scene.add(scr);
+  INTER.push({ x: cx, y: 0, z: z1 + 3, r: 3, label: 'Play MONSTER EDGE on the machine ($5)', fn: () => { if (payFor(5, 'Monster Edge')) meOpen(); } });
 }
 { const _bj = buildJobs; buildJobs = function () { _bj(); meCabBuild(); }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { ME, meOpen, meClose, meStart }); }, 1700);
@@ -15313,6 +15316,108 @@ function laughAt(kind, n) {
   if (!P.car && GAME.t > LAUGH.tease && P.spd < 3) { LAUGH.tease = GAME.t + 40 + Math.random() * 50; const p = PEDS.find(q => q.active && !q.soc && !q.fixed && q.state !== 'flee' && Math.hypot(q.x - P.x, q.z - P.z) < 6); if (p && Math.random() < 0.5) { p.sayCd = 0; say(p, Math.random() < 0.5 ? 'tease' : 'laugh', ''); } }
 } catch (e) { } }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { LAUGH, laughAt, PEDSx: () => PEDS }); }, 1500);
+// ================= Monster Edge: first person, almost pitch black, a flashlight in your hand (left click), scary sounds, jumpscares, random twists =================
+const MED = { on: true, drone: null };
+function medViewmodel() {
+  const cam = ME.cam; if (cam.userData.vm) return; cam.userData.vm = true;
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc68e63, roughness: 0.6, emissive: 0x1a0e08 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8, emissive: 0x05070a });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.8, roughness: 0.35 }), lensM = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  const vm = new THREE.Group(); cam.add(vm); ME.vm = vm;
+  const arm = (side) => { const g = new THREE.Group(); const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.42, 6, 14), sleeve); fore.rotation.x = Math.PI / 2; fore.position.z = 0.2; g.add(fore);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), skin); hand.scale.set(0.9, 0.8, 1.2); hand.position.z = -0.05; g.add(hand); for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.035, 4, 8), skin); f.position.set(-0.03 + i * 0.02, -0.025, -0.1); f.rotation.x = 1.2; g.add(f); }
+    g.position.set(side * 0.26, -0.26, -0.42); g.rotation.set(0.1, side * -0.12, side * 0.12); vm.add(g); return g; };
+  ME.armR = arm(1); ME.armL = arm(-1); ME.armL.position.set(-0.32, -0.36, -0.36);
+  // the flashlight in the right hand
+  const fl = new THREE.Group(); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.2, 20), metal); body.rotation.x = Math.PI / 2; fl.add(body);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.028, 0.06, 20), metal); head.rotation.x = Math.PI / 2; head.position.z = -0.12; fl.add(head);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.033, 20), lensM); lens.position.z = -0.151; lens.rotation.y = Math.PI; fl.add(lens); ME.lens = lens;
+  const btn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.02), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); btn.position.set(0, 0.026, 0.02); fl.add(btn);
+  fl.position.set(0, 0.03, -0.12); ME.armR.add(fl);
+  const spot = new THREE.SpotLight(0xfff1d6, 90, 48, 0.42, 0.5, 1.4); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0008; spot.position.set(0.22, -0.18, -0.6); cam.add(spot);
+  const tg = new THREE.Object3D(); tg.position.set(0.05, -0.05, -14); cam.add(tg); spot.target = tg; ME.spot = spot;
+  const fill = new THREE.PointLight(0xffe8c0, 0.9, 1.6, 2); fill.position.set(0, 0, -0.2); cam.add(fill); ME.fill = fill;
+  vm.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 5; } });
+}
+function medFlash(on) { const S = ME.S; MED.on = on; if (ME.spot) ME.spot.visible = on; if (ME.lens) ME.lens.material.color.set(on ? 0xfff6d8 : 0x333333); try { sfxTone(on ? 1800 : 1200, 0.03, 'square', 0.05); } catch (e) { } }
+// make every world dark
+{ const _mw = meWorld; meWorld = function () { _mw.apply(this, arguments); const sc = ME.sc, S = ME.S;
+  sc.background = new THREE.Color(0x000000); sc.fog = new THREE.FogExp2([0x050208, 0x030409, 0x0a0503, 0x040306][S.lvl - 1], 0.05);
+  sc.traverse(o => { if (o.isHemisphereLight) o.intensity = 0.05; else if (o.isDirectionalLight) { o.intensity = 0.03; o.castShadow = false; } else if (o.isPointLight && !(ME.portal && o.parent === ME.portal)) o.intensity *= 0.3; });
+  if (ME.sky) ME.sky.visible = false; if (ME.me) ME.me.visible = false;
+  if (ME.portal) ME.portal.traverse(o => { if (o.material) { o.material.fog = false; } });
+  for (const m of S.mons) m.g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial) o.material.fog = false; });
+  medViewmodel(); sc.add(ME.cam); medFlash(true); S.twT = 25 + Math.random() * 15; S.fz = 1; S.dark = 1; S.flOff = 0;
+}; }
+// left click = flashlight (the first click locks the mouse)
+setTimeout(() => { meUI(); if (!ME.cv) return; ME.cv.addEventListener('mousedown', e => { if (e.button !== 0 || !ME.S || ME.S.over || document.pointerLockElement !== ME.cv) return; if (ME.S.flOff > 0) { try { sfxTone(300, 0.05, 'square', 0.04); } catch (er) { } return; } medFlash(!MED.on); });
+  const tip = [...ME.el.querySelectorAll('div')].find(d => /MEGA SLIDE/.test(d.innerHTML)); if (tip) tip.innerHTML = 'WASD move · mouse look (click to lock) · <b>Left click = flashlight</b> · Shift sprint · Space jump · E = slide (once) · Esc exit'; }, 1500);
+// ---------- sounds ----------
+function medDroneStart() { if (MED.drone || !sfxOK()) return; try { const c = AUDIO.ctx, g = c.createGain(); g.gain.value = 0.0001; g.connect(sfxBus()); const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 38; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; o.connect(lp); lp.connect(g);
+  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency); const n = c.createBufferSource(); n.buffer = AUDIO.noise; n.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.6; const ng = c.createGain(); ng.gain.value = 0.35; n.connect(bp); bp.connect(ng); ng.connect(g);
+  o.start(); lfo.start(); n.start(); g.gain.exponentialRampToValueAtTime(0.07, c.currentTime + 2); MED.drone = { g, stop: () => { try { g.gain.setTargetAtTime(0.0001, c.currentTime, 0.2); setTimeout(() => { o.stop(); lfo.stop(); n.stop(); }, 900); } catch (e) { } } }; } catch (e) { } }
+function medDroneStop() { if (MED.drone) { MED.drone.stop(); MED.drone = null; } }
+function medGrowl(vol, lvl, screech) {
+  if (!sfxOK()) return; try { const c = AUDIO.ctx, t = c.currentTime, dst = sfxBus(), dur = screech ? 0.9 : 1.2 + Math.random() * 0.8;
+    const o = c.createOscillator(); o.type = 'sawtooth'; const f0 = screech ? (lvl === 4 ? 1400 : 900) : (lvl === 2 ? 110 : lvl === 4 ? 160 : 60 + Math.random() * 30); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * (screech ? 0.35 : 0.7), t + dur);
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = screech ? 30 : 9 + Math.random() * 7; lg.gain.value = f0 * 0.25; lfo.connect(lg); lg.connect(o.frequency);
+    const ws = c.createWaveShaper(), cu = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cu[i] = Math.tanh(x * 4); } ws.curve = cu;
+    const lp = c.createBiquadFilter(); lp.type = screech ? 'bandpass' : 'lowpass'; lp.frequency.value = screech ? 1800 : 700; lp.Q.value = screech ? 2 : 1;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (screech ? 0.02 : 0.25)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(ws); ws.connect(lp); lp.connect(g); g.connect(dst); o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    const n = c.createBufferSource(); n.buffer = AUDIO.noise; const nb = c.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = screech ? 2500 : 500; const ng = c.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(vol * 0.7, t + 0.1); ng.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.9); n.connect(nb); nb.connect(ng); ng.connect(dst); n.start(t, Math.random()); n.stop(t + dur);
+  } catch (e) { } }
+function medScream() { medGrowl(0.9, ME.S ? ME.S.lvl : 1, true); medGrowl(0.7, 1, false); try { sfxNoise(1.0, 3000, 'highpass', 0.6, 800); } catch (e) { } }
+// ---------- step: growls, screeches, twists ----------
+{ const _ms = meStep; meStep = function (dt) { const S = ME.S; if (!S || S.over) return; _ms.apply(this, arguments); if (!ME.S || ME.S !== S || S.over) return;
+  for (const m of S.mons) { const d = Math.hypot(S.x - m.x, S.z - m.z);
+    if (m.state === 'chase' && m.ps !== 'chase' && d < 40) medGrowl(0.35 * (1 - d / 45), S.lvl, true);
+    m.ps = m.state; m.gT = (m.gT || Math.random() * 3) - dt;
+    if (m.gT <= 0) { m.gT = m.state === 'chase' ? 1.6 + Math.random() * 2.2 : 5 + Math.random() * 6; if (d < 34) medGrowl(0.4 * Math.pow(1 - d / 34, 1.5) + 0.02, S.lvl, false); } }
+  // twists
+  if (S.flOff > 0) { S.flOff -= dt; if (S.flOff <= 0) { medFlash(true); toast('your flashlight came back on', 1.5); } else if (ME.spot) ME.spot.visible = Math.random() < 0.06; }
+  if (S.fzT > 0) { S.fzT -= dt; if (S.fzT <= 0) { S.fz = 1; toast('the monsters calmed down', 1.5); } }
+  if (S.dkT > 0) { S.dkT -= dt; ME.sc.fog.density = 0.05 + 0.04 * Math.min(1, S.dkT); }
+  S.twT -= dt; if (S.twT <= 0) { S.twT = 22 + Math.random() * 22; const k = Math.random();
+    if (k < 0.22) { S.flOff = 4; medFlash(false); toast('⚠️ twist: your flashlight died!', 2); }
+    else if (k < 0.42) { S.fz = 1.22; S.fzT = 8; toast('⚠️ twist: frenzy! they are faster for 8 seconds', 2.2); for (const m of S.mons) if (Math.hypot(S.x - m.x, S.z - m.z) < 60) m.state = 'chase'; medGrowl(0.5, S.lvl, true); }
+    else if (k < 0.58) { S.dkT = 8; toast('⚠️ twist: the darkness is getting thicker', 2); }
+    else if (k < 0.74) { const m = S.mons.filter(q => q.state !== 'chase').sort(() => Math.random() - 0.5)[0]; if (m) { const bx = Math.sin(ME.yaw) * 16, bz = Math.cos(ME.yaw) * 16; m.x = S.x + bx; m.z = S.z + bz; m.state = 'chase'; toast('⚠️ twist: something is right behind you…', 2.2); medGrowl(0.6, S.lvl, false); } }
+    else if (k < 0.86) { S.t += 20; toast('✨ twist: +20 seconds', 1.8); try { sfxTone(880, 0.2, 'triangle', 0.12, 1320); } catch (e) { } }
+    else if (k < 0.94 && !S.slide) { S.slide = 1; toast('✨ twist: your slide recharged!', 1.8); }
+    else { const a = Math.random() * 6.28, r2 = 60 + Math.random() * 40; S.px = clamp(S.x + Math.sin(a) * r2, -160, 160); S.pz = clamp(S.z + Math.cos(a) * r2, -350, 0); if (ME.portal) { ME.portal.position.set(S.px, 0, S.pz); ME.portal.rotation.y = Math.atan2(S.x - S.px, S.z - S.pz); } toast('⚠️ twist: the portal moved!', 2); }
+  }
+}; }
+// ---------- jumpscare when caught ----------
+{ const _me = meEnd; meEnd = function (win, why) { const S = ME.S;
+  if (!win && S && !S.scareDone && why && !/^time/.test(why)) { let best = null, bd = 1e9; for (const m of S.mons) { const d = Math.hypot(S.x - m.x, S.z - m.z); if (d < bd) { bd = d; best = m; } }
+    if (best) { S.over = true; best.g.rotation.y = Math.atan2(S.x - best.x, S.z - best.z); best.g.updateMatrixWorld(true); let hy = 1.8 * best.g.scale.y; best.g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && hy === 1.8 * best.g.scale.y) { const v = new THREE.Vector3(); o.getWorldPosition(v); hy = v.y; } }); S.scare = { t: 1.15, why, m: best, hy }; medScream(); medFlash(true); try { document.exitPointerLock(); } catch (e) { }
+      const rl = new THREE.PointLight(0xff2a2a, 12, 6, 1.5); ME.sc.add(rl); S.scare.light = rl; if (GAME) GAME.shake = 1; return; } }
+  medDroneStop(); return _me.apply(this, arguments); }; }
+// ---------- first-person draw ----------
+meDraw = function () {
+  const S = ME.S; if (!S || !ME.r) return; const w = ME.cv.clientWidth, h = ME.cv.clientHeight; if (ME.w !== w || ME.h !== h) { ME.w = w; ME.h = h; ME.r.setSize(w, h, false); ME.cam.aspect = w / h; ME.cam.updateProjectionMatrix(); }
+  const cam = ME.cam, T = performance.now() / 1000, dtf = Math.min(0.05, T - (MED.lt || T)); MED.lt = T;
+  if (S.scare) { const sc = S.scare, m = sc.m, a = m.g.rotation.y, fx = Math.sin(a), fz = Math.cos(a), sh = 0.06 * Math.min(1, sc.t * 2);
+    cam.position.set(m.x + fx * 0.85 + (Math.random() - 0.5) * sh, sc.hy + (Math.random() - 0.5) * sh, m.z + fz * 0.85 + (Math.random() - 0.5) * sh); cam.lookAt(m.x, sc.hy - 0.05, m.z); cam.fov = 62; cam.updateProjectionMatrix();
+    sc.light.position.set(m.x + fx * 0.7, sc.hy + 0.3, m.z + fz * 0.7); if (ME.vm) ME.vm.visible = false; $('meVig').style.boxShadow = 'inset 0 0 220px 90px rgba(200,0,0,' + (0.5 + Math.random() * 0.4).toFixed(2) + ')';
+    ME.r.render(ME.sc, cam); sc.t -= dtf; if (sc.t <= 0) { ME.sc.remove(sc.light); S.scare = null; S.scareDone = true; if (ME.vm) ME.vm.visible = true; S.over = false; meEnd(false, sc.why); } return; }
+  const sl = S.slideT > 0, eye = sl ? 0.8 : 1.62, moving = Math.hypot(S.vx, S.vz), bob = S.y > 0.01 || sl ? 0 : Math.sin(S.walk * 2) * 0.05 * Math.min(1, moving / 8);
+  cam.position.set(S.x, S.y + eye + bob, S.z); cam.rotation.set(ME.pitch, ME.yaw, sl ? 0.08 : Math.sin(S.walk) * 0.006 * Math.min(1, moving / 8), 'YXZ');
+  cam.fov = damp(cam.fov, sl ? 92 : 74, 6, 1 / 60); cam.updateProjectionMatrix();
+  if (ME.vm) { ME.vm.position.set(Math.sin(S.walk) * 0.012 * Math.min(1, moving / 8), bob * 0.4 - (sl ? 0.08 : 0), 0); ME.vm.rotation.x = sl ? -0.25 : 0; }
+  const g = ME.sw.g; g.fillStyle = 'rgba(40,0,80,.35)'; g.fillRect(0, 0, 128, 192); for (let i = 0; i < 40; i++) { const a = T * 1.5 + i * 0.6, rr = (i * 7 + T * 30) % 70; g.fillStyle = i % 3 ? 'rgba(168,85,247,.5)' : 'rgba(232,180,255,.6)'; g.beginPath(); g.arc(64 + Math.cos(a) * rr * 0.8, 96 + Math.sin(a) * rr * 1.2, 3 + (i % 4), 0, 7); g.fill(); } ME.sw.t.needsUpdate = true;
+  ME.embers.position.set(S.x, 0, S.z); ME.embers.rotation.y = T * 0.02;
+  if (MED.on && ME.spot && !(S.flOff > 0)) ME.spot.intensity = 90 * (0.94 + Math.random() * 0.06);
+  ME.r.render(ME.sc, cam);
+  const mm = Math.floor(S.t / 60), ss = Math.floor(S.t % 60); $('meTime').textContent = 'LV ' + S.lvl + '/4 · ⏱ ' + mm + ':' + String(ss).padStart(2, '0'); $('meTime').style.color = S.t < 60 ? '#f87171' : '#fff';
+  const pd = Math.hypot(S.px - S.x, S.pz - S.z); $('meDist').textContent = '🌀 portal ' + Math.round(pd) + 'm'; $('meSlide').textContent = S.slide ? '⚡ slide ready (E)' : (S.slideT > 0 ? '⚡ SLIDING!' : '⚡ slide used'); $('meNear').textContent = (MED.on && !(S.flOff > 0) ? '🔦 on' : '🔦 off') + (S.near < 25 ? ' · ⚠️ ' + Math.round(S.near) + 'm' : '');
+  const ang = Math.atan2(S.px - S.x, S.pz - S.z) - Math.atan2(-Math.sin(ME.yaw), -Math.cos(ME.yaw)); $('meArrow').style.transform = 'rotate(' + (-ang) + 'rad)';
+  $('meVig').style.boxShadow = 'inset 0 0 160px 40px rgba(220,0,0,' + (S.near < 20 ? (1 - S.near / 20) * 0.6 : 0).toFixed(2) + ')';
+};
+{ const _mo = meOpen; meOpen = function () { _mo.apply(this, arguments); medDroneStart(); }; }
+{ const _mc = meClose; meClose = function () { medDroneStop(); _mc.apply(this, arguments); }; }
+{ const _st = meStart; meStart = function () { _st.apply(this, arguments); if (ME.open) medDroneStart(); }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { meDrawX: () => meDraw(), meStepX: dt => meStep(dt) }); }, 1500);
 }
 </script>
 </body></html>
