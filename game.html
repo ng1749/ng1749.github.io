@@ -4723,22 +4723,29 @@ function resetFun() {
 }
 
 // ---------- blood hit effects (toggle in Settings) ----------
-const BLOOD = { p: [], d: [], m: [], pi: 0, di: 0, mi: 0, im: null, dm: null, mm: null, NP: 140, ND: 70, NM: 24 };
+const BLOOD = { p: [], d: [], m: [], pi: 0, di: 0, mi: 0, im: null, dm: null, mm: null, NP: 220, ND: 110, NM: 30 };
 function bloodSplatTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#fff';
-  const blob = (x, y, r) => { g.beginPath(); for (let a = 0; a <= 24; a++) { const t = a / 24 * Math.PI * 2, rr2 = r * (0.82 + Math.random() * 0.3); g.lineTo(x + Math.cos(t) * rr2, y + Math.sin(t) * rr2); } g.fill(); };
-  blob(64, 64, 30); for (let i = 0; i < 7; i++) blob(64 + rr(-26, 26), 64 + rr(-26, 26), rr(10, 18));
-  for (let i = 0; i < 16; i++) { const a = Math.random() * Math.PI * 2, d = rr(38, 58); blob(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, rr(1.5, 5)); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  // a realistic splat: wet glossy core, darker thick rim, satellite drops and streaks thrown to one side (+x = travel direction)
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), C = N / 2;
+  const blob = (x, y, r, col, ex) => { g.fillStyle = col; g.beginPath(); for (let a = 0; a <= 40; a++) { const t = a / 40 * Math.PI * 2, k = r * (0.84 + 0.22 * Math.sin(t * 5 + r) * Math.random() + 0.08 * Math.random()); g.lineTo(x + Math.cos(t) * k * (ex || 1), y + Math.sin(t) * k); } g.fill(); };
+  // rim (dark) then the core (lighter, so the instance colour reads wet in the middle)
+  blob(C, C, 60, '#5a5a5a'); for (let i = 0; i < 9; i++) blob(C + rr(-44, 44), C + rr(-40, 40), rr(18, 32), '#5a5a5a');
+  blob(C, C, 52, '#c8c8c8'); for (let i = 0; i < 7; i++) blob(C + rr(-36, 36), C + rr(-32, 32), rr(14, 26), '#c8c8c8');
+  // drips that ran out of the pool
+  for (let i = 0; i < 6; i++) { const a = rr(-0.6, 0.6), L = rr(30, 70); g.strokeStyle = '#8a8a8a'; g.lineCap = 'round'; g.lineWidth = rr(4, 9); g.beginPath(); g.moveTo(C + Math.cos(a) * 50, C + Math.sin(a) * 50); g.lineTo(C + Math.cos(a) * (50 + L), C + Math.sin(a) * (50 + L)); g.stroke(); blob(C + Math.cos(a) * (52 + L), C + Math.sin(a) * (52 + L), g.lineWidth * 0.75, '#8a8a8a'); }
+  // satellite spatter, mostly thrown forward, stretched like real impact drops
+  for (let i = 0; i < 46; i++) { const a = rr(-1.1, 1.1) + (Math.random() < 0.25 ? Math.PI : 0), d = rr(62, 122); blob(C + Math.cos(a) * d, C + Math.sin(a) * d, rr(1.2, 5.5), '#7a7a7a', 1 + d / 90); }
+  // glossy highlight specks in the wet core
+  g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 18; i++) blob(C + rr(-30, 30), C + rr(-30, 30), rr(2, 6), 'rgba(40,40,40,0.6)');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function initBlood() {
   // droplets: little stretched beads that streak along their velocity
-  const dropG = new THREE.SphereGeometry(0.03, 6, 5);
-  BLOOD.im = new THREE.InstancedMesh(dropG, new THREE.MeshStandardMaterial({ color: 0x6e0606, roughness: 0.12, metalness: 0.05 }), BLOOD.NP);
+  const dropG = new THREE.SphereGeometry(0.014, 12, 9);
+  BLOOD.im = new THREE.InstancedMesh(dropG, new THREE.MeshPhysicalMaterial({ color: 0x3a0101, roughness: 0.15, clearcoat: 0.6, clearcoatRoughness: 0.1 }), BLOOD.NP);
   // splats on the ground: irregular shape, wet and shiny, then they dry darker and fade
   const dg = new THREE.PlaneGeometry(1, 1); dg.rotateX(-Math.PI / 2);
-  BLOOD.dm = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ map: bloodSplatTex(), color: 0xffffff, transparent: true, alphaTest: 0.35, depthWrite: false, roughness: 0.32, polygonOffset: true, polygonOffsetFactor: -4 }), BLOOD.ND);
+  BLOOD.dm = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ map: bloodSplatTex(), color: 0xffffff, transparent: true, alphaTest: 0.2, depthWrite: false, roughness: 0.3, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -4 }), BLOOD.ND);
   BLOOD.dm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BLOOD.ND * 3), 3);
   // a short soft mist puff at the hit point
   BLOOD.mm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7a0a0a, transparent: true, opacity: 0.32, depthWrite: false }), BLOOD.NM);
@@ -4748,25 +4755,28 @@ function initBlood() {
 }
 const _zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
 const _bUp = new THREE.Vector3(0, 1, 0), _bDir = new THREE.Vector3(), _bCol = new THREE.Color();
-function bloodSplat(x, y, z, s) {
-  const d = BLOOD.d[BLOOD.di++ % BLOOD.ND]; Object.assign(d, { t: 40, x, y: y + 0.015 + (BLOOD.di % 7) * 0.0015, z, s, grow: 0, rot: Math.random() * Math.PI * 2, sx: rr(0.8, 1.25) });
+function bloodSplat(x, y, z, s, dir, pool) {
+  // dir: travel direction (radians) so the spatter streaks the way the blood flew; pool: slow-spreading puddle
+  const d = BLOOD.d[BLOOD.di++ % BLOOD.ND]; Object.assign(d, { t: pool ? 60 : 40, x, y: y + 0.015 + (BLOOD.di % 7) * 0.0015, z, s, grow: 0, gs: pool ? 0.12 : 3, rot: dir === undefined ? Math.random() * Math.PI * 2 : -dir, sx: dir === undefined ? rr(0.85, 1.2) : rr(1.2, 1.7), tone: rr(0.8, 1.15) });
 }
 function bloodFX(x, y, z, dx, dz, n, small) {
   if (SET.blood === false || !BLOOD.im) return;
   const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const gy = groundAt(x, z, y, 3);
-  for (let k = 0; k < n + 3; k++) { const q = BLOOD.p[BLOOD.pi++ % BLOOD.NP], sp = rr(1.2, 4.2); Object.assign(q, { t: rr(0.7, 1.2), x: x + rr(-0.05, 0.05), y: y + rr(-0.05, 0.05), z: z + rr(-0.05, 0.05), vx: dx * sp + rr(-0.9, 0.9), vy: rr(0.3, 2.6), vz: dz * sp + rr(-0.9, 0.9), s: rr(0.5, 1.3), gy }); }
+  for (let k = 0; k < Math.round(n * 1.6) + 4; k++) { const q = BLOOD.p[BLOOD.pi++ % BLOOD.NP], sp = rr(1.2, 5); Object.assign(q, { t: rr(0.7, 1.2), x: x + rr(-0.05, 0.05), y: y + rr(-0.05, 0.05), z: z + rr(-0.05, 0.05), vx: dx * sp + rr(-0.9, 0.9), vy: rr(0.3, 2.6), vz: dz * sp + rr(-0.9, 0.9), s: rr(0.5, 1.3), gy }); }
   for (let k = 0; k < (small ? 1 : 2); k++) { const m = BLOOD.m[BLOOD.mi++ % BLOOD.NM]; Object.assign(m, { t: 0.35, T: 0.35, x: x + dx * 0.15 * k, y, z: z + dz * 0.15 * k, vx: dx * 0.8, vz: dz * 0.8 }); }
-  if (!small) { const g = groundAt(x + dx * 0.8, z + dz * 0.8, y, 2.5); bloodSplat(x + dx * 0.8, g, z + dz * 0.8, rr(0.7, 1.2)); }
+  if (!small) { const g = groundAt(x + dx * 0.8, z + dz * 0.8, y, 2.5); bloodSplat(x + dx * 0.8, g, z + dz * 0.8, rr(0.7, 1.2), Math.atan2(dz, dx)); }
+  // a heavy hit leaves a small pool that spreads slowly where they went down
+  if (!small && n >= 8) { const g = groundAt(x, z, y, 3); bloodSplat(x + rr(-0.2, 0.2), g, z + rr(-0.2, 0.2), rr(0.75, 1.05), undefined, true); }
 }
 function updateBlood(dt) {
   if (!BLOOD.im) return;
   BLOOD.p.forEach((q, i) => {
     if (q.t <= 0) return; q.t -= dt; q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
-    if (q.y <= q.gy + 0.01 && q.vy < 0) { q.t = 0; if (Math.random() < 0.55) bloodSplat(q.x, q.gy, q.z, rr(0.08, 0.2) * q.s); }
+    if (q.y <= q.gy + 0.01 && q.vy < 0) { q.t = 0; if (Math.random() < 0.7) bloodSplat(q.x, q.gy, q.z, rr(0.08, 0.22) * q.s, Math.atan2(q.vz, q.vx)); }
     if (q.t <= 0) { BLOOD.im.setMatrixAt(i, _zeroM); return; }
     const v = Math.hypot(q.vx, q.vy, q.vz) || 1; _bDir.set(q.vx / v, q.vy / v, q.vz / v); _sq.setFromUnitVectors(_bUp, _bDir);
-    _sv.set(q.x, q.y, q.z); _ss.set(q.s * 0.8, q.s * (1 + Math.min(2.2, v * 0.35)), q.s * 0.8); _sm.compose(_sv, _sq, _ss); BLOOD.im.setMatrixAt(i, _sm);
+    _sv.set(q.x, q.y, q.z); _ss.set(q.s * 0.8, q.s * (1 + Math.min(1.6, v * 0.25)), q.s * 0.8); _sm.compose(_sv, _sq, _ss); BLOOD.im.setMatrixAt(i, _sm);
   });
   BLOOD.m.forEach((m, i) => {
     if (m.t <= 0) return; m.t -= dt; m.x += m.vx * dt; m.z += m.vz * dt; m.y += 0.15 * dt;
@@ -4774,10 +4784,10 @@ function updateBlood(dt) {
     const k = 1 - m.t / m.T; _sv.set(m.x, m.y, m.z); _sq.identity(); _ss.setScalar((0.5 + k * 1.6) * (1 - k * 0.6)); _sm.compose(_sv, _sq, _ss); BLOOD.mm.setMatrixAt(i, _sm);
   });
   BLOOD.d.forEach((d, i) => {
-    if (d.t <= 0) return; d.t -= dt; d.grow = Math.min(1, d.grow + dt * 3);
-    const g = 1 - Math.pow(1 - d.grow, 3), k = d.t <= 0 ? 0 : d.s * g * Math.min(1, d.t / 6);
+    if (d.t <= 0) return; d.t -= dt; d.grow = Math.min(1, d.grow + dt * d.gs);
+    const g = d.gs < 1 ? Math.sqrt(d.grow) : 1 - Math.pow(1 - d.grow, 3), k = d.t <= 0 ? 0 : d.s * g * Math.min(1, d.t / 6);
     _sv.set(d.x, d.y, d.z); _sq.setFromAxisAngle(_bUp, d.rot); _ss.set(k * d.sx, 1, k); _sm.compose(_sv, _sq, _ss); BLOOD.dm.setMatrixAt(i, _sm);
-    const dry = Math.min(1, (40 - d.t) / 30); _bCol.setRGB(0.15 - dry * 0.09, 0.005, 0.004); BLOOD.dm.setColorAt(i, _bCol);
+    const dry = Math.min(1, ((d.gs < 1 ? 60 : 40) - d.t) / 30), tn = d.tone || 1; _bCol.setRGB((0.2 - dry * 0.12) * tn, 0.006 * tn, 0.005 * tn); BLOOD.dm.setColorAt(i, _bCol);
   });
   _ss.set(1, 1, 1);
   BLOOD.im.instanceMatrix.needsUpdate = true; BLOOD.dm.instanceMatrix.needsUpdate = true; BLOOD.mm.instanceMatrix.needsUpdate = true; BLOOD.dm.instanceColor.needsUpdate = true;
@@ -13702,15 +13712,15 @@ function modHairGeo() {
   for (let i = 0; i < p.count; i++) {
     v.set(p.getX(i), p.getY(i), p.getZ(i)); const r0 = v.length() || 1, dx = v.x / r0, dy = v.y / r0, dz = v.z / r0, phi = Math.atan2(dx, dz), t = Math.abs(phi) / Math.PI;
     const up = Math.max(0, dy), side = sm(0.12, 0.4, t);
-    let r = 0.136 * (1.05 + up * 0.2 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.022 * Math.sin(phi * 23 + dy * 7) + 0.01 * Math.sin(phi * 47 - dy * 13));
+    let r = 0.136 * (1.06 + up * 0.08 + 0.07 * Math.sin(phi * 5 + dy * 5) * Math.max(0.25, up) + 0.04 * Math.sin(phi * 11 - dy * 9) * Math.max(0.3, up) + 0.022 * Math.sin(phi * 23 + dy * 7) + 0.01 * Math.sin(phi * 47 - dy * 13));
     // strand clumps: each clump has its own length so the edge looks choppy and messy
     const sc = (phi + Math.PI) * 15, si = Math.floor(sc), sf = sc - si, clump = hs(si), tipV = Math.sin(sf * Math.PI);
-    const ybot = 1.738 - 0.03 * sm(0.12, 0.24, t) - 0.055 * sm(0.24, 0.42, t) - 0.065 * sm(0.42, 0.62, t) + 0.03 * sm(0.68, 0.95, t) - (1 - side) * 0.004;
+    const ybot = 1.722 - 0.005 * sm(0.12, 0.24, t) - 0.035 * sm(0.24, 0.42, t) - 0.04 * sm(0.42, 0.62, t) + 0.015 * sm(0.68, 0.95, t) - (1 - side) * 0.004;
     const jag = (-0.02 * clump - 0.01 * tipV) * (0.35 + 0.65 * side);
-    let y = cy + dy * r * (dy < 0 ? 1 + 0.5 * side : 1) + up * 0.035 + 0.012 * Math.sin(phi * 4 + 1) * up;
+    let y = cy + dy * r * (dy < 0 ? 1 + 0.5 * side : 1) + up * 0.02 + 0.008 * Math.sin(phi * 4 + 1) * up;
     let rh = Math.hypot(dx, dz) * r; if (dy < 0) rh = Math.max(rh, 0.136 * (1.03 + 0.005 * side) + 0.006 * Math.sin(phi * 31));
     // side volume: puff the sides out (widest around the temples/ears) for a slight mushroom shape
-    const puff = (0.55 + 0.45 * side) * (1 - 0.3 * sm(0.75, 1, t)) * Math.exp(-((dy - 0.28) * (dy - 0.28)) / 0.06); rh += 0.03 * puff + 0.005 * puff * Math.sin(phi * 13 + dy * 6);
+    const puff = (0.55 + 0.45 * side) * (1 - 0.3 * sm(0.75, 1, t)) * Math.exp(-((dy - 0.48) * (dy - 0.48)) / 0.09); rh += 0.034 * puff + 0.005 * puff * Math.sin(phi * 13 + dy * 6);
     const lim = ybot + jag; if (y < lim) y = lim;
     // flick the tips outward like a shag
     const flick = sm(lim + 0.085, lim, y) * side; rh -= flick * flick * (0.006 + 0.004 * clump) + (dy < 0 ? 0.006 * Math.sin(y * 70 + phi * 9) * side : 0); y += flick * 0.006 * clump;
