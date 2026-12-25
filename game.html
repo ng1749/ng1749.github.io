@@ -13740,7 +13740,7 @@ setTimeout(() => { try { applyOutfit(); } catch (e) { } }, 900);
 // test helper: render from a close-up camera
 CUST.shotCam = null; { const _r = renderer.render.bind(renderer); renderer.render = (sc, cam) => _r(sc, CUST.shotCam || cam); }
 setTimeout(() => { if (window.__coralina) window.__coralina.headCam = (on, ang) => { if (!on) { CUST.shotCam = null; return; } const P = PLAYER, a = (P.h || 0) + (ang || 0), c = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 200); c.position.set(P.x + Math.sin(a) * 1.0, P.y + 1.72, P.z + Math.cos(a) * 1.0); c.lookAt(P.x, P.y + 1.66, P.z); CUST.shotCam = c; }; }, 1700);
-// ================= Water bucket clutch (Q right before you hit the ground) + every top message in lowercase =================
+// ================= Water bucket clutch (E right before you hit the ground) + every top message in lowercase =================
 { const _t = toast; toast = function (msg, secs) { return _t.call(this, typeof msg === 'string' ? msg.toLowerCase() : msg, secs); }; }
 const WB = { armed: false, t: 0, mesh: null, splash: [], cd: 0 };
 function wbMesh() {
@@ -13753,11 +13753,13 @@ function wbMesh() {
   g.position.set(0, -0.36, 0.05); g.visible = false; PM.limbs[-1].el.add(g); WB.mesh = g; return g;
 }
 addEventListener('keydown', e => {
-  if (e.code !== 'KeyQ' || e.repeat || !GAME.running || isTyping() || WB.cd > 0) return; const P = PLAYER;
-  // only works while the "spam q" prompt is on screen
+  if (e.code !== 'KeyE' || !GAME.running || isTyping()) return; const P = PLAYER;
+  if (WB.hintOn && !P.car && !P.swim && !P.ground) e.stopImmediatePropagation(); // while falling with the hint up, E is the clutch, not interact
+  if (e.repeat || WB.cd > 0) return;
+  // only works while the "spam e" prompt is on screen
   if (!WB.hintOn || P.car || P.swim || P.ground || P.chute) return;
   WB.armed = true; WB.t = 4; WB.cd = 1.2; const m = wbMesh(); m.visible = true; m.rotation.x = 0; try { AUDIO.whoosh(); } catch (er) { }
-});
+}, true);
 function wbSplash(x, y, z) {
   const ring = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#60a5fa', transparent: true, opacity: 0.75, roughness: 0.05, metalness: 0.2, emissive: '#0b3a8a', depthWrite: false }));
   ring.position.set(x, y + 0.03, z); ring.scale.setScalar(0.3); scene.add(ring);
@@ -13783,7 +13785,7 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { WB 
 { const _up = updatePlayer; updatePlayer = function (dt) { const r = _up.apply(this, arguments); const P = PLAYER; let show = false;
   if (P.ground || P.car || P.swim) WB.fallTop = P.y; else WB.fallTop = Math.max(WB.fallTop == null ? P.y : WB.fallTop, P.y);
   if (!WB.armed && !P.car && !P.swim && !P.ground && !P.chute && P.vy <= -3 && WB.cd <= 0) { const gy = groundAt(P.x, P.z, P.y, 0.5), h = P.y - gy; show = (WB.fallTop - gy) >= 14 && h <= 30 && h > 1.2; }
-  let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'SPAM <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">Q</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
+  let el = $('wbHint'); if (!el) { el = document.createElement('div'); el.id = 'wbHint'; el.style.cssText = 'position:fixed;left:50%;top:62%;transform:translate(-50%,-50%);z-index:9;padding:10px 20px;border-radius:14px;background:rgba(37,99,235,.88);color:#fff;font:900 22px Inter,system-ui,sans-serif;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.35);border:2px solid #93c5fd;text-shadow:0 1px 3px #000'; el.innerHTML = 'SPAM <b style="background:#fff;color:#1d4ed8;border-radius:6px;padding:0 8px">E</b> to water clutch! 🪣'; el.hidden = true; document.body.appendChild(el); }
   WB.hintOn = show; el.hidden = !show; if (show) el.style.transform = 'translate(-50%,-50%) scale(' + (1 + Math.abs(Math.sin(GAME.t * 12)) * 0.08).toFixed(3) + ')'; return r; }; }
 // ================= Pets you send home live in your penthouse (and get collars, eyes, tongues) =================
 const HPET = { list: [], room: { x0: 186, x1: 212, z0: -12, z1: 12 } };
