@@ -421,7 +421,7 @@ const matComp = new THREE.ShaderMaterial({
   vec3 toSRGB(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-0.055,step(vec3(0.0031308),c));}
   float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715))));}
   void main(){vec2 bv=blurDir+(vUv-0.5)*zoomBlur;vec3 c;
-  if(dot(bv,bv)>1e-8){c=vec3(0.);float j=ign(gl_FragCoord.xy)-0.5;float wsum=0.;for(int i=0;i<10;i++){float t=(float(i)+0.5+j)/10.-0.5;float w=1.-abs(t)*1.2;c+=texture2D(tScene,vUv+bv*t).rgb*w;wsum+=w;}c/=wsum;}else c=texture2D(tScene,vUv).rgb;
+  if(dot(bv,bv)>1e-8){c=vec3(0.);float j=ign(gl_FragCoord.xy)-0.5;float wsum=0.;for(int i=0;i<16;i++){float t=(float(i)+0.5+j)/16.-0.5;float w=1.-abs(t)*1.2;c+=texture2D(tScene,vUv+bv*t).rgb*w;wsum+=w;}c/=wsum;}else c=texture2D(tScene,vUv).rgb;
   vec3 b=texture2D(tBloom,vUv).rgb;c+=b*bloom;c*=exposure;
   float l=dot(c,vec3(0.2126,0.7152,0.0722));c=max(mix(vec3(l),c,sat),0.);c=aces(c);
   vec2 d=vUv-0.5;c*=1.-dot(d,d)*vignette;c=mix(c,flashCol,flash*smoothstep(0.15,0.75,length(d)));
@@ -15535,6 +15535,311 @@ function fpsbApply() { const q = QUAL[qualityName]; if (!q) return; if (FPSB.bas
   FPSB.last = now; return _rf.apply(this, arguments); }; }
 { const _aq = applyQuality; applyQuality = function () { FPSB.k = 1; FPSB.base = null; const q = QUAL[qualityName]; if (q && q.pr0) q.pr = q.pr0; return _aq.apply(this, arguments); }; }
 setTimeout(() => { if (window.__coralina) window.__coralina.FPSB = FPSB; }, 1600);
+// ================= QUICKLY GAME: the seventh machine in the Mega Arcade (north wall), two first person games in one =================
+// BOSS RUSH: dodge obstacles to reach the boss in 5 minutes, then beat him in 1 minute with a very bad gun.
+// RACE HOME: reach your house in 10 minutes through landmines, lasers, falling tiles, hammers and cannons.
+const QG = { open: false, raf: 0, yaw: 0, pitch: 0, keys: {}, fire: false, wins: store.get('qgWins', 0) };
+const QG_W = 22;
+function qgUI() {
+  if (QG.el) return; const el = document.createElement('div'); el.id = 'qgBox'; el.hidden = true; el.style.cssText = 'position:fixed;inset:0;z-index:80;background:#000;user-select:none;font-family:Inter,system-ui,sans-serif';
+  el.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>' +
+    '<div style="position:absolute;top:10px;left:0;right:0;display:flex;justify-content:center;pointer-events:none"><div style="display:flex;gap:14px;align-items:center;background:rgba(0,0,0,.55);padding:6px 16px;border-radius:14px;color:#fff;font:800 16px Inter,system-ui,sans-serif">' +
+    '<span id="qgTime"></span><span id="qgSec"></span><span id="qgDist"></span><span id="qgAmmo"></span></div></div>' +
+    '<div id="qgBossBar" hidden style="position:absolute;top:52px;left:50%;transform:translateX(-50%);width:min(520px,70vw);pointer-events:none;text-align:center;color:#fecaca;font:900 15px Inter,sans-serif;text-shadow:0 1px 3px #000">MEGA GRUNT' +
+    '<div style="height:16px;margin-top:3px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:8px;overflow:hidden"><div id="qgBossHp" style="height:100%;width:100%;background:linear-gradient(90deg,#dc2626,#f97316)"></div></div></div>' +
+    '<div id="qgMyHp" hidden style="position:absolute;bottom:44px;left:16px;width:220px;height:14px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:8px;overflow:hidden;pointer-events:none"><div id="qgMyHpF" style="height:100%;width:100%;background:#22c55e"></div></div>' +
+    '<div id="qgCross" style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none"></div>' +
+    '<div id="qgFlash" style="position:absolute;inset:0;pointer-events:none;background:#fff;opacity:0;transition:opacity .25s"></div>' +
+    '<div id="qgHelp" style="position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#e2e8f0;font:700 14px Inter,system-ui,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none">WASD move · mouse look (click to lock) · Shift sprint · Space jump</div>' +
+    '<button class="btn" id="qgEx" style="position:absolute;top:10px;right:12px">Exit ✕</button>' +
+    '<div id="qgPop" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,10,25,.78);color:#fff;text-align:center"></div>';
+  document.body.appendChild(el); QG.el = el; QG.cv = el.querySelector('canvas'); QG.pop = el.querySelector('#qgPop'); el.querySelector('#qgEx').onclick = () => qgClose();
+  addEventListener('keydown', e => { if (!QG.open) return; e.stopImmediatePropagation(); if (e.code === 'Escape') { qgClose(); return; } QG.keys[e.code] = true; if (e.code === 'Space') { QG.jump = true; e.preventDefault(); } if (e.code === 'KeyR') QG.reload = true; }, true);
+  addEventListener('keyup', e => { if (!QG.open) return; e.stopImmediatePropagation(); QG.keys[e.code] = false; }, true);
+  QG.cv.addEventListener('click', () => { if (QG.S && !QG.S.over) try { QG.cv.requestPointerLock(); } catch (e) { } });
+  addEventListener('mousedown', e => { if (QG.open && e.button === 0 && document.pointerLockElement === QG.cv) QG.fire = true; });
+  addEventListener('mouseup', e => { if (e.button === 0) QG.fire = false; });
+  addEventListener('mousemove', e => { if (!QG.open || document.pointerLockElement !== QG.cv) return; QG.yaw -= e.movementX * 0.0024; QG.pitch = clamp(QG.pitch - e.movementY * 0.0022, -1.3, 1.3); });
+  let drag = null; QG.cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { drag = { x: e.clientX, y: e.clientY }; QG.fire = true; } });
+  QG.cv.addEventListener('pointermove', e => { if (!drag) return; QG.yaw -= (e.clientX - drag.x) * 0.005; QG.pitch = clamp(QG.pitch - (e.clientY - drag.y) * 0.004, -1.3, 1.3); drag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', () => { if (drag) QG.fire = false; drag = null; });
+  try { QG.r = new THREE.WebGLRenderer({ canvas: QG.cv, antialias: true }); QG.r.setPixelRatio(Math.min(devicePixelRatio, 1.25)); QG.r.outputColorSpace = THREE.SRGBColorSpace; QG.r.shadowMap.enabled = true; QG.r.shadowMap.type = THREE.PCFSoftShadowMap; QG.r.toneMapping = THREE.ACESFilmicToneMapping; } catch (e) { QG.r = null; }
+}
+function qgTex(draw, w, h, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 4; return t; }
+function qgMat(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.7 }, o || {})); }
+// ---------- the course: a list of sections laid out along -z ----------
+const QG_SEC = {
+  boss: [['start', 20], ['boulders', 110], ['sliders', 90], ['lasers', 80], ['hammers', 90], ['cannons', 90], ['arena', 70]],
+  home: [['start', 20], ['mines', 120], ['lasers', 90], ['tiles', 80], ['hammers', 90], ['cannons', 90], ['mines2', 110], ['house', 40]] };
+const QG_NAME = { start: 'start', boulders: 'boulder alley', sliders: 'crusher walls', lasers: 'laser gate', hammers: 'hammer bridge', cannons: 'cannon row', arena: 'boss arena', mines: 'landmine field', tiles: 'falling tiles', mines2: 'mega minefield', house: 'home' };
+function qgWorld(mode) {
+  const sc = new THREE.Scene(), S = QG.S, night = mode === 'boss';
+  sc.background = new THREE.Color(night ? 0x2a1630 : 0x8fd3ff); sc.fog = new THREE.Fog(night ? 0x2a1630 : 0xbfe6ff, 40, 170);
+  sc.add(new THREE.HemisphereLight(night ? 0xffd0e0 : 0xffffff, night ? 0x503040 : 0x6a8a50, night ? 1.5 : 1.15));
+  const sun = new THREE.DirectionalLight(night ? 0xffc8a0 : 0xfff3d6, night ? 1.6 : 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 }); sun.shadow.bias = -0.0005; sc.add(sun, sun.target); QG.sun = sun;
+  S.secs = []; S.obs = []; S.pits = []; S.plats = []; S.solid = []; S.fx = [];
+  const add = (m, cast) => { m.castShadow = cast !== false; m.receiveShadow = true; sc.add(m); return m; };
+  const grassT = qgTex((g, w, h) => { g.fillStyle = night ? '#3a2a3a' : '#5fae4a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1600; i++) { g.fillStyle = night ? (Math.random() < 0.5 ? '#45304a' : '#2e2030') : (Math.random() < 0.5 ? '#6cbf55' : '#4f9a3c'); g.fillRect(Math.random() * w, Math.random() * h, 2, 4); } }, 256, 256, 6, 6);
+  const pathT = qgTex((g, w, h) => { g.fillStyle = night ? '#57505e' : '#d8c8a8'; g.fillRect(0, 0, w, h); g.strokeStyle = night ? '#3e3844' : '#b8a888'; g.lineWidth = 3; for (let y = 0; y <= h; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } for (let y = 0; y < h; y += 64) for (let x = (y / 64) % 2 ? 32 : 0; x <= w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 64); g.stroke(); } }, 256, 256, QG_W / 4, 1);
+  const dirtT = qgTex((g, w, h) => { g.fillStyle = '#8a6a48'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const s = 2 + Math.random() * 7; g.fillStyle = ['#7a5c3e', '#9a7a56', '#6e5236', '#a3845e'][i % 4]; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, s, s * 0.7, Math.random() * 3, 0, 7); g.fill(); } }, 256, 256, QG_W / 6, 1);
+  const wallM = qgMat(night ? 0x4a3550 : 0xe8dcc8), trimM = qgMat(night ? 0xff4d8d : 0x60a5fa, { emissive: night ? 0x80203f : 0x10305a, roughness: 0.4 });
+  const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(600, 1400).rotateX(-Math.PI / 2), qgMat(0xffffff, { map: grassT, roughness: 0.95 })), false); ground.position.set(0, -0.02, -500); grassT.repeat.set(60, 140);
+  // sky dome
+  const skyT = qgTex((g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); if (night) { gr.addColorStop(0, '#0b0618'); gr.addColorStop(0.55, '#3b1838'); gr.addColorStop(1, '#ff7a6a'); } else { gr.addColorStop(0, '#2b8cff'); gr.addColorStop(0.6, '#8fd3ff'); gr.addColorStop(1, '#e8f7ff'); } g.fillStyle = gr; g.fillRect(0, 0, w, h); if (!night) for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(255,255,255,.75)'; const x = Math.random() * w, y = 30 + Math.random() * 120; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + k * 14, y + Math.sin(k) * 5, 12 + Math.random() * 8, 0, 7); g.fill(); } } }, 1024, 256);
+  skyT.wrapT = THREE.ClampToEdgeWrapping; const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false })); sc.add(sky); QG.sky = sky;
+  let z = 0; const rr = Math.random;
+  for (const [type, len] of QG_SEC[mode]) {
+    const z0 = z, z1 = z - len, sec = { type, z0, z1, len }; S.secs.push(sec); const mid = (z0 + z1) / 2;
+    const pit = type === 'tiles' || type === 'hammers';
+    if (!pit) { const f = add(new THREE.Mesh(new THREE.BoxGeometry(QG_W, 0.4, len), qgMat(0xffffff, { map: (type === 'mines' || type === 'mines2') ? dirtT.clone() : pathT.clone(), roughness: 0.9 })), false); f.material.map.repeat.set(QG_W / (type.startsWith('mines') ? 6 : 4), len / 4); f.material.map.needsUpdate = true; f.position.set(0, -0.2, mid); }
+    else { S.pits.push({ z0, z1 }); const lava = add(new THREE.Mesh(new THREE.PlaneGeometry(QG_W + 2, len).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? 0xff3d2e : 0x1e6bd6 })), false); lava.position.set(0, -7, mid); }
+    if (type !== 'arena') for (const s of [-1, 1]) { add(new THREE.Mesh(new THREE.BoxGeometry(1, 4, len), wallM)).position.set(s * (QG_W / 2 + 0.5), 2, mid); add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, len), trimM), false).position.set(s * (QG_W / 2 + 0.5), 4.1, mid); }
+    // section banner
+    if (type !== 'start') { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const g = cv.getContext('2d'); g.fillStyle = night ? '#1a0a1e' : '#0f172a'; g.fillRect(0, 0, 1024, 128); g.fillStyle = night ? '#ff7ab0' : '#fde047'; g.font = '900 80px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(QG_NAME[type].toUpperCase(), 512, 66); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      const b = add(new THREE.Mesh(new THREE.BoxGeometry(QG_W, 1.6, 0.3), [wallM, wallM, wallM, wallM, new THREE.MeshBasicMaterial({ map: t }), wallM]), false); b.position.set(0, 7, z0 - 0.5); for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.8, 0.5), wallM)).position.set(s * (QG_W / 2 - 0.25), 3.9, z0 - 0.5); }
+    qgBuildSec(sc, sec, add, rr, night);
+    z = z1;
+  }
+  S.endZ = z; return sc;
+}
+function qgBuildSec(sc, sec, add, rr, night) {
+  const S = QG.S, { type, z0, z1, len } = sec, W = QG_W, H = W / 2;
+  if (type === 'mines' || type === 'mines2') {
+    // landmines: half buried dark discs with a tiny blinking red light and a slight dirt ring, SLIGHTLY obvious
+    const n = type === 'mines' ? 46 : 90, mineM = qgMat(0x2a2a22, { roughness: 0.55, metalness: 0.4 }), ringM = qgMat(0x5e4630, { roughness: 1 }), ledM = new THREE.MeshBasicMaterial({ color: 0xff2020 }), pts = [];
+    for (let i = 0; i < n * 6 && pts.length < n; i++) { const x = (rr() - 0.5) * (W - 2), z = z0 - 6 - rr() * (len - 12); if (pts.some(p => Math.hypot(p.x - x, p.z - z) < (type === 'mines' ? 3.4 : 2.5))) continue; pts.push({ x, z }); }
+    for (const p of pts) { const g = new THREE.Group(); g.position.set(p.x, 0, p.z); sc.add(g);
+      const ring = new THREE.Mesh(new THREE.CircleGeometry(0.62, 18).rotateX(-Math.PI / 2), ringM); ring.position.y = 0.012; g.add(ring);
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.09, 18), mineM); d.position.y = 0.03; d.castShadow = true; g.add(d);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), ledM); led.position.y = 0.09; g.add(led);
+      S.obs.push({ k: 'mine', x: p.x, z: p.z, g, led, ph: rr() * 6, live: true }); }
+  } else if (type === 'lasers') {
+    const beamM = new THREE.MeshBasicMaterial({ color: 0xff1a3a }), postM = qgMat(0x1f2937, { metalness: 0.6, roughness: 0.3 });
+    for (let i = 0; i < 7; i++) { const z = z0 - 10 - i * (len - 20) / 6, g = new THREE.Group(); for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 0.4), postM)).position.set(s * (H - 0.3), 1.8, z);
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(W - 0.6, 0.07, 0.07), beamM); g.add(bm); const glow = new THREE.Mesh(new THREE.BoxGeometry(W - 0.6, 0.22, 0.22), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: 0.25, depthWrite: false })); g.add(glow); g.position.set(0, 1, z); sc.add(g);
+      S.obs.push({ k: 'laser', z, g, sp: 1.1 + rr() * 1.1 + i * 0.08, ph: rr() * 6 }); }
+  } else if (type === 'tiles') {
+    const tM = qgMat(0xf59e0b, { roughness: 0.5 }), tM2 = qgMat(0xfbbf24, { roughness: 0.5 }), ts = 2.6, gap = 0.55, cols = Math.floor(W / (ts + gap)), x0 = -(cols * (ts + gap) - gap) / 2 + ts / 2;
+    for (let r = 0; ; r++) { const z = z0 - 2 - ts / 2 - r * (ts + gap); if (z < z1 + 2) break; for (let c = 0; c < cols; c++) { const x = x0 + c * (ts + gap), m = add(new THREE.Mesh(new THREE.BoxGeometry(ts, 0.35, ts), (r + c) % 2 ? tM : tM2)); m.position.set(x, -0.175, z); const pl = { x0: x - ts / 2, x1: x + ts / 2, z0: z + ts / 2, z1: z - ts / 2, on: true, m, st: 0, t: 0, tile: true }; S.plats.push(pl); } }
+    // solid landing strips at both ends
+    for (const zz of [z0 - 1, z1 + 1]) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, 2), qgMat(0x94a3b8)), false); m.position.set(0, -0.175, zz); S.plats.push({ x0: -H, x1: H, z0: zz + 1, z1: zz - 1, on: true }); }
+  } else if (type === 'hammers') {
+    const bw = 4.2, bM = qgMat(0x8b5a2b, { roughness: 0.85 }); const br = add(new THREE.Mesh(new THREE.BoxGeometry(bw, 0.35, len), bM)); br.position.set(0, -0.175, (z0 + z1) / 2); S.plats.push({ x0: -bw / 2, x1: bw / 2, z0, z1, on: true });
+    for (const zz of [z0 - 1.5, z1 + 1.5]) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, 3), qgMat(0x94a3b8)), false); m.position.set(0, -0.175, zz); S.plats.push({ x0: -H, x1: H, z0: zz + 1.5, z1: zz - 1.5, on: true }); }
+    const armM = qgMat(0x374151, { metalness: 0.5, roughness: 0.4 }), headM = qgMat(night ? 0xdc2626 : 0xef4444, { roughness: 0.4 }), frameM = qgMat(0x1f2937);
+    for (let i = 0; i < 6; i++) { const z = z0 - 10 - i * (len - 20) / 5, pv = new THREE.Group(); pv.position.set(0, 9, z); sc.add(pv);
+      add(new THREE.Mesh(new THREE.BoxGeometry(bw + 3, 0.5, 0.5), frameM)).position.set(0, 9.2, z); for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 9.4, 0.4), frameM)).position.set(s * (bw / 2 + 1.3), 4.5, z);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7.6, 0.18), armM); arm.position.y = -3.8; arm.castShadow = true; pv.add(arm);
+      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 2.2, 20).rotateZ(Math.PI / 2), headM); hd.position.y = -7.9; hd.castShadow = true; pv.add(hd);
+      S.obs.push({ k: 'hammer', z, pv, sp: 1.5 + rr() * 0.7, ph: i * 1.3 + rr() }); }
+  } else if (type === 'cannons') {
+    const cM = qgMat(0x111827, { metalness: 0.7, roughness: 0.3 }), ballM = qgMat(0x0b0b0b, { metalness: 0.6, roughness: 0.35 });
+    for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, z = z0 - 8 - i * (len - 16) / 7, c = add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 2, 16).rotateZ(Math.PI / 2), cM)); c.position.set(s * (H - 0.6), 1, z);
+      S.obs.push({ k: 'cannon', z, s, t: rr() * 2, every: 1.3 + rr() * 0.9, low: rr() < 0.5 }); }
+    S.ballM = ballM;
+  } else if (type === 'boulders') {
+    S.obs.push({ k: 'boulderGen', z0, z1, t: 0 }); S.rockM = qgMat(0x7c6f64, { roughness: 0.95, flatShading: true });
+  } else if (type === 'sliders') {
+    const wM = qgMat(0x6b7280, { metalness: 0.3, roughness: 0.5 }), stripeM = qgMat(0xfacc15, { roughness: 0.5 });
+    for (let i = 0; i < 7; i++) { const z = z0 - 8 - i * (len - 16) / 6, w = 7.5, m = add(new THREE.Mesh(new THREE.BoxGeometry(w, 3.4, 1.2), wM)); m.position.set(0, 1.7, z); const st = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.35, 1.22), stripeM); st.position.y = 1.2; m.add(st);
+      const o = { k: 'slider', z, m, w, sp: 0.9 + rr() * 0.8, ph: rr() * 6 }; S.obs.push(o); S.solid.push(o); }
+  } else if (type === 'arena') {
+    const aw = 60, f = add(new THREE.Mesh(new THREE.CylinderGeometry(aw / 2, aw / 2, 0.4, 48), qgMat(0x3b2a40, { roughness: 0.8 })), false); f.position.set(0, -0.2, z0 - aw / 2 + 2); S.arena = { cz: z0 - aw / 2 + 2, r: aw / 2 - 1, z0 };
+    const ringM = qgMat(0xff3d6e, { emissive: 0x801030 }); const ring = add(new THREE.Mesh(new THREE.TorusGeometry(aw / 2, 0.3, 8, 64).rotateX(Math.PI / 2), ringM), false); ring.position.set(0, 0.1, S.arena.cz);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; if (Math.abs(Math.sin(a)) < 0.2 && Math.cos(a) > 0) continue; const p = add(new THREE.Mesh(new THREE.BoxGeometry(2, 8 + (i % 3) * 2, 2), qgMat(0x2a1a30))); p.position.set(Math.sin(a) * (aw / 2 + 1.5), 4, S.arena.cz + Math.cos(a) * (aw / 2 + 1.5)); }
+    const gate = add(new THREE.Mesh(new THREE.BoxGeometry(QG_W, 6, 0.6), qgMat(0x991b1b, { metalness: 0.5, transparent: true, opacity: 0.85 }))); gate.position.set(0, -3.2, z0 + 0.5); S.gate = gate;
+    qgBoss(sc);
+  } else if (type === 'house') {
+    // your house: a cozy little home at the end of the road
+    const hz = z1 + 14, wallM = qgMat(0xfef3c7), roofM = qgMat(0xb91c1c, { roughness: 0.6 }), doorM = qgMat(0x7c2d12), winM = qgMat(0x93c5fd, { emissive: 0x1e3a8a, roughness: 0.2 });
+    const body = add(new THREE.Mesh(new THREE.BoxGeometry(12, 6, 9), wallM)); body.position.set(0, 3, hz - 4);
+    const roof = add(new THREE.Mesh(new THREE.ConeGeometry(9, 4, 4).rotateY(Math.PI / 4), roofM)); roof.scale.set(1, 1, 0.75); roof.position.set(0, 8, hz - 4);
+    const door = add(new THREE.Mesh(new THREE.BoxGeometry(2, 3.4, 0.2), doorM)); door.position.set(0, 1.7, hz + 0.55); S.door = { x: 0, z: hz + 0.8 };
+    for (const s of [-1, 1]) add(new THREE.Mesh(new THREE.BoxGeometry(2, 1.8, 0.15), winM), false).position.set(s * 3.6, 3.4, hz + 0.53);
+    const mat = add(new THREE.Mesh(new THREE.BoxGeometry(3, 0.06, 1.6), qgMat(0x16a34a)), false); mat.position.set(0, 0.03, hz + 1.8);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const g = cv.getContext('2d'); g.fillStyle = '#fde047'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#7c2d12'; g.font = '900 78px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HOME', 256, 68); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    add(new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: t })), false).position.set(0, 4.3, hz + 0.56);
+    S.solid.push({ k: 'box', x: 0, z: hz - 4, hw: 6, hd: 4.5 });
+  }
+}
+// ---------- MEGA GRUNT: an original giant robot boss ----------
+function qgBoss(sc) {
+  const S = QG.S, A = S.arena, g = new THREE.Group(), body = qgMat(0x8a8a96, { metalness: 0.6, roughness: 0.35 }), dark = qgMat(0x18181b, { metalness: 0.5, roughness: 0.4 }), red = qgMat(0xf97316, { emissive: 0xc2410c, roughness: 0.3 }), eye = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+  const B = (w, h, d, m, x, y, z, p) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; (p || g).add(o); return o; };
+  B(4.2, 4, 3, body, 0, 5.6, 0); B(4.4, 0.6, 3.2, red, 0, 4.4, 0); B(2.6, 1.6, 0.2, dark, 0, 6.2, 1.55);
+  const head = new THREE.Group(); head.position.set(0, 8.5, 0); g.add(head); B(2.4, 1.9, 2.2, body, 0, 0, 0, head); B(1.9, 0.45, 0.1, dark, 0, 0.1, 1.12, head);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), eye); e.position.set(s * 0.5, 0.1, 1.15); head.add(e); } B(0.15, 0.9, 0.15, dark, 0.7, 1.3, 0, head);
+  S.legs = []; for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * 1.3, 3.6, 0); g.add(l); B(1.3, 3.6, 1.5, dark, 0, -1.8, 0, l); B(1.7, 0.5, 2.2, body, 0, -3.4, 0.2, l); S.legs.push(l); }
+  S.arms = []; for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 2.7, 7, 0); g.add(a); B(1.1, 1.1, 1.1, red, 0, 0, 0, a); B(1, 3.2, 1, body, 0, -1.9, 0, a); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.4, 14), dark); c.position.set(0, -3.8, 0.3); c.rotation.x = Math.PI / 2; a.add(c); S.arms.push(a); }
+  g.position.set(0, 0, A.cz - 14); sc.add(g); const bl = new THREE.PointLight(0xffd6b0, 60, 40, 1.6); bl.position.set(0, 12, 6); g.add(bl); S.boss = { g, head, x: 0, z: A.cz - 14, hp: 320, max: 320, t: 0, shotT: 2, slamT: 7, tx: 0, jumpY: 0, vy: 0, hitT: 0, mats: [body] };
+  S.orbM = new THREE.MeshBasicMaterial({ color: 0xff5a1f }); S.pelM = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+}
+// ---------- viewmodel: your arms (and the VERY bad gun in boss rush) ----------
+function qgView(cam, gun) {
+  const v = new THREE.Group(); cam.add(v); const skin = qgMat(0xc99a6e, { roughness: 0.6 }), sleeve = qgMat(0x1e3a8a, { roughness: 0.8 });
+  const arm = (s) => { const a = new THREE.Group(); a.position.set(s * 0.27, -0.32, -0.5); const sl = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.36), sleeve); sl.position.z = 0.12; a.add(sl); const h = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.06, 0.11), skin); h.position.z = -0.12; a.add(h); a.rotation.set(0.12, s * 0.1, 0); v.add(a); return a; };
+  QG.armL = arm(-1); QG.armR = arm(1); QG.gun = null;
+  if (gun) { // a cheap, taped up, rusty little pea shooter
+    const gn = new THREE.Group(), rust = qgMat(0x8a5a3a, { roughness: 0.9, metalness: 0.3 }), tape = qgMat(0xcbd5e1, { roughness: 0.95 }), grip = qgMat(0x3f3f46);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.3), rust); b.position.set(0, 0.03, -0.12); gn.add(b); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.16, 8).rotateX(Math.PI / 2), grip); br.position.set(0, 0.045, -0.33); gn.add(br);
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.078, 0.04), tape); t1.position.set(0, 0.03, -0.18); gn.add(t1); const g2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.06), grip); g2.position.set(0, -0.05, -0.02); g2.rotation.x = 0.25; gn.add(g2);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9 })); fl.position.set(0, 0.045, -0.43); fl.visible = false; gn.add(fl); QG.flash = fl;
+    gn.position.set(0.2, -0.21, -0.5); gn.scale.setScalar(0.85); v.add(gn); QG.gun = gn; QG.armR.position.set(0.2, -0.27, -0.34); QG.armL.position.set(0.08, -0.29, -0.36); QG.armL.rotation.set(0.1, 0.5, 0.2); }
+  QG.view = v;
+}
+// ---------- start / menu ----------
+function qgMenu() {
+  const S = QG.S; if (S) S.over = true; try { document.exitPointerLock(); } catch (e) { } QG.pop.hidden = false;
+  QG.pop.innerHTML = '<div style="font:900 54px Inter,sans-serif;color:#fde047;text-shadow:0 0 22px #f59e0b">QUICKLY GAME</div><div style="font:700 17px Inter,sans-serif;opacity:.85">pick a game</div>' +
+    '<div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center">' +
+    '<button class="btn" id="qgB" style="width:290px;padding:16px;text-align:left;line-height:1.35"><div style="font:900 24px Inter,sans-serif">👹 BOSS RUSH</div><div style="font:600 14px Inter,sans-serif;opacity:.85">dodge boulders, walls, lasers, hammers and cannons to reach the boss in 5 minutes. then beat MEGA GRUNT in 1 minute with a very bad gun. win $9,000,000</div></button>' +
+    '<button class="btn" id="qgH" style="width:290px;padding:16px;text-align:left;line-height:1.35"><div style="font:900 24px Inter,sans-serif">🏠 RACE HOME</div><div style="font:600 14px Inter,sans-serif;opacity:.85">reach your house in 10 minutes. landmines, lasers, falling tiles, hammers, cannons and a mega minefield. win $6,000,000 + time bonus</div></button></div>' +
+    '<div style="font:700 13px Inter,sans-serif;opacity:.7">wins: ' + QG.wins + ' · first person · Esc to exit</div>';
+  $('qgB').onclick = () => qgStart('boss'); $('qgH').onclick = () => qgStart('home');
+}
+function qgStart(mode) {
+  const S = QG.S = { mode, x: 0, y: 0, z: -6, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, stun: 0, t: mode === 'boss' ? 300 : 600, phase: 'run', over: false, cp: { x: 0, z: -6 }, hp: 100, ammo: 8, reload: 0, cd: 0, bob: 0, hurt: 0, shake: 0, pel: [], orbs: [], balls: [], rocks: [], waves: [], earned: 0 };
+  if (QG.sc) QG.sc.traverse(o => { if (o.geometry) o.geometry.dispose(); }); QG.sc = qgWorld(mode); QG.yaw = 0; QG.pitch = 0;
+  QG.cam = new THREE.PerspectiveCamera(75, 1, 0.05, 600); QG.cam.rotation.order = 'YXZ'; QG.sc.add(QG.cam); qgView(QG.cam, false); QG.w = 0;
+  QG.pop.hidden = true; $('qgBossBar').hidden = true; $('qgMyHp').hidden = true; $('qgAmmo').textContent = ''; QG.fire = false;
+  $('qgHelp').textContent = 'WASD move · mouse look (click to lock) · Shift sprint · Space jump';
+  try { QG.cv.requestPointerLock(); } catch (e) { }
+  toast(mode === 'boss' ? 'reach the boss in 5 minutes. obstacles knock you back!' : 'get home in 10 minutes. watch for the landmines!', 3);
+}
+// ---------- physics helpers ----------
+function qgSupported(x, z) { const S = QG.S; let inPit = false; for (const p of S.pits) if (z <= p.z0 && z >= p.z1) { inPit = true; break; } if (!inPit) return true;
+  for (const p of S.plats) if (p.on && x >= p.x0 - 0.15 && x <= p.x1 + 0.15 && z <= p.z0 + 0.15 && z >= p.z1 - 0.15) return p; return false; }
+function qgKnock(dx, dz, power, up, why) { const S = QG.S; if (S.hurt > 0) return; const d = Math.hypot(dx, dz) || 1; S.kx = dx / d * power; S.kz = dz / d * power; S.vy = Math.max(S.vy, up); S.y = Math.max(S.y, 0.01); S.stun = 0.55; S.hurt = 0.7; S.shake = 0.5;
+  const f = $('qgFlash'); f.style.background = '#ff4d4d'; f.style.opacity = '0.35'; setTimeout(() => { f.style.opacity = '0'; }, 90); if (why) toast(why, 1.1); }
+function qgBoom(x, y, z, big) { const S = QG.S, n = big ? 26 : 14, geo = new THREE.SphereGeometry(1, 8, 6); for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i % 3 ? 0xff8a1f : (i % 2 ? 0x3f3f46 : 0xffe066), transparent: true })); m.position.set(x, y + 0.2, z); m.scale.setScalar(0.15 + Math.random() * 0.3); QG.sc.add(m);
+    const a = Math.random() * 6.28, s = 3 + Math.random() * (big ? 9 : 5); S.fx.push({ m, vx: Math.cos(a) * s, vy: 3 + Math.random() * 7, vz: Math.sin(a) * s, t: 0.9 + Math.random() * 0.5 }); }
+  try { sfxNoise(big ? 0.9 : 0.5, 700, 'lowpass', big ? 0.5 : 0.3, 60); sfxTone(90, 0.4, 'sine', 0.35, 30); } catch (e) { } }
+function qgRespawn(why) { const S = QG.S; S.x = S.cp.x; S.z = S.cp.z; S.y = 0; S.vx = S.vz = S.vy = 0; S.kx = S.kz = 0; S.stun = 0.3; if (why) toast(why, 1.4); try { sfxTone(300, 0.3, 'square', 0.1, 120); } catch (e) { } }
+function qgStep(dt) {
+  const S = QG.S; if (!S || S.over) return; const K = QG.keys, T = performance.now() / 1000;
+  S.t -= dt; S.hurt -= dt; S.stun = Math.max(0, S.stun - dt); S.shake = Math.max(0, S.shake - dt);
+  // movement
+  const fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), str = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), sp = (K.ShiftLeft || K.ShiftRight) ? 11 : 7.5;
+  const fx = -Math.sin(QG.yaw), fz = -Math.cos(QG.yaw), rx = Math.cos(QG.yaw), rz = -Math.sin(QG.yaw); let wx = fx * fwd + rx * str, wz = fz * fwd + rz * str; const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
+  const ctl = S.stun > 0 ? 0.15 : 1, air = S.y > 0.02; S.vx = damp(S.vx, wx * sp * ctl, air ? 3 : 14, dt); S.vz = damp(S.vz, wz * sp * ctl, air ? 3 : 14, dt);
+  const kd = Math.exp(-2.6 * dt); S.kx *= kd; S.kz *= kd;
+  let nx = S.x + (S.vx + S.kx) * dt, nz = S.z + (S.vz + S.kz) * dt;
+  const sup0 = qgSupported(S.x, S.z); if (QG.jump && S.y <= 0.02 && S.y > -0.2 && sup0 && S.stun <= 0.2) { S.vy = 7.2; try { sfxTone(420, 0.08, 'sine', 0.06, 620); } catch (e) { } } QG.jump = false;
+  // solid walls (sliders, house)
+  for (const o of S.solid) { let cx, cz, hw, hd; if (o.k === 'slider') { cx = o.m.position.x; cz = o.z; hw = o.w / 2; hd = 0.6; } else { cx = o.x; cz = o.z; hw = o.hw; hd = o.hd; }
+    const px = nx - cx, pz = nz - cz, ox = hw + 0.4 - Math.abs(px), oz = hd + 0.4 - Math.abs(pz); if (ox > 0 && oz > 0 && S.y < 3.4) { if (ox < oz) nx += Math.sign(px || 1) * ox; else nz += Math.sign(pz || 1) * oz; } }
+  if (S.phase === 'boss') { const A = S.arena, dx = nx, dz = nz - A.cz, d = Math.hypot(dx, dz); if (d > A.r) { nx = dx / d * A.r; nz = A.cz + dz / d * A.r; } nz = Math.min(nz, A.z0 - 1); }
+  else nx = clamp(nx, -QG_W / 2 + 0.4, QG_W / 2 - 0.4); nz = Math.min(nz, 2);
+  S.x = nx; S.z = nz;
+  const sup = qgSupported(S.x, S.z); S.vy -= 20 * dt; S.y += S.vy * dt;
+  if (sup && S.y <= 0 && S.y > -0.6) { S.y = 0; S.vy = 0; if (sup.tile && sup.st === 0) { sup.st = 1; sup.t = 0.5; try { sfxTone(180, 0.15, 'square', 0.05, 90); } catch (e) { } } }
+  if (S.y < -9) { qgRespawn('you fell! back to the checkpoint'); return; }
+  // current section + checkpoints
+  const sec = S.secs.find(s => S.z <= s.z0 && S.z > s.z1) || S.secs[S.secs.length - 1]; if (sec !== S.sec) { S.sec = sec; if (sec.type !== 'start' && sec.z0 - 2 < S.cp.z) { S.cp = { x: 0, z: sec.z0 - 2 }; } }
+  // obstacles
+  for (const o of S.obs) {
+    if (o.k === 'mine') { if (!o.live) continue; o.led.visible = Math.sin(T * 5 + o.ph) > 0.2; if (Math.abs(S.z - o.z) < 0.7 && Math.abs(S.x - o.x) < 0.7 && Math.hypot(S.x - o.x, S.z - o.z) < 0.62 && S.y < 0.4) { o.live = false; o.g.visible = false; qgBoom(o.x, 0, o.z, true); S.hurt = 0; qgKnock(S.x - o.x * 0.3, 1, 26, 9, '💥 landmine!'); S.stun = 0.9; S.shake = 0.9; } }
+    else if (o.k === 'laser') { const y = 0.25 + (1 + Math.sin(T * o.sp + o.ph)) * 1.45; o.g.position.y = y; if (Math.abs(S.z - o.z) < 0.4 && y > S.y + 0.05 && y < S.y + 1.75) { qgKnock(0, 1, 16, 4, '⚡ zapped by a laser!'); try { sfxTone(1400, 0.15, 'sawtooth', 0.08, 300); } catch (e) { } } }
+    else if (o.k === 'hammer') { const a = Math.sin(T * o.sp + o.ph) * 1.25; o.pv.rotation.z = a; const hx = Math.sin(a) * 7.9, hy = 9 - Math.cos(a) * 7.9; if (Math.abs(S.z - o.z) < 1.4 && Math.abs(S.x - hx) < 1.5 && Math.abs(S.y + 0.9 - hy) < 1.6) { const dir = Math.cos(T * o.sp + o.ph) >= 0 ? 1 : -1; qgKnock(dir, 0.15, 17, 5, '🔨 bonk!'); try { sfxTone(140, 0.2, 'square', 0.15, 60); } catch (e) { } } }
+    else if (o.k === 'cannon') { o.t -= dt; if (o.t <= 0 && Math.abs(S.z - o.z) < 70) { o.t = o.every; const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), S.ballM); b.castShadow = true; const y = o.low ? 0.55 : 1.25; b.position.set(o.s * (QG_W / 2 - 1.8), y, o.z); QG.sc.add(b); S.balls.push({ m: b, vx: -o.s * 15, t: 3 }); if (Math.abs(S.z - o.z) < 30) try { sfxNoise(0.25, 500, 'lowpass', 0.18, 120); } catch (e) { } } }
+    else if (o.k === 'slider') o.m.position.x = Math.sin(T * o.sp + o.ph) * (QG_W / 2 - o.w / 2);
+    else if (o.k === 'boulderGen') { if (S.z < o.z0 + 30 && S.z > o.z1 - 10) { o.t -= dt; if (o.t <= 0) { o.t = 0.9 + Math.random() * 0.7; const r = 1.4 + Math.random() * 0.6, m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), S.rockM); m.castShadow = true; const x = (Math.floor(Math.random() * 4) - 1.5) * (QG_W / 4); m.position.set(x, r, Math.max(o.z1 + 2, S.z - 60)); QG.sc.add(m); S.rocks.push({ m, r, x, z: m.position.z, v: 11 + Math.random() * 5, end: o.z0 }); } } }
+  }
+  for (const p of S.plats) if (p.tile && p.st) { p.t -= dt; if (p.st === 1) { p.m.position.x = (p.x0 + p.x1) / 2 + Math.sin(T * 60) * 0.04; if (p.t <= 0) { p.st = 2; p.on = false; p.t = 3.5; } } else if (p.st === 2) { p.m.position.y -= dt * 14; if (p.t <= 0) { p.st = 0; p.on = true; p.m.position.set((p.x0 + p.x1) / 2, -0.175, (p.z0 + p.z1) / 2); } } }
+  for (let i = S.balls.length - 1; i >= 0; i--) { const b = S.balls[i]; b.t -= dt; b.m.position.x += b.vx * dt; b.m.rotation.z -= b.vx * dt; const p = b.m.position;
+    if (Math.abs(p.z - S.z) < 0.85 && Math.abs(p.x - S.x) < 0.85 && p.y > S.y - 0.3 && p.y < S.y + 1.9) qgKnock(Math.sign(b.vx), 0.2, 15, 4, '💣 cannonball!');
+    if (b.t <= 0 || Math.abs(p.x) > QG_W / 2) { QG.sc.remove(b.m); S.balls.splice(i, 1); } }
+  for (let i = S.rocks.length - 1; i >= 0; i--) { const k = S.rocks[i]; k.z += k.v * dt; k.m.position.z = k.z; k.m.rotation.x += k.v * dt / k.r;
+    if (Math.hypot(S.x - k.x, S.z - k.z) < k.r + 0.4 && S.y < k.r * 1.6) qgKnock((S.x - k.x) * 0.4, 1, 22, 6, '🪨 boulder!');
+    if (k.z > k.end + 2) { QG.sc.remove(k.m); k.m.geometry.dispose(); S.rocks.splice(i, 1); } }
+  for (let i = S.fx.length - 1; i >= 0; i--) { const f = S.fx[i]; f.t -= dt; f.vy -= 14 * dt; f.m.position.x += f.vx * dt; f.m.position.y = Math.max(0.05, f.m.position.y + f.vy * dt); f.m.position.z += f.vz * dt; f.m.material.opacity = Math.max(0, f.t); if (f.t <= 0) { QG.sc.remove(f.m); f.m.material.dispose(); S.fx.splice(i, 1); } }
+  // goals
+  if (S.mode === 'home' && S.door && Math.hypot(S.x - S.door.x, S.z - S.door.z) < 2) { qgEnd(true); return; }
+  if (S.mode === 'boss' && S.phase === 'run' && S.z < S.arena.z0 - 3) qgBossStart();
+  if (S.phase === 'boss') { qgBossStep(dt); if (S.over) return; }
+  if (S.t <= 0) { S.t = 0; qgEnd(false, S.phase === 'boss' ? 'time ran out. MEGA GRUNT is still standing' : S.mode === 'boss' ? 'time ran out before you reached the boss' : 'time ran out before you got home'); }
+}
+function qgBossStart() { const S = QG.S; S.phase = 'boss'; S.t = 60; S.cp = { x: 0, z: S.arena.z0 - 4 }; S.gate.position.y = 3; QG.cam.remove(QG.view); qgView(QG.cam, true); $('qgBossBar').hidden = false; $('qgMyHp').hidden = false; S.ammo = 8; S.hp = 100;
+  $('qgHelp').textContent = 'left click shoot · R reload · dodge his orange orbs and jump over his shockwaves';
+  toast('👹 MEGA GRUNT! beat him in 1 minute. your gun is... not great', 3); try { [110, 98, 82].forEach((f, i) => sfxTone(f, 0.5, 'sawtooth', 0.2, f * 0.7, i * 0.25)); } catch (e) { } }
+function qgBossStep(dt) {
+  const S = QG.S, B = S.boss, T = performance.now() / 1000, cam = QG.cam;
+  cam.position.set(S.x, S.y + 1.62, S.z); cam.rotation.set(QG.pitch, QG.yaw, 0); cam.updateMatrixWorld(true); B.g.updateMatrixWorld(true);
+  // the VERY bad gun: slow fire, big spread, tiny magazine, slow pellets that drop, sometimes jams
+  S.cd -= dt; if (S.reload > 0) { S.reload -= dt; if (S.reload <= 0) { S.ammo = 8; } }
+  if ((QG.reload && S.ammo < 8 && S.reload <= 0)) { S.reload = 1.6; try { sfxTone(300, 0.1, 'square', 0.06, 200); } catch (e) { } } QG.reload = false;
+  if (QG.fire && S.cd <= 0 && S.reload <= 0) { if (S.ammo <= 0) { S.reload = 1.6; } else if (Math.random() < 0.05) { S.cd = 0.7; toast('jammed!', 0.7); try { sfxTone(200, 0.06, 'square', 0.08, 180); } catch (e) { } } else {
+    S.ammo--; S.cd = 1 / 3; if (S.ammo === 0) S.reload = 1.6; const d = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), sp = 0.045; d.x += (Math.random() - 0.5) * sp * 2; d.y += (Math.random() - 0.5) * sp * 2; d.z += (Math.random() - 0.5) * sp * 2; d.normalize();
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), S.pelM), o = new THREE.Vector3(0.2, -0.16, -0.8).applyQuaternion(cam.quaternion).add(cam.position); m.position.copy(o); QG.sc.add(m); S.pel.push({ m, v: d.multiplyScalar(62), t: 1.4 });
+    QG.flash.visible = true; setTimeout(() => { if (QG.flash) QG.flash.visible = false; }, 45); QG.kick = 1; try { sfxTone(520, 0.07, 'square', 0.07, 260); sfxNoise(0.06, 2400, 'highpass', 0.08, 1200); } catch (e) { } } }
+  for (let i = S.pel.length - 1; i >= 0; i--) { const p = S.pel[i]; p.t -= dt; p.v.y -= 9 * dt; p.m.position.addScaledVector(p.v, dt); const q = p.m.position; let hit = 0;
+    const bx = B.g.position.x, by = B.g.position.y, bz = B.g.position.z; const hy = by + 8.5;
+    if (Math.hypot(q.x - bx, q.y - hy, q.z - bz) < 1.45) hit = 2; else if (Math.abs(q.x - bx) < 2.4 && Math.abs(q.z - bz) < 1.8 && q.y > by + 0.2 && q.y < by + 7.7) hit = 1; else if (Math.abs(q.x - bx) < 3.4 && Math.abs(q.z - bz) < 1 && q.y > by + 3 && q.y < by + 7.5) hit = 1;
+    if (hit) { const dmg = hit === 2 ? 10 : 5; B.hp -= dmg; B.hitT = 0.08; try { sfxTone(hit === 2 ? 1200 : 800, 0.05, 'triangle', 0.08, 600); } catch (e) { } if (hit === 2) toast('headshot! -10', 0.5); }
+    if (hit || p.t <= 0 || q.y < 0) { QG.sc.remove(p.m); S.pel.splice(i, 1); } }
+  B.mats[0].emissive.setHex(B.hitT > 0 ? 0xffffff : 0x000000); B.hitT -= dt;
+  if (B.hp <= 0) { B.hp = 0; qgBoom(B.g.position.x, 5, B.g.position.z, true); qgBoom(B.g.position.x, 8, B.g.position.z, true); qgEnd(true); return; }
+  // boss AI: strafes, faces you, shoots slow orbs, slams the ground (jump the shockwave)
+  B.t += dt; const rage = B.hp < B.max * 0.4; if (Math.abs(B.x - B.tx) < 0.5) B.tx = (Math.random() - 0.5) * 30; B.x += Math.sign(B.tx - B.x) * Math.min(Math.abs(B.tx - B.x), (rage ? 6 : 4) * dt);
+  const dz = S.z - B.z; B.z = clamp(B.z + Math.sign(dz) * (Math.abs(dz) > 22 ? 2.5 : Math.abs(dz) < 12 ? -2.5 : 0) * dt, S.arena.cz - S.arena.r + 4, S.arena.cz + S.arena.r - 4);
+  B.vy -= 30 * dt; B.jumpY = Math.max(0, B.jumpY + B.vy * dt); if (B.jumpY === 0 && B.landing) { B.landing = false; S.waves.push({ x: B.x, z: B.z, r: 2, m: null }); qgBoom(B.x, 0, B.z, false); S.shake = 0.6; }
+  B.g.position.set(B.x, B.jumpY, B.z); B.g.rotation.y = Math.atan2(S.x - B.x, S.z - B.z); const sw = Math.sin(B.t * 6); S.legs[0].rotation.x = sw * 0.4; S.legs[1].rotation.x = -sw * 0.4;
+  for (const a of S.arms) a.rotation.x = -1.4 + Math.sin(B.t * 2) * 0.1;
+  B.shotT -= dt; if (B.shotT <= 0) { B.shotT = rage ? 0.9 : 1.3; for (const s of (rage ? [-1, 1] : [Math.random() < 0.5 ? -1 : 1])) { const a = S.arms[s < 0 ? 0 : 1], o = new THREE.Vector3(0, -3.8, 1).applyMatrix4(a.matrixWorld), tgt = new THREE.Vector3(S.x + S.vx * 0.3, 1.1, S.z + S.vz * 0.3), v = tgt.sub(o).normalize().multiplyScalar(rage ? 17 : 14);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10), S.orbM); m.position.copy(o); QG.sc.add(m); S.orbs.push({ m, v, t: 4 }); } try { sfxTone(160, 0.25, 'sawtooth', 0.1, 90); } catch (e) { } }
+  B.slamT -= dt; if (B.slamT <= 0 && B.jumpY === 0) { B.slamT = rage ? 5 : 7.5; B.vy = 13; B.landing = true; toast('he is jumping. get ready to jump the shockwave!', 1.2); }
+  for (let i = S.orbs.length - 1; i >= 0; i--) { const o = S.orbs[i]; o.t -= dt; o.m.position.addScaledVector(o.v, dt); const p = o.m.position;
+    if (Math.hypot(p.x - S.x, p.z - S.z) < 0.8 && p.y > S.y - 0.3 && p.y < S.y + 1.9) { S.hp -= 18; qgKnock(o.v.x, o.v.z, 10, 3); QG.sc.remove(o.m); S.orbs.splice(i, 1); continue; }
+    if (o.t <= 0 || p.y < 0) { QG.sc.remove(o.m); S.orbs.splice(i, 1); } }
+  for (let i = S.waves.length - 1; i >= 0; i--) { const w = S.waves[i]; if (!w.m) { w.m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.18, 6, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true })); QG.sc.add(w.m); }
+    const pr = w.r; w.r += 15 * dt; w.m.position.set(w.x, 0.2, w.z); w.m.scale.setScalar(w.r); w.m.material.opacity = Math.max(0, 1 - w.r / 34); const d = Math.hypot(S.x - w.x, S.z - w.z);
+    if (d > pr - 0.4 && d < w.r + 0.4 && S.y < 0.5 && !w.hit) { w.hit = true; S.hp -= 22; qgKnock(S.x - w.x, S.z - w.z, 14, 6, 'shockwave! jump over them'); }
+    if (w.r > 34) { QG.sc.remove(w.m); S.waves.splice(i, 1); } }
+  if (S.hp <= 0) { S.hp = 0; qgEnd(false, 'MEGA GRUNT knocked you out'); }
+}
+function qgDraw(dt) {
+  const S = QG.S; if (!S || !QG.r || !QG.sc) return; const w = QG.cv.clientWidth, h = QG.cv.clientHeight; if (QG.w !== w || QG.h !== h) { QG.w = w; QG.h = h; QG.r.setSize(w, h, false); QG.cam.aspect = w / h; QG.cam.updateProjectionMatrix(); }
+  const cam = QG.cam, mv = Math.hypot(S.vx, S.vz); if (S.y <= 0.02) S.bob += mv * dt * 1.5; const bob = Math.sin(S.bob * 2) * 0.045 * Math.min(1, mv / 7), sh = S.shake * 0.25;
+  cam.position.set(S.x + (Math.random() - 0.5) * sh, S.y + 1.62 + bob + (Math.random() - 0.5) * sh, S.z); cam.rotation.set(QG.pitch, QG.yaw, 0);
+  if (QG.view) { QG.kick = Math.max(0, (QG.kick || 0) - dt * 8); QG.view.position.set(Math.sin(S.bob) * 0.02 * Math.min(1, mv / 7), bob * 0.5, QG.kick * 0.06); if (QG.gun) QG.gun.rotation.x = QG.kick * 0.35 + (S.reload > 0 ? 0.9 * Math.sin(Math.min(1, (1.6 - S.reload) / 1.6) * Math.PI) : 0);
+    if (!QG.gun) { QG.armL.position.y = -0.32 + Math.sin(S.bob) * 0.03 * Math.min(1, mv / 7); QG.armR.position.y = -0.32 - Math.sin(S.bob) * 0.03 * Math.min(1, mv / 7); } }
+  QG.sun.position.set(S.x - 30, 60, S.z + 25); QG.sun.target.position.set(S.x, 0, S.z - 10); QG.sky.position.set(S.x, 0, S.z);
+  QG.r.render(QG.sc, cam);
+  const m = Math.floor(S.t / 60), s = Math.floor(S.t % 60); $('qgTime').textContent = (S.mode === 'boss' ? (S.phase === 'boss' ? '👹 BOSS' : '👹 BOSS RUSH') : '🏠 RACE HOME') + ' · ⏱ ' + m + ':' + String(s).padStart(2, '0'); $('qgTime').style.color = S.t < (S.phase === 'boss' ? 15 : 60) ? '#f87171' : '#fff';
+  $('qgSec').textContent = S.sec ? '📍 ' + QG_NAME[S.sec.type] : ''; const goal = S.mode === 'home' ? (S.door ? S.door.z : S.endZ) : S.arena.z0; $('qgDist').textContent = S.phase === 'boss' ? '' : (S.mode === 'home' ? '🏠 ' : '👹 ') + Math.max(0, Math.round(S.z - goal)) + 'm';
+  if (S.phase === 'boss') { $('qgAmmo').textContent = S.reload > 0 ? '🔫 reloading...' : '🔫 ' + S.ammo + '/8'; $('qgBossHp').style.width = (S.boss.hp / S.boss.max * 100).toFixed(1) + '%'; $('qgMyHpF').style.width = S.hp + '%'; $('qgMyHpF').style.background = S.hp < 35 ? '#ef4444' : '#22c55e'; }
+}
+function qgEnd(win, why) {
+  const S = QG.S; S.over = true; try { document.exitPointerLock(); } catch (e) { } QG.fire = false; QG.pop.hidden = false; let cash = 0;
+  if (win) { QG.wins++; store.set('qgWins', QG.wins); cash = S.mode === 'boss' ? 9000000 : 6000000 + Math.round(S.t) * 10000; payExact(cash, 'Quickly Game'); try { xpAdd(S.mode === 'boss' ? 900 : 700); [392, 523, 659, 784, 1046].forEach((f, i) => sfxTone(f, 0.4, 'triangle', 0.18, f * 1.5, i * 0.12)); } catch (e) { }
+    QG.pop.innerHTML = '<div style="font:900 50px Inter,sans-serif;color:#fde047;text-shadow:0 0 20px #f59e0b">' + (S.mode === 'boss' ? 'MEGA GRUNT IS DOWN! 🏆' : 'YOU MADE IT HOME! 🏠') + '</div><div style="font:800 20px Inter,sans-serif">+' + fmt$(cash) + (S.mode === 'home' ? ' · ' + Math.floor(S.t / 60) + ':' + String(Math.floor(S.t % 60)).padStart(2, '0') + ' left' : '') + '</div>'; }
+  else { try { sfxTone(110, 1, 'sawtooth', 0.22, 40); } catch (e) { } QG.pop.innerHTML = '<div style="font:900 50px Inter,sans-serif;color:#f87171">GAME OVER</div><div style="font:800 20px Inter,sans-serif">' + why + '</div>'; }
+  QG.pop.innerHTML += '<div style="display:flex;gap:10px"><button class="btn" id="qgAg" style="font:900 20px Inter,sans-serif;padding:12px 26px">Play again ($5)</button><button class="btn" id="qgMn" style="font:900 20px Inter,sans-serif;padding:12px 26px">Other game</button><button class="btn" id="qgQ" style="font:900 20px Inter,sans-serif;padding:12px 26px">Exit</button></div>';
+  $('qgAg').onclick = () => { if (payFor(5, 'Quickly Game')) qgStart(S.mode); }; $('qgMn').onclick = () => qgMenu(); $('qgQ').onclick = () => qgClose();
+}
+function qgLoop(now) { if (!QG.open) return; QG.raf = requestAnimationFrame(qgLoop); const dt = Math.min(0.05, (now - (QG.last || now)) / 1000); QG.last = now; try { qgStep(dt); qgDraw(dt); } catch (e) { console.warn('quickly game', e); } }
+function qgOpen() { qgUI(); if (!QG.r) { toast('this machine needs webgl'); return; } QG.open = true; QG.el.hidden = false; GAME.modal = true; GAME.running = false; try { document.exitPointerLock(); } catch (e) { } for (const k in keys) keys[k] = false; QG.keys = {};
+  qgMenu(); QG.last = performance.now(); cancelAnimationFrame(QG.raf); QG.raf = requestAnimationFrame(qgLoop); }
+function qgClose() { if (!QG.open) return; QG.open = false; try { document.exitPointerLock(); } catch (e) { } QG.el.hidden = true; cancelAnimationFrame(QG.raf); GAME.modal = false; resume(); }
+// ---------- the machine: full-size cabinet on the north wall of the Mega Arcade, next to Monster Edge ----------
+function qgCabBuild() {
+  if (QG.cab) return; QG.cab = true; const F = 0.12, x0 = 270.4, x1 = 283.6, z0 = -263.9, z1 = -256.4, cx = (x0 + x1) / 2;
+  const cab = new THREE.MeshStandardMaterial({ color: 0x0f2a4a, roughness: 0.45, metalness: 0.2 }), side = new THREE.MeshStandardMaterial({ color: 0x071526, roughness: 0.5 });
+  wallBox(side, x0, F, z0, x0 + 0.6, 9.3, z1); wallBox(side, x1 - 0.6, F, z0, x1, 9.3, z1); wallBox(cab, x0 + 0.6, F, z0, x1 - 0.6, 9.3, z1 - 1.4);
+  bucket(cab, boxGeo(x0, 7.9, z0, x1, 9.3, z1 + 0.4)); bucket(NEON.blue || NEON.purple, boxGeo(x0, 7.86, z1 + 0.38, x1, 7.92, z1 + 0.42)); bucket(NEON.yellow || NEON.pink, boxGeo(x0, 9.26, z1 + 0.38, x1, 9.32, z1 + 0.42));
+  for (const x of [x0, x1]) bucket(NEON.yellow || NEON.pink, boxGeo(x - 0.05, F, z1 - 0.02, x + 0.05, 9.3, z1 + 0.02));
+  addSign('QUICKLY GAME', '#fde047', cx, 8.6, z1 + 0.43, 11, 0);
+  wallBox(cab, x0 + 0.8, F, z1 - 1.4, x1 - 0.8, 1.25, z1 + 1.6); bucket(NEON.yellow || NEON.pink, boxGeo(x0 + 0.8, 1.18, z1 + 1.58, x1 - 0.8, 1.25, z1 + 1.62));
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576; const g = cv.getContext('2d'); g.fillStyle = '#0b1220'; g.fillRect(0, 0, 1024, 576);
+  g.fillStyle = '#fde047'; g.font = '900 86px sans-serif'; g.textAlign = 'center'; g.fillText('QUICKLY GAME', 512, 100);
+  const panel = (x, col, t1, t2, draw) => { g.fillStyle = col; g.fillRect(x, 150, 430, 340); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 410, 430, 80); g.fillStyle = '#fff'; g.font = '900 48px sans-serif'; g.fillText(t1, x + 215, 465); draw(x); g.font = '700 22px sans-serif'; g.fillStyle = '#e2e8f0'; g.fillText(t2, x + 215, 530); };
+  panel(52, '#7f1d1d', 'BOSS RUSH', 'reach him, then beat him', x => { g.fillStyle = '#52525b'; g.fillRect(x + 150, 200, 130, 140); g.fillRect(x + 175, 165, 80, 50); g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(x + 198, 190, 7, 0, 7); g.arc(x + 232, 190, 7, 0, 7); g.fill(); g.fillStyle = '#f97316'; g.fillRect(x + 150, 300, 130, 14); g.fillStyle = '#27272a'; g.fillRect(x + 160, 340, 40, 60); g.fillRect(x + 230, 340, 40, 60); });
+  panel(542, '#14532d', 'RACE HOME', 'dodge the landmines', x => { g.fillStyle = '#fef3c7'; g.fillRect(x + 145, 250, 140, 110); g.fillStyle = '#b91c1c'; g.beginPath(); g.moveTo(x + 130, 255); g.lineTo(x + 215, 185); g.lineTo(x + 300, 255); g.fill(); g.fillStyle = '#7c2d12'; g.fillRect(x + 200, 300, 32, 60); for (const [mx, my] of [[x + 60, 380], [x + 110, 395], [x + 330, 385], [x + 380, 398]]) { g.fillStyle = '#27272a'; g.beginPath(); g.ellipse(mx, my, 18, 7, 0, 0, 7); g.fill(); g.fillStyle = '#ff2020'; g.beginPath(); g.arc(mx, my - 5, 3, 0, 7); g.fill(); } });
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const scr = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.96), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(cx, 4.6, z1 - 1.38); scene.add(scr);
+  INTER.push({ x: cx, y: 0, z: z1 + 3, r: 3, label: 'Play QUICKLY GAME on the machine ($5)', fn: () => { if (payFor(5, 'Quickly Game')) qgOpen(); } });
+}
+{ const _bj = buildJobs; buildJobs = function () { _bj(); qgCabBuild(); }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { QG, qgOpen, qgClose, qgStart, qgStepX: dt => qgStep(dt), qgDrawX: dt => qgDraw(dt) }); }, 1700);
 }
 </script>
 </body></html>
