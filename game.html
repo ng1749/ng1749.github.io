@@ -11896,7 +11896,7 @@ function grCanUse() {
 function grFire(force) {
   const P = PLAYER; if (GR.on) { grRelease(true); return; } if (GR.cd > 0 || !grCanUse()) return;
   grBuild();
-  const U = grUses(); if (force === 'zip' && U.n <= 0) { const m = Math.ceil((U.t0 + GRHOUR - Date.now()) / 60000); toast('Out of zips. 5 more in ' + m + ' min. (Swinging with Q is unlimited.)', 2.2); return; }
+  // zips are unlimited
   const o = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
   const RMAX = 3000; let t = rayCast(o.x, o.y, o.z, d.x, d.y, d.z, RMAX);
   if (d.y < -0.002) { let tg = (0 - o.y) / d.y; tg = (baseGround(o.x + d.x * tg) - o.y) / d.y; if (tg > 0 && tg < t) t = tg; }
@@ -11913,7 +11913,6 @@ function grFire(force) {
     if (GR.vy > 0 && by < ay - 1) GR.vy *= 0.5;
   }
   P.swim = false; P.swimOut = 0.4; P.slide = 0; P.chute = false; P.ground = false;
-  if (GR.mode === 'zip') { const U2 = grUses(); if (U2.n === 5) U2.t0 = Date.now(); U2.n--; store.set('grUses', U2); toast('Zips left: ' + U2.n + '/5' + (U2.n === 0 ? ' (refills in 60 min)' : ''), 1.3); }
   try { sfxNoise(0.22, 2400, 'bandpass', 0.12, 600, 1.4); sfxTone(1500, 0.05, 'square', 0.03, 900, 0.18); } catch (e) { }
 }
 function grRelease(fling) {
