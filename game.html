@@ -15872,12 +15872,13 @@ const SHW = { db: null, url: null };
 function shDb() { return SHW.db || (SHW.db = new Promise((ok, no) => { try { const r = indexedDB.open('coralinaShows', 1); r.onupgradeneeded = () => r.result.createObjectStore('clips'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); }
 async function shGet(k) { try { const db = await shDb(); return await new Promise(ok => { const q = db.transaction('clips').objectStore('clips').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
 async function shPut(k, blob) { const db = await shDb(); return new Promise((ok, no) => { const t = db.transaction('clips', 'readwrite'); t.objectStore('clips').put(blob, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+async function shBundled(k) { if (k in SHW) return SHW[k]; let u = null; try { const r = await fetch('shows/' + k + '.mp4', { method: 'HEAD' }); if (r.ok && /video|octet/.test(r.headers.get('content-type') || 'video')) u = 'shows/' + k + '.mp4'; } catch (e) { } SHW[k] = u; return u; }
 function shStop() { const v = document.getElementById('shVid'); if (v) { try { v.pause(); } catch (e) { } v.removeAttribute('src'); } if (SHW.url) { URL.revokeObjectURL(SHW.url); SHW.url = null; } }
 { const _sa = stopApp; stopApp = function () { shStop(); return _sa.apply(this, arguments); }; }
 async function appShows() {
   const b = phoneScreen('Shows', true); PHONE.app = 'shows';
   const list = document.createElement('div'); list.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:6px 2px'; b.appendChild(list);
-  for (const s of SHOWS) { const has = await shGet(s.k); if (PHONE.app !== 'shows') return;
+  for (const s of SHOWS) { const has = (await shGet(s.k)) || (await shBundled(s.k)); if (PHONE.app !== 'shows') return;
     const row = document.createElement('button'); row.className = 'btn'; row.style.cssText = 'display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:16px';
     row.innerHTML = '<i style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:900 15px Inter,sans-serif;color:#fff;font-style:normal;flex:none"></i><span style="display:flex;flex-direction:column"><b style="font:900 17px Inter,sans-serif"></b><small style="opacity:.75"></small></span>';
     row.querySelector('i').style.background = s.col; row.querySelector('i').textContent = s.name === 'P and F' ? 'P&F' : s.name.slice(0, 3); row.querySelector('b').textContent = s.name; row.querySelector('small').textContent = has ? '▶ watch' : '+ add the clip from your device';
@@ -15890,12 +15891,118 @@ function shPlay(s, blob) {
   shStop(); const b = phoneScreen(s.name, true); PHONE.app = 'shows'; const back = $('phoneScreen').querySelector('.pback'); if (back) back.onclick = () => { shStop(); appShows(); };
   const box = document.createElement('div'); box.style.cssText = 'position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;margin-top:4px'; b.appendChild(box);
   const v = document.createElement('video'); v.id = 'shVid'; v.controls = true; v.playsInline = true; v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000'; box.appendChild(v);
-  SHW.url = URL.createObjectURL(blob); v.src = SHW.url; v.play().catch(() => { });
+  if (typeof blob === 'string') v.src = blob; else { SHW.url = URL.createObjectURL(blob); v.src = SHW.url; } v.play().catch(() => { });
   const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px'; b.appendChild(row);
   const fs = document.createElement('button'); fs.className = 'btn'; fs.style.flex = '1'; fs.textContent = '⛶ full screen'; fs.onclick = () => { try { (v.requestFullscreen || v.webkitRequestFullscreen).call(v); } catch (e) { } }; row.appendChild(fs);
   const ch = document.createElement('button'); ch.className = 'btn'; ch.style.flex = '1'; ch.textContent = '↺ change clip'; ch.onclick = () => shPick(s); row.appendChild(ch);
 }
 { const i = APPS.findIndex(a => a.name === 'Shop'); APPS.splice(i < 0 ? APPS.length : i, 0, { name: 'Shows', col: '#ef4444', fn: () => appShows() }); }
+// ================= LIL TIMMY+: more mechanics and variety inside the SAME levels =================
+// Every attempt mixes 2 extra traps into the level you're on (saw blades, conveyor belts, glass panes, bowling pins, launch pistons,
+// crushers, cannons, air vents, portals), 3 bonus stars, a random twist (low/heavy gravity, wind, ice), combos, and a launch style (1-4).
+const RDX_CAND = {
+  1: ['conveyor', 'saw', 'glass', 'pins', 'vent', 'cannon'],
+  2: ['portal', 'pins', 'vent', 'saw', 'glass', 'piston'],
+  3: ['piston', 'crusher', 'cannon', 'glass', 'saw', 'portal'],
+  4: ['vent', 'glass', 'saw', 'conveyor', 'crusher', 'pins'] };
+const RDX_ALL = ['conveyor', 'saw', 'glass', 'pins', 'piston', 'crusher', 'cannon', 'vent', 'portal'];
+const RDX_SLOTS = { 1: [[1060, 0], [620, 0]], 2: [[620, 0], [1120, 0]], 3: [[700, 0], [380, 0]], 4: [[650, 0], [1180, 0]] };
+const RDX_PU = [{ k: 'normal', n: '🙂 Normal' }, { k: 'heavy', n: '🪨 Heavy' }, { k: 'bouncy', n: '🟢 Bouncy' }, { k: 'bomb', n: '💣 Bomb vest' }];
+const RDX = { pu: 'normal' };
+addEventListener('keydown', e => { if (!RD.open || !RD.S) return; const S = RD.S; if (/^Digit[1-4]$/.test(e.code) && !S.launched) { RDX.pu = RDX_PU[+e.code.slice(5) - 1].k; rdxPuUI(); } if (e.code === 'Space' && S.launched && !S.done && S.x && RDX.pu === 'bomb' && !S.x.bombUsed) { e.preventDefault(); rdxBomb(); } }, true);
+function rdxPuUI() { if (!RD.el) return; let el = RD.el.querySelector('#rdPu'); if (!el) { el = document.createElement('div'); el.id = 'rdPu'; el.style.cssText = 'position:absolute;left:10px;top:52px;display:flex;gap:6px;flex-wrap:wrap;z-index:2'; RD.el.querySelector('#rdWrap').appendChild(el);
+    RDX_PU.forEach((p, i) => { const b = document.createElement('button'); b.className = 'btn'; b.dataset.k = p.k; b.style.cssText = 'font:800 13px Inter,sans-serif;padding:6px 10px'; b.textContent = (i + 1) + ' ' + p.n; b.onclick = () => { if (RD.S && !RD.S.launched) { RDX.pu = p.k; rdxPuUI(); } }; el.appendChild(b); });
+    const tag = document.createElement('span'); tag.id = 'rdTw'; tag.style.cssText = 'align-self:center;color:#fde047;font:900 14px Inter,sans-serif;text-shadow:0 1px 3px #000;margin-left:6px'; el.appendChild(tag); }
+  const S = RD.S; el.querySelectorAll('button').forEach(b => { const on = b.dataset.k === RDX.pu; b.style.outline = on ? '3px solid #fde047' : 'none'; b.style.opacity = S && S.launched && !on ? '0.4' : '1'; });
+  const tw = el.querySelector('#rdTw'); if (tw && S && S.x) tw.textContent = (S.x.mod ? '🌀 twist: ' + S.x.mod : '') + (RDX.pu === 'bomb' && S.launched && !S.x.bombUsed ? '   press SPACE to blow the vest!' : ''); }
+function rdxRand(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+// ---------- build the extra traps (bodies go in before the 3D scene is made, so they get meshes) ----------
+function rdxBuild() {
+  const S = RD.S; if (!S || S.xb) return; S.xb = true; const M = Matter, B = M.Bodies, W = S.E.world, add = b => { M.Composite.add(W, b); return b; }, rr = Math.random;
+  const X = S.x = { conv: [], vents: [], portals: [], pistons: [], crushers: [], cannons: [], glass: [], pins: [], stars: [], saws: [], combo: 0, last: 0, bombUsed: false, mod: null, m3: [] };
+  const stat = (x, y, w, h, col, o) => { const b = add(B.rectangle(x, y, w, h, Object.assign({ isStatic: true, friction: 0.6, restitution: 0.2 }, o || {}))); b.rdCol = col; return b; };
+  // which traps: 2 per attempt, picked fresh each time from this level's list
+  const cand = (RDX_CAND[S.n] || RDX_ALL).slice(); const pick = []; while (pick.length < 2 && cand.length) pick.push(cand.splice(Math.floor(rr() * cand.length), 1)[0]);
+  const slots = RDX_SLOTS[S.n] || [[605, 0], [910, 0]];
+  pick.forEach((k, i) => { const [sx] = slots[i % slots.length];
+    if (k === 'conveyor') { const w = 240, b = stat(sx, 703, w, 20, '#1e293b', { friction: 0.9 }); X.conv.push({ b, x0: sx - w / 2, x1: sx + w / 2, top: 693, v: rr() < 0.5 ? 9 : -9 }); }
+    else if (k === 'saw') { const y = 300 + rr() * 260, b = add(B.circle(sx, y, 44, { isStatic: true, restitution: 0.6 })); b.rdCol = '#e5e7eb'; b.rdFan = true; b.rdSaw = true; X.saws.push(b); }
+    else if (k === 'glass') { for (let j = 0; j < 2; j++) { const b = stat(sx - 40 + j * 80, 610, 14, 200, '#bae6fd'); b.rdGlass = true; X.glass.push(b); } }
+    else if (k === 'pins') { for (let j = 0; j < 6; j++) { const b = add(B.rectangle(sx - 75 + j * 30, 688, 14, 52, { density: 0.0009, friction: 0.3, restitution: 0.3 })); b.rdCol = j % 2 ? '#f8fafc' : '#fecaca'; b.rdPin = true; X.pins.push(b); } }
+    else if (k === 'piston') { const b = stat(sx, 706, 140, 22, '#f97316'); X.pistons.push({ b, x: sx, base: 706, t: rr() * 2, ph: 0 }); }
+    else if (k === 'crusher') { const b = stat(sx, 110, 170, 90, '#52525b'); X.crushers.push({ b, x: sx, y: 110, top: 110, bot: 630, st: 'wait', t: 1 + rr() * 1.5, last: 110 }); }
+    else if (k === 'cannon') { const y = 330 + rr() * 220, side = sx > 640 ? 1 : -1, bx = side > 0 ? 1236 : 44, barrel = stat(bx, y, 70, 34, '#111827'); const balls = []; for (let j = 0; j < 3; j++) { const ball = add(B.circle(-400 - j * 60, -400, 18, { isStatic: true, density: 0.03, restitution: 0.5 })); ball.rdBall = true; balls.push(ball); } X.cannons.push({ barrel, x: bx, y, side, balls, t: 1 + rr(), every: 1.5 + rr() * 0.6, live: [] }); }
+    else if (k === 'vent') { X.vents.push({ x0: sx - 55, x1: sx + 55, y0: 220, y1: 712 }); }
+    else if (k === 'portal') { const a = { x: sx, y: 420 + rr() * 200 }, b = { x: sx > 640 ? 260 + rr() * 200 : 900 + rr() * 250, y: 120 + rr() * 120 }; X.portals.push({ a, b, cd: 0 }); }
+  });
+  X.picks = pick;
+  // 3 bonus stars floating somewhere in the air
+  for (let i = 0; i < 3; i++) X.stars.push({ x: 300 + rr() * 900, y: 140 + rr() * 380, got: false, ph: rr() * 6 });
+  // a random twist on about half the attempts
+  const tw = rr(); if (tw < 0.13) { X.mod = 'low gravity'; S.E.gravity.y = 0.55; } else if (tw < 0.24) { X.mod = 'heavy gravity'; S.E.gravity.y = 1.45; } else if (tw < 0.37) { X.mod = 'wind ' + (rr() < 0.5 ? '→' : '←'); X.wind = X.mod.endsWith('→') ? 0.16 : -0.16; } else if (tw < 0.48) { X.mod = 'ice floor'; for (const b of M.Composite.allBodies(W)) if (b.isStatic) b.friction = 0.01; }
+  X.launched = false;
+}
+function rdxScene3() {
+  const S = RD.S, X = S && S.x; if (!X || !S.sc) return; const sc = S.sc, P = (x, y) => [x / 100, -y / 100];
+  const add = (m, upd) => { sc.add(m); X.m3.push({ m, upd }); return m; };
+  for (const v of X.vents) { const h = (v.y1 - v.y0) / 100, col = new THREE.Mesh(new THREE.BoxGeometry((v.x1 - v.x0) / 100, h, 1.2), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.16, depthWrite: false })); const [x, y] = P((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2); col.position.set(x, y, 0); add(col);
+    const gr = new THREE.Mesh(new THREE.BoxGeometry((v.x1 - v.x0) / 100, 0.08, 1.3), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6 })); gr.position.set(x, -v.y1 / 100 + 0.04, 0); add(gr);
+    for (let i = 0; i < 8; i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.03), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7 })); const o = { k: i / 8, xx: v.x0 + 10 + Math.random() * (v.x1 - v.x0 - 20), zz: (Math.random() - 0.5) * 1 }; add(d, T => { const f = (o.k + T * 0.6) % 1; d.position.set(o.xx / 100, -(v.y1 - f * (v.y1 - v.y0)) / 100, o.zz); }); } }
+  for (const p of X.portals) for (const [q, c] of [[p.a, 0x38bdf8], [p.b, 0xfb923c]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 10, 36), new THREE.MeshBasicMaterial({ color: c })); const d = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, side: THREE.DoubleSide })); const [x, y] = P(q.x, q.y); t.position.set(x, y, 0); d.position.set(x, y, 0); add(t, T => { t.rotation.z = T * 2; t.scale.setScalar(1 + Math.sin(T * 4) * 0.05); }); add(d); }
+  const starM = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xb45309, emissiveIntensity: 0.8, metalness: 0.4, roughness: 0.3 });
+  for (const s of X.stars) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.17, 0), starM); const [x, y] = P(s.x, s.y); m.position.set(x, y, 0); s.m = m; add(m, T => { m.visible = !s.got; m.rotation.y = T * 2.5 + s.ph; m.position.y = y + Math.sin(T * 2 + s.ph) * 0.06; }); }
+  for (const c of X.conv) { for (let i = 0; i < 8; i++) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.5), new THREE.MeshBasicMaterial({ color: 0xfacc15 })); const o = i / 8; add(a, T => { const f = ((o + T * c.v * 0.04) % 1 + 1) % 1; a.position.set((c.x0 + f * (c.x1 - c.x0)) / 100, -c.top / 100 + 0.02, 0); a.rotation.y = c.v > 0 ? 0 : Math.PI; }); } }
+}
+{ const _rs = rd3Scene; rd3Scene = function () { try { rdxBuild(); } catch (e) { console.warn('timmy+', e); } const r = _rs.apply(this, arguments); try { rdxScene3(); } catch (e) { console.warn('timmy+ 3d', e); } return r; }; }
+// ---------- mechanics each frame ----------
+function rdxDmg(b, dmg, label) { const S = RD.S; if (!S.launched) return; b.dmg = (b.dmg || 0) + dmg; b.flash = 0.18; S.dmg += dmg; S.nums.push({ x: b.position.x, y: b.position.y - 12, t: 1, s: label || ('+' + dmg + '!'), big: dmg >= 60 }); }
+function rdxBomb() { const S = RD.S, X = S.x, M = Matter; X.bombUsed = true; const t = S.parts.torso, x = t.position.x, y = t.position.y; rdSnd('boom'); S.shake = 20; S.stop = 0.06; S.fx.push({ boom: true, x, y, t: 0.45 }); rdSparks(x, y, 50, '#fb923c');
+  for (const b of S.all) { M.Body.setVelocity(b, { x: b.velocity.x * 0.4 + (Math.random() - 0.5) * 34, y: -18 - Math.random() * 12 }); } rdxDmg(t, 90, '+90 VEST!');
+  for (const b of M.Composite.allBodies(S.E.world)) { if (b.isStatic || b.rdPart) continue; const dx = b.position.x - x, dy = b.position.y - y, d = Math.hypot(dx, dy); if (d > 340 || d < 1) continue; const f = (1 - d / 340) * 28; M.Body.setVelocity(b, { x: b.velocity.x + dx / d * f, y: b.velocity.y + dy / d * f - 4 }); if (b.rdTNT && !b.gone) setTimeout(() => { if (RD.S === S) rdBoom(b); }, 120 + Math.random() * 140); }
+  rdxPuUI(); }
+{ const _st = rdStep; rdStep = function (dt) { const S = RD.S, X = S && S.x; if (!X || !window.Matter) return _st.apply(this, arguments); const M = Matter, T = performance.now() / 1000;
+  // launch style kicks in the moment you let go
+  if (S.launched && !X.launched) { X.launched = true; if (RDX.pu === 'heavy') for (const b of S.all) M.Body.setDensity(b, b.density * 3); else if (RDX.pu === 'bouncy') for (const b of S.all) b.restitution = 0.92; rdxPuUI(); }
+  // conveyors
+  for (const c of X.conv) for (const b of S.all) if (b.position.x > c.x0 && b.position.x < c.x1 && b.position.y > c.top - 45 && b.position.y < c.top + 4) M.Body.setVelocity(b, { x: b.velocity.x + (c.v - b.velocity.x) * 0.12, y: b.velocity.y });
+  // air vents push everything up
+  for (const v of X.vents) for (const b of M.Composite.allBodies(S.E.world)) { if (b.isStatic) continue; if (b.position.x > v.x0 && b.position.x < v.x1 && b.position.y > v.y0 && b.position.y < v.y1) M.Body.setVelocity(b, { x: b.velocity.x * 0.995, y: Math.max(-15, b.velocity.y - 0.95) }); }
+  // wind twist
+  if (X.wind && S.launched) for (const b of S.all) M.Body.setVelocity(b, { x: b.velocity.x + X.wind, y: b.velocity.y });
+  // saws spin (visual) and bite extra
+  for (const s of X.saws) M.Body.setAngle(s, s.angle + dt * 14);
+  // launch pistons slam up every couple of seconds
+  for (const p of X.pistons) { p.t -= dt; if (p.t <= 0 && p.ph === 0) { p.ph = 1; p.k = 0; p.t = 2.2; rdSnd('boing'); for (const b of S.all) if (Math.abs(b.position.x - p.x) < 80 && b.position.y > p.base - 90 && b.position.y < p.base) { for (const q of S.all) M.Body.setVelocity(q, { x: q.velocity.x + (Math.random() - 0.5) * 4, y: -25 }); if (S.launched) rdxDmg(S.parts.torso, 25); break; } }
+    if (p.ph === 1) { p.k += dt * 6; const y = p.base - Math.sin(Math.min(1, p.k) * Math.PI) * 60; M.Body.setPosition(p.b, { x: p.x, y }); if (p.k >= 1) { p.ph = 0; M.Body.setPosition(p.b, { x: p.x, y: p.base }); } } }
+  // crushers
+  for (const c of X.crushers) { c.t -= dt; const py = c.y;
+    if (c.st === 'wait' && c.t <= 0) { c.st = 'down'; } else if (c.st === 'down') { c.y = Math.min(c.bot, c.y + 1500 * dt); if (c.y >= c.bot) { c.st = 'hold'; c.t = 0.6; S.shake = Math.max(S.shake, 10); rdSnd('crunch', 1); } } else if (c.st === 'hold' && c.t <= 0) c.st = 'up'; else if (c.st === 'up') { c.y = Math.max(c.top, c.y - 380 * dt); if (c.y <= c.top) { c.st = 'wait'; c.t = 0.9 + Math.random(); } }
+    M.Body.setPosition(c.b, { x: c.x, y: c.y });
+    if (c.st === 'down') { const bot = c.y + 45; for (const b of S.all) if (Math.abs(b.position.x - c.x) < 95 && b.position.y > bot - 20 && b.position.y < bot + 50 && !b.crT) { b.crT = 0.4; M.Body.setVelocity(b, { x: b.velocity.x + (b.position.x < c.x ? -8 : 8), y: 14 }); rdxDmg(b, 40); }
+      for (const t of S.tnt) if (!t.gone && Math.abs(t.position.x - c.x) < 100 && t.position.y > bot - 10 && t.position.y < bot + 40) rdBoom(t); } }
+  for (const b of S.all) if (b.crT) b.crT = Math.max(0, b.crT - dt);
+  // cannons
+  for (const c of X.cannons) { c.t -= dt; if (c.t <= 0) { c.t = c.every; const ball = c.balls.find(q => !c.live.includes(q)); if (ball) { M.Body.setStatic(ball, false); M.Body.setPosition(ball, { x: c.x - c.side * 50, y: c.y }); M.Body.setVelocity(ball, { x: -c.side * (17 + Math.random() * 4), y: -2 - Math.random() * 3 }); ball.lt = 3.2; c.live.push(ball); rdSnd('launch'); } }
+    for (const q of c.live.slice()) { q.lt -= dt; if (q.lt <= 0) { M.Body.setStatic(q, true); M.Body.setPosition(q, { x: -400, y: -400 }); c.live.splice(c.live.indexOf(q), 1); } } }
+  // portals
+  for (const p of X.portals) { p.cd -= dt; const t = S.parts.torso; if (p.cd <= 0 && S.launched) for (const [a, b] of [[p.a, p.b], [p.b, p.a]]) if (Math.hypot(t.position.x - a.x, t.position.y - a.y) < 48) { const dx = b.x - a.x, dy = b.y - a.y; for (const q of S.all) M.Body.setPosition(q, { x: q.position.x + dx, y: q.position.y + dy }); p.cd = 1.2; S.ring = { x: b.x, y: b.y, t: 0.3 }; rdSnd('whoosh'); break; } }
+  // pins knocked over
+  for (const b of X.pins) if (!b.down && Math.abs(Math.sin(b.angle)) > 0.8) { b.down = true; if (S.launched) rdxDmg(b, 20, '+20 pin'); }
+  // stars
+  for (const s of X.stars) if (!s.got && S.launched) for (const k of ['torso', 'head']) { const b = S.parts[k]; if (Math.hypot(b.position.x - s.x, b.position.y - s.y) < 46) { s.got = true; rdxDmg(b, 100, '⭐ +100'); rdSnd('chime'); break; } }
+  const r = _st.apply(this, arguments);
+  for (const q of X.m3) if (q.upd) q.upd(T);
+  return r; }; }
+{ const _rh = rdHits; rdHits = function (pairs) { const S = RD.S; const before = S ? S.dmg : 0; _rh.apply(this, arguments); if (!S || !S.x) return; const X = S.x, M = Matter;
+  for (const p of pairs) { const a = p.bodyA.parent || p.bodyA, b = p.bodyB.parent || p.bodyB;
+    for (const [me, o] of [[a, b], [b, a]]) { if (!me.rdPart || !S.launched) continue; const rv = Math.hypot(me.velocity.x - o.velocity.x, me.velocity.y - o.velocity.y);
+      if (o.rdGlass && !o.gone && rv > 4) { o.gone = true; M.Composite.remove(S.E.world, o); rdSparks(o.position.x, o.position.y, 30, '#e0f2fe'); try { sfxNoise(0.35, 5200, 'highpass', 0.25, 2600); } catch (e) { } rdxDmg(me, 60, '+60 SMASH'); }
+      if (o.rdSaw && rv > 2) { rdxDmg(me, 25 + Math.round(rv * 2)); M.Body.setVelocity(me, { x: me.velocity.x + (me.position.x - o.position.x) * 0.12, y: me.velocity.y - 6 }); } } }
+  const got = S.dmg - before; if (got > 0) { const now = performance.now(); X.combo = now - X.last < 700 ? X.combo + 1 : 1; X.last = now;
+    if (X.combo >= 2) { const bonus = Math.round(got * Math.min(1, (X.combo - 1) * 0.2)); if (bonus > 0) { S.dmg += bonus; const t = S.parts.torso; S.nums.push({ x: t.position.x, y: t.position.y - 50, t: 0.8, s: 'COMBO x' + X.combo + ' +' + bonus, big: X.combo >= 4 }); } } } }; }
+{ const _rl = rdLevel; rdLevel = function () { const r = _rl.apply(this, arguments); try { rdxPuUI(); const X = RD.S && RD.S.x; if (X) { const nm = { conveyor: 'conveyor belt', saw: 'saw blade', glass: 'glass panes', pins: 'bowling pins', piston: 'launch piston', crusher: 'crusher', cannon: 'cannon', vent: 'air vent', portal: 'portals' };
+  toast('new this try: ' + X.picks.map(k => nm[k]).join(' + ') + (X.mod ? ' · twist: ' + X.mod : '') + ' · grab the ⭐ stars', 3.2); } } catch (e) { } return r; }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { RD, RDX, rdOpenX: () => rdOpen() }); }, 1700);
 }
 </script>
 </body></html>
