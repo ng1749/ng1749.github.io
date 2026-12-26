@@ -16035,26 +16035,13 @@ const TPX = { ph: 0, roll: 0, dip: 0, sh: 0, yaw: 0, wasG: true, vy: 0 };
   TPX.sh = damp(TPX.sh, aim ? 0 : 0.42, 5, dt); const rx = -Math.cos(CAM.yaw), rz = Math.sin(CAM.yaw);
   if (TPX.sh > 0.01) { const free = rayCast(camera.position.x, camera.position.y, camera.position.z, rx, 0, rz, TPX.sh + 0.3, false); const k = Math.max(0, Math.min(TPX.sh, free - 0.3)); camera.position.x += rx * k; camera.position.z += rz * k; }
   // run bob + sway
-  if (P.ground) TPX.ph += dt * (P.spd || 0) * 1.7; const bob = Math.sin(TPX.ph * 2) * 0.03 * sp * sp, sway = Math.sin(TPX.ph) * 0.025 * sp * sp; camera.position.y += bob; camera.position.x += rx * sway; camera.position.z += rz * sway;
   // landing dip
   if (P.ground && !TPX.wasG && TPX.vy < -7) TPX.dip = Math.min(0.35, -TPX.vy * 0.025); TPX.wasG = !!P.ground; TPX.vy = P.vy || 0; TPX.dip = damp(TPX.dip, 0, 9, dt); camera.position.y -= TPX.dip;
   // lean into turns
   let dy = CAM.yaw - TPX.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; TPX.yaw = CAM.yaw; const want = clamp(-dy / Math.max(dt, 1e-3) * 0.006, -0.035, 0.035) * (0.4 + sp);
-  TPX.roll = damp(TPX.roll, want, 6, dt); camera.rotateZ(TPX.roll);
+  void want;
   } catch (e) { } }; }
-setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { STX, TPX, stxFrameX: dt => stxFrame(dt), animPM: dt => animatePlayer(dt) }); }, 1700);
-// ---------- a smoother, less robotic run for the player: eased amplitude, knee lift, arm lag, torso twist and a double bounce ----------
-{ const _ah2 = animateHuman; animateHuman = function (H, S, dt) { _ah2(H, S, dt); if (H !== PM) return;
-  const on = S.ground && !S.swim && !(S.slide > 0) && !(S.down > 0) && !S.act && !S.skate; const sp = S.spd || 0;
-  S.rAmp = damp(S.rAmp || 0, on ? clamp(sp / 2.2, 0, 1) : 0, 7, dt); const run = clamp((sp - 2) / 6, 0, 1); S.rRun = damp(S.rRun || 0, run, 4, dt);
-  if (!on || S.rAmp < 0.02) return; const L = H.limbs, A = S.rAmp, R = S.rRun, ph = S.phase;
-  for (const s of [-1, 1]) { const o = s > 0 ? 0 : Math.PI, sw = Math.sin(ph + o);
-    const hip = s * Math.sin(ph) * (0.32 + R * 0.5) - R * 0.08; L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, hip, A);
-    const lift = Math.pow(Math.max(0, -Math.sin(ph + o + 0.55)), 1.3) * (0.45 + R * 1.15) + 0.08 + R * 0.12; L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, lift, A);
-    if (!S.aim && !S.phoneUp) { const arm = -s * Math.sin(ph - 0.25) * (0.3 + R * 0.55) - R * 0.25; L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, arm, A); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -(0.35 + R * 0.95) - Math.max(0, sw) * 0.25 * R, A); L[s].sh.rotation.z = (s > 0 ? 0.08 : -0.08) + s * R * 0.06; } }
-  const bounce = (0.5 - 0.5 * Math.cos(ph * 2)) * (0.025 + R * 0.045) * A; H.body.position.y = bounce;
-  H.body.rotation.x = lerp(H.body.rotation.x, 0.05 + R * 0.2, A); if (!S.aim) H.body.rotation.y = Math.sin(ph) * (0.06 + R * 0.1) * A; H.body.rotation.z = Math.sin(ph) * 0.03 * A;
-}; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { STX, TPX, stxFrameX: dt => stxFrame(dt) }); }, 1700);
 }
 </script>
 </body></html>
