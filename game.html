@@ -7835,7 +7835,7 @@ function memoryFrame() {
     const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 7 || Math.abs(p.y - P.y) > 2) continue;
     const m = memTop(p); if (!m || !MEMLINE[m.k]) continue;
     p.memSaid = GAME.t + 25; const bad = MEMBAD.has(m.k); SAY['mem_' + m.k] = MEMLINE[m.k]; p.sayCd = 0; say(p, 'mem_' + m.k, bad ? (m.k === 'shot' || m.k === 'aimed' ? 'scared' : 'mad') : '');
-    if (bad && (m.k === 'shot' || m.k === 'aimed') && p.persona.temper !== 'brave' && p.state !== 'fight' && !p.beach) { p.state = 'flee'; p.fleeT = 5; }
+    if (bad && (m.k === 'shot' || m.k === 'aimed') && p.memMood === 'scared' && p.persona.temper !== 'brave' && p.state !== 'fight' && !p.beach) { p.state = 'flee'; p.fleeT = 5; }
     else if (bad && p.persona.temper === 'brave' && (m.k === 'punched' || m.k === 'pickpocket') && p.state !== 'fight' && rnd() < 0.5) { p.state = 'fight'; p.fightT = 12; toast(p.persona.name + ' remembers you. He wants payback!', 2.2); }
     break;
   }
@@ -16005,9 +16005,16 @@ function stxFrame(dt) {
   if (!GAME.running || JAIL.active) return; const P = PLAYER, gun = stxGunOut();
   for (const p of PEDS) { if (!p.active || p.state === 'down') continue; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
     // people who want to fight you: most of them chicken out when they see your gun
+    if (p.stxCalm > GAME.t) { p.punchCd = Math.max(p.punchCd || 0, 1.2); if (p.state === 'fight') { p.fightT = 0; p.startedIt = false; p.state = p.stxBack ? 'hands' : 'flee'; p.fleeT = 4; p.handsT = 1.2; } }
+    // a fight that started BECAUSE you had your gun out stays a fight (no 'my bad' lines)
+    if (p.state === 'fight' && !p._wasF) { p._wasF = true; if (gun) p.gunChk = true; }
     if (gun && p.state === 'fight' && d < 16 && !p.gunChk) { p.gunChk = true;
-      if (Math.random() < 0.75) { p.fightT = 0; p.startedIt = false; p.angry = false; p.sayCd = 0; try { sayLine(p, pick(STX.lines), 'scared'); } catch (e) { } p.state = 'hands'; p.handsT = 2.2; } }
-    if (p.state !== 'fight') p.gunChk = false;
+      if (Math.random() < 0.75) { p.fightT = 0; p.startedIt = false; p.angry = false; p.sayCd = 0; try { sayLine(p, pick(STX.lines), 'scared'); } catch (e) { } p.state = 'hands'; p.handsT = 1.2; p.stxBack = GAME.t + 1.0; p.stxCalm = GAME.t + 8; } }
+    // once they've said sorry they don't start swinging again (even with your gun on them): freeze a second, then run
+    if (p.stxCalm > GAME.t && p.state === 'fight') { p.fightT = 0; p.startedIt = false; p.angry = false; if (p.stxBack) { p.state = 'hands'; p.handsT = 1.2; } else { p.state = 'flee'; p.fleeT = 4; } }
+    // after backing off they stay visible and walk away from you (instead of snapping back to some far-off route)
+    if (p.stxBack && p.state === 'hands' && GAME.t > p.stxBack) { p.stxBack = 0; p.state = 'flee'; p.fleeT = 4; }
+    if (p.state !== 'fight') { p.gunChk = false; p._wasF = false; }
     // street gunners: point your gun at one and he either turns on you or gives up
     const s = p.soc; if (!s || s.k !== 'gun') continue;
     if (gun && !s.thr && d < 32 && stxAimedAt(p.x, p.y, p.z, d)) { s.thr = true;
@@ -16051,6 +16058,18 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { STX
     spring('hip' + s, l.hip.rotation, 'x', 900, 40); spring('knee' + s, l.knee.rotation, 'x', 500, 28);
     if (!S.aim && !S.phoneUp) { spring('sh' + s, l.sh.rotation, 'x', 450, 26); spring('el' + s, l.el.rotation, 'x', 220, 16); spring('shz' + s, l.sh.rotation, 'z', 300, 20); } else { delete M['sh' + s]; delete M['el' + s]; delete M['shz' + s]; } }
 }; }
+
+// ---------- people who remember you react in different ways: sometimes scared, sometimes they laugh it off, sometimes serious ----------
+const MEMX = {
+  aimed: { scared: ['oh no, not the gun guy again...', 'please, i got nothing!', "don't point that thing at me again!"], laugh: ['haha, gun guy! you scared me last time', "lol you again? put the toy away", 'haha relax rambo'], serious: ['you pointed a gun at me. not cool.', "i haven't forgotten that gun, man."] },
+  shot: { scared: ['you shot me! stay back!', 'get away from me!', "i'm calling the cops if you come closer!"], laugh: ['haha my arm still hurts, crazy guy', 'lol you really shot me bro'], serious: ['you shot me. i remember your face.', "keep walking. we're done."] },
+  pickpocket: { scared: ["please don't take my wallet again!", 'my pockets are empty, i swear!'], laugh: ['haha nice try last time, thief', "lol my wallet's in my shoe now"], serious: ['watch your hands, thief.', 'i know what you tried. keep walking.'] },
+  punched: { scared: ['not you again... please no', "don't hit me again man!"], laugh: ['haha you hit like my grandma', 'lol my jaw is fine, no worries'], serious: ['you punched me. you owe me an apology.', 'stay away from me.'] },
+  ranover: { scared: ['ahh the car guy! stay away!', 'please drive carefully this time!'], laugh: ['haha learn to drive man!', 'lol my back still hurts from your car'], serious: ['you ran me over. that was not cool.', "that's the guy who hit me."] },
+  crashed_you: { scared: ['oh no, the crash guy...'], laugh: ['haha my poor bumper', 'lol you owe me a car, bro'], serious: ['you wrecked my car, man.', 'still waiting for you to pay for my bumper.'] },
+  argued: { scared: ["please, i don't want trouble."], laugh: ['haha you again? still mad?'], serious: ['oh. you.', "look, i don't want to argue again."] } };
+for (const k in MEMX) MEMLINE[k] = [].concat(MEMX[k].scared, MEMX[k].laugh, MEMX[k].serious);
+{ const _sy2 = say; say = function (p, kind, cls) { if (typeof kind === 'string' && kind.startsWith('mem_')) { const X = MEMX[kind.slice(4)]; if (X) { const r = Math.random(), cat = r < 0.38 ? 'scared' : r < 0.7 ? 'laugh' : 'serious'; SAY[kind] = X[cat]; cls = cat === 'scared' ? 'scared' : cat === 'serious' ? 'mad' : ''; if (p) p.memMood = cat; } } return _sy2.call(this, p, kind, cls); }; }
 }
 </script>
 </body></html>
