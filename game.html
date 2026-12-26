@@ -7813,7 +7813,7 @@ function memTop(p) { if (!p.mem || !p.mem.length) return null; for (let i = p.me
 function memAgo(t) { const s = GAME.t - t; return s < 60 ? 'just now' : s < 300 ? 'a few minutes ago' : 'a while ago'; }
 {
   const _pr = pedReset; pedReset = function (p, a, b, c) { p.mem = []; p.memSaid = 0; return _pr(p, a, b, c); };
-  const _gr = greeting; greeting = function (p) { const m = memTop(p); if (m && MEMLINE[m.k]) return pick(MEMLINE[m.k]); return _gr(p); };
+  const _gr = greeting; greeting = function (p) { const m = memTop(p); if (m && MEMLINE[m.k] && !m.said) { m.said = true; return pick(MEMLINE[m.k]); } return _gr(p); };
   const _cc = chatContext; chatContext = function (p) {
     let s = _cc(p); if (!p.mem || !p.mem.length) return s;
     const seen = []; for (const m of p.mem) { const t = MEMTXT[m.k] + ' (' + memAgo(m.t) + ')'; if (!seen.includes(t)) seen.push(t); }
@@ -7821,7 +7821,7 @@ function memAgo(t) { const s = GAME.t - t; return s < 60 ? 'just now' : s < 300 
   };
   const _sr = scriptedReply; scriptedReply = function (p, text) {
     let out = _sr(p, text); const m = memTop(p);
-    if (m && MEMBAD.has(m.k) && rnd() < 0.45 && !/<mood:(angry|scared)>/.test(out)) out = pick(MEMLINE[m.k]) + ' ' + out;
+    if (m && MEMBAD.has(m.k) && !m.said && rnd() < 0.45 && !/<mood:(angry|scared)>/.test(out)) { m.said = true; out = pick(MEMLINE[m.k]) + ' ' + out; }
     return out;
   };
   const _oc = openChat; openChat = function (p) { _oc(p); rememberOnce(p, 'talked'); };
@@ -7833,8 +7833,8 @@ function memoryFrame() {
   for (const p of PEDS) {
     if (!p.active || !p.mem || !p.mem.length || p.memSaid > GAME.t || p.state === 'down' || p.state === 'talk') continue;
     const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > 7 || Math.abs(p.y - P.y) > 2) continue;
-    const m = memTop(p); if (!m || !MEMLINE[m.k]) continue;
-    p.memSaid = GAME.t + 25; const bad = MEMBAD.has(m.k); SAY['mem_' + m.k] = MEMLINE[m.k]; p.sayCd = 0; say(p, 'mem_' + m.k, bad ? (m.k === 'shot' || m.k === 'aimed' ? 'scared' : 'mad') : '');
+    const m = memTop(p); if (!m || !MEMLINE[m.k] || m.said) continue;
+    m.said = true; p.memSaid = GAME.t + 25; const bad = MEMBAD.has(m.k); SAY['mem_' + m.k] = MEMLINE[m.k]; p.sayCd = 0; say(p, 'mem_' + m.k, bad ? (m.k === 'shot' || m.k === 'aimed' ? 'scared' : 'mad') : '');
     if (bad && (m.k === 'shot' || m.k === 'aimed') && p.memMood === 'scared' && p.persona.temper !== 'brave' && p.state !== 'fight' && !p.beach) { p.state = 'flee'; p.fleeT = 5; }
     else if (bad && p.persona.temper === 'brave' && (m.k === 'punched' || m.k === 'pickpocket') && p.state !== 'fight' && rnd() < 0.5) { p.state = 'fight'; p.fightT = 12; toast(p.persona.name + ' remembers you. He wants payback!', 2.2); }
     break;
