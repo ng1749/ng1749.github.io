@@ -15576,8 +15576,8 @@ const QG_NAME = { start: 'start', boulders: 'boulder alley', sliders: 'crusher w
 function qgWorld(mode) {
   const sc = new THREE.Scene(), S = QG.S, night = mode === 'boss';
   sc.background = new THREE.Color(night ? 0x2a1630 : 0x8fd3ff); sc.fog = new THREE.Fog(night ? 0x2a1630 : 0xbfe6ff, 40, 170);
-  sc.add(new THREE.HemisphereLight(night ? 0xffd0e0 : 0xffffff, night ? 0x503040 : 0x6a8a50, night ? 1.5 : 1.15));
-  const sun = new THREE.DirectionalLight(night ? 0xffc8a0 : 0xfff3d6, night ? 1.6 : 2.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 }); sun.shadow.bias = -0.0005; sc.add(sun, sun.target); QG.sun = sun;
+  sc.add(new THREE.HemisphereLight(night ? 0xffd0e0 : 0xffffff, night ? 0x503040 : 0x6a8a50, night ? 0.75 : 0.55)); const fill = new THREE.DirectionalLight(night ? 0x8a7aff : 0xa8c8ff, night ? 0.5 : 0.45); fill.position.set(30, 25, -40); sc.add(fill);
+  const sun = new THREE.DirectionalLight(night ? 0xffb890 : 0xffe9c4, night ? 1.4 : 2.9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 }); sun.shadow.bias = -0.0005; sc.add(sun, sun.target); QG.sun = sun;
   S.secs = []; S.obs = []; S.pits = []; S.plats = []; S.solid = []; S.fx = [];
   const add = (m, cast) => { m.castShadow = cast !== false; m.receiveShadow = true; sc.add(m); return m; };
   const grassT = qgTex((g, w, h) => { g.fillStyle = night ? '#3a2a3a' : '#5fae4a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1600; i++) { g.fillStyle = night ? (Math.random() < 0.5 ? '#45304a' : '#2e2030') : (Math.random() < 0.5 ? '#6cbf55' : '#4f9a3c'); g.fillRect(Math.random() * w, Math.random() * h, 2, 4); } }, 256, 256, 6, 6);
@@ -15588,6 +15588,7 @@ function qgWorld(mode) {
   // sky dome
   const skyT = qgTex((g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); if (night) { gr.addColorStop(0, '#0b0618'); gr.addColorStop(0.55, '#3b1838'); gr.addColorStop(1, '#ff7a6a'); } else { gr.addColorStop(0, '#2b8cff'); gr.addColorStop(0.6, '#8fd3ff'); gr.addColorStop(1, '#e8f7ff'); } g.fillStyle = gr; g.fillRect(0, 0, w, h); if (!night) for (let i = 0; i < 18; i++) { g.fillStyle = 'rgba(255,255,255,.75)'; const x = Math.random() * w, y = 30 + Math.random() * 120; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + k * 14, y + Math.sin(k) * 5, 12 + Math.random() * 8, 0, 7); g.fill(); } } }, 1024, 256);
   skyT.wrapT = THREE.ClampToEdgeWrapping; const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({ map: skyT, side: THREE.BackSide, fog: false })); sc.add(sky); QG.sky = sky;
+  try { if (!QG.pm) QG.pm = new THREE.PMREMGenerator(QG.r); if (QG.env) QG.env.dispose(); const es = new THREE.Scene(); const sk2 = new THREE.Mesh(sky.geometry, sky.material); es.add(sk2); es.add(new THREE.Mesh(new THREE.SphereGeometry(30, 16, 8, 0, 6.3, 1.7, 1.44), new THREE.MeshBasicMaterial({ color: night ? 0x3a2a3a : 0x5fae4a, side: THREE.BackSide }))); QG.env = QG.pm.fromScene(es, 0.03).texture; sc.environment = QG.env; } catch (e) { }
   let z = 0; const rr = Math.random;
   for (const [type, len] of QG_SEC[mode]) {
     const z0 = z, z1 = z - len, sec = { type, z0, z1, len }; S.secs.push(sec); const mid = (z0 + z1) / 2;
@@ -15601,6 +15602,10 @@ function qgWorld(mode) {
     qgBuildSec(sc, sec, add, rr, night);
     z = z1;
   }
+  S.lamps = []; const postM = qgMat(0x1f2937, { metalness: 0.6, roughness: 0.35 }), bulbM = new THREE.MeshBasicMaterial({ color: night ? 0xffd08a : 0xfff2c8 });
+  for (let lz = -12; lz > (S.arena ? S.arena.z0 : z + 10); lz -= 24) for (const s of [-1, 1]) { const x = s * (QG_W / 2 - 0.3); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.6, 8), postM); p.position.set(x, 2.8, lz + (s > 0 ? 12 : 0)); p.castShadow = true; sc.add(p);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.1), postM); arm.position.set(x - s * 0.5, 5.55, p.position.z); sc.add(arm); const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), bulbM); bulb.position.set(x - s * 0.95, 5.35, p.position.z); sc.add(bulb); S.lamps.push(bulb.position); }
+  QG.pl = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(night ? 0xffb870 : 0xffe2b0, night ? 38 : 10, 22, 1.7); sc.add(l); QG.pl.push(l); }
   S.endZ = z; return sc;
 }
 function qgBuildSec(sc, sec, add, rr, night) {
@@ -15723,7 +15728,7 @@ function qgStep(dt) {
   const fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), str = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0), sp = (K.ShiftLeft || K.ShiftRight) ? 11 : 7.5;
   const fx = -Math.sin(QG.yaw), fz = -Math.cos(QG.yaw), rx = Math.cos(QG.yaw), rz = -Math.sin(QG.yaw); let wx = fx * fwd + rx * str, wz = fz * fwd + rz * str; const wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
   const ctl = S.stun > 0 ? 0.15 : 1, air = S.y > 0.02; S.vx = damp(S.vx, wx * sp * ctl, air ? 3 : 14, dt); S.vz = damp(S.vz, wz * sp * ctl, air ? 3 : 14, dt);
-  const kd = Math.exp(-2.6 * dt); S.kx *= kd; S.kz *= kd;
+  S.mineFly = Math.max(0, (S.mineFly || 0) - dt); const kd = Math.exp(-(S.mineFly > 0 ? 1.1 : 2.6) * dt); S.kx *= kd; S.kz *= kd;
   let nx = S.x + (S.vx + S.kx) * dt, nz = S.z + (S.vz + S.kz) * dt;
   const sup0 = qgSupported(S.x, S.z); if (QG.jump && S.y <= 0.02 && S.y > -0.2 && sup0 && S.stun <= 0.2) { S.vy = 7.2; try { sfxTone(420, 0.08, 'sine', 0.06, 620); } catch (e) { } } QG.jump = false;
   // solid walls (sliders, house)
@@ -15739,7 +15744,7 @@ function qgStep(dt) {
   const sec = S.secs.find(s => S.z <= s.z0 && S.z > s.z1) || S.secs[S.secs.length - 1]; if (sec !== S.sec) { S.sec = sec; if (sec.type !== 'start' && sec.z0 - 2 < S.cp.z) { S.cp = { x: 0, z: sec.z0 - 2 }; } }
   // obstacles
   for (const o of S.obs) {
-    if (o.k === 'mine') { if (!o.live) continue; o.led.visible = Math.sin(T * 5 + o.ph) > 0.2; if (Math.abs(S.z - o.z) < 0.7 && Math.abs(S.x - o.x) < 0.7 && Math.hypot(S.x - o.x, S.z - o.z) < 0.62 && S.y < 0.4) { o.live = false; o.g.visible = false; qgBoom(o.x, 0, o.z, true); S.hurt = 0; qgKnock(S.x - o.x * 0.3, 1, 26, 9, '💥 landmine!'); S.stun = 0.9; S.shake = 0.9; } }
+    if (o.k === 'mine') { if (!o.live) continue; o.led.visible = Math.sin(T * 5 + o.ph) > 0.2; if (Math.abs(S.z - o.z) < 0.7 && Math.abs(S.x - o.x) < 0.7 && Math.hypot(S.x - o.x, S.z - o.z) < 0.62 && S.y < 0.4) { o.live = false; o.g.visible = false; qgBoom(o.x, 0, o.z, true); S.hurt = 0; qgKnock((S.x - o.x) * 0.3, 1, 72, 14, '💥 landmine!'); S.stun = 1.3; S.shake = 1.1; S.mineFly = 1.6; } }
     else if (o.k === 'laser') { const y = 0.25 + (1 + Math.sin(T * o.sp + o.ph)) * 1.45; o.g.position.y = y; if (Math.abs(S.z - o.z) < 0.4 && y > S.y + 0.05 && y < S.y + 1.75) { qgKnock(0, 1, 16, 4, '⚡ zapped by a laser!'); try { sfxTone(1400, 0.15, 'sawtooth', 0.08, 300); } catch (e) { } } }
     else if (o.k === 'hammer') { const a = Math.sin(T * o.sp + o.ph) * 1.25; o.pv.rotation.z = a; const hx = Math.sin(a) * 7.9, hy = 9 - Math.cos(a) * 7.9; if (Math.abs(S.z - o.z) < 1.4 && Math.abs(S.x - hx) < 1.5 && Math.abs(S.y + 0.9 - hy) < 1.6) { const dir = Math.cos(T * o.sp + o.ph) >= 0 ? 1 : -1; qgKnock(dir, 0.15, 17, 5, '🔨 bonk!'); try { sfxTone(140, 0.2, 'square', 0.15, 60); } catch (e) { } } }
     else if (o.k === 'cannon') { o.t -= dt; if (o.t <= 0 && Math.abs(S.z - o.z) < 70) { o.t = o.every; const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), S.ballM); b.castShadow = true; const y = o.low ? 0.55 : 1.25; b.position.set(o.s * (QG_W / 2 - 1.8), y, o.z); QG.sc.add(b); S.balls.push({ m: b, vx: -o.s * 15, t: 3 }); if (Math.abs(S.z - o.z) < 30) try { sfxNoise(0.25, 500, 'lowpass', 0.18, 120); } catch (e) { } } }
@@ -15805,7 +15810,7 @@ function qgDraw(dt) {
   if (QG.view) { QG.kick = Math.max(0, (QG.kick || 0) - dt * 8); QG.view.position.set(Math.sin(S.bob) * 0.02 * Math.min(1, mv / 7), bob * 0.5, QG.kick * 0.06); if (QG.gun) QG.gun.rotation.x = QG.kick * 0.35 + (S.reload > 0 ? 0.9 * Math.sin(Math.min(1, (1.6 - S.reload) / 1.6) * Math.PI) : 0);
     if (!QG.gun) { QG.armL.position.y = -0.32 + Math.sin(S.bob) * 0.03 * Math.min(1, mv / 7); QG.armR.position.y = -0.32 - Math.sin(S.bob) * 0.03 * Math.min(1, mv / 7); } }
   QG.sun.position.set(S.x - 30, 60, S.z + 25); QG.sun.target.position.set(S.x, 0, S.z - 10); QG.sky.position.set(S.x, 0, S.z);
-  QG.r.render(QG.sc, cam);
+  qgRender(cam, dt, mv);
   const m = Math.floor(S.t / 60), s = Math.floor(S.t % 60); $('qgTime').textContent = (S.mode === 'boss' ? (S.phase === 'boss' ? '👹 BOSS' : '👹 BOSS RUSH') : '🏠 RACE HOME') + ' · ⏱ ' + m + ':' + String(s).padStart(2, '0'); $('qgTime').style.color = S.t < (S.phase === 'boss' ? 15 : 60) ? '#f87171' : '#fff';
   $('qgSec').textContent = S.sec ? '📍 ' + QG_NAME[S.sec.type] : ''; const goal = S.mode === 'home' ? (S.door ? S.door.z : S.endZ) : S.arena.z0; $('qgDist').textContent = S.phase === 'boss' ? '' : (S.mode === 'home' ? '🏠 ' : '👹 ') + Math.max(0, Math.round(S.z - goal)) + 'm';
   if (S.phase === 'boss') { $('qgAmmo').textContent = S.reload > 0 ? '🔫 reloading...' : '🔫 ' + S.ammo + '/8'; $('qgBossHp').style.width = (S.boss.hp / S.boss.max * 100).toFixed(1) + '%'; $('qgMyHpF').style.width = S.hp + '%'; $('qgMyHpF').style.background = S.hp < 35 ? '#ef4444' : '#22c55e'; }
@@ -15841,6 +15846,56 @@ function qgCabBuild() {
 }
 { const _bj = buildJobs; buildJobs = function () { _bj(); qgCabBuild(); }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { QG, qgOpen, qgClose, qgStart, qgStepX: dt => qgStep(dt), qgDrawX: dt => qgDraw(dt) }); }, 1700);
+
+// ---------- Quickly Game post pass: camera motion blur (turning + running) and a soft vignette ----------
+const QGPP = { rt: null, mat: null, q: null, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), py: 0, pp: 0, w: 0, h: 0 };
+function qgRender(cam, dt, mv) {
+  const r = QG.r, S = QG.S; if (S && S.lamps && QG.pl) { const near = S.lamps.map(p => [Math.abs(p.z - S.z) + Math.abs(p.x - S.x) * 0.3, p]).sort((a, b) => a[0] - b[0]); QG.pl.forEach((l, i) => { const p = near[i] && near[i][1]; if (p) l.position.set(p.x, p.y - 0.3, p.z); }); }
+  if (!r.capabilities.isWebGL2) { r.render(QG.sc, cam); return; }
+  const pr = r.getPixelRatio(), w = Math.max(1, Math.floor(QG.w * pr)), h = Math.max(1, Math.floor(QG.h * pr));
+  if (!QGPP.rt || QGPP.w !== w || QGPP.h !== h) { if (QGPP.rt) QGPP.rt.dispose(); QGPP.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true }); QGPP.w = w; QGPP.h = h; }
+  if (!QGPP.mat) { QGPP.mat = new THREE.ShaderMaterial({ uniforms: { tS: { value: null }, rv: { value: new THREE.Vector2() }, fw: { value: 0 }, vig: { value: 0.32 } }, depthTest: false, depthWrite: false, toneMapped: true,
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: 'uniform sampler2D tS;uniform vec2 rv;uniform float fw;uniform float vig;varying vec2 vUv;float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}' +
+        'void main(){vec2 c=vUv-.5;vec2 bv=rv+c*fw;vec3 col;if(dot(bv,bv)>1e-8){col=vec3(0.);float j=ign(gl_FragCoord.xy)-.5;float ws=0.;for(int i=0;i<14;i++){float t=(float(i)+.5+j)/14.-.5;float wt=1.-abs(t)*1.1;col+=texture2D(tS,vUv+bv*t).rgb*wt;ws+=wt;}col/=ws;}else col=texture2D(tS,vUv).rgb;' +
+        'col*=1.-dot(c,c)*vig;gl_FragColor=vec4(col,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    QGPP.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), QGPP.mat); QGPP.q.frustumCulled = false; QGPP.sc = new THREE.Scene(); QGPP.sc.add(QGPP.q); QGPP.py = QG.yaw; QGPP.pp = QG.pitch; }
+  // how far the view moved this frame, as a fraction of the screen (half a frame of shutter)
+  let dy = QG.yaw - QGPP.py, dp = QG.pitch - QGPP.pp; QGPP.py = QG.yaw; QGPP.pp = QG.pitch; if (Math.abs(dy) > 1 || Math.abs(dp) > 1) { dy = dp = 0; }
+  const fy = cam.fov * Math.PI / 180, fx = 2 * Math.atan(Math.tan(fy / 2) * cam.aspect), k = 0.55; let vx = dy / fx * k, vy = -dp / fy * k; const L = Math.hypot(vx, vy); if (L > 0.06) { vx *= 0.06 / L; vy *= 0.06 / L; }
+  const sp = (mv || 0) + Math.hypot(S ? S.kx : 0, S ? S.kz : 0); QGPP.mat.uniforms.rv.value.set(vx, vy); QGPP.mat.uniforms.fw.value = Math.min(0.06, sp * dt * 0.06);
+  r.setRenderTarget(QGPP.rt); r.render(QG.sc, cam); r.setRenderTarget(null); QGPP.mat.uniforms.tS.value = QGPP.rt.texture; r.render(QGPP.sc, QGPP.cam);
+}
+// ================= Shows app on the phone: P and F, Sonic, BCG. Each clip is added once from your own device and saved in this browser only =================
+const SHOWS = [{ k: 'pf', name: 'P and F', col: '#22c55e' }, { k: 'sonic', name: 'Sonic', col: '#2563eb' }, { k: 'bcg', name: 'BCG', col: '#84cc16' }];
+const SHW = { db: null, url: null };
+function shDb() { return SHW.db || (SHW.db = new Promise((ok, no) => { try { const r = indexedDB.open('coralinaShows', 1); r.onupgradeneeded = () => r.result.createObjectStore('clips'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); }
+async function shGet(k) { try { const db = await shDb(); return await new Promise(ok => { const q = db.transaction('clips').objectStore('clips').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
+async function shPut(k, blob) { const db = await shDb(); return new Promise((ok, no) => { const t = db.transaction('clips', 'readwrite'); t.objectStore('clips').put(blob, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+function shStop() { const v = document.getElementById('shVid'); if (v) { try { v.pause(); } catch (e) { } v.removeAttribute('src'); } if (SHW.url) { URL.revokeObjectURL(SHW.url); SHW.url = null; } }
+{ const _sa = stopApp; stopApp = function () { shStop(); return _sa.apply(this, arguments); }; }
+async function appShows() {
+  const b = phoneScreen('Shows', true); PHONE.app = 'shows';
+  const list = document.createElement('div'); list.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:6px 2px'; b.appendChild(list);
+  for (const s of SHOWS) { const has = await shGet(s.k); if (PHONE.app !== 'shows') return;
+    const row = document.createElement('button'); row.className = 'btn'; row.style.cssText = 'display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:16px';
+    row.innerHTML = '<i style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:900 15px Inter,sans-serif;color:#fff;font-style:normal;flex:none"></i><span style="display:flex;flex-direction:column"><b style="font:900 17px Inter,sans-serif"></b><small style="opacity:.75"></small></span>';
+    row.querySelector('i').style.background = s.col; row.querySelector('i').textContent = s.name === 'P and F' ? 'P&F' : s.name.slice(0, 3); row.querySelector('b').textContent = s.name; row.querySelector('small').textContent = has ? '▶ watch' : '+ add the clip from your device';
+    row.onclick = () => has ? shPlay(s, has) : shPick(s); list.appendChild(row); }
+  const n = document.createElement('small'); n.style.cssText = 'display:block;opacity:.6;margin-top:8px;line-height:1.35'; n.textContent = 'clips you add stay on this device only.'; b.appendChild(n);
+}
+function shPick(s) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*';
+  inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; try { await shPut(s.k, f); toast(s.name + ' added', 1.4); if (PHONE.open) shPlay(s, f); } catch (e) { toast('could not save that clip', 2); } }; inp.click(); }
+function shPlay(s, blob) {
+  shStop(); const b = phoneScreen(s.name, true); PHONE.app = 'shows'; const back = $('phoneScreen').querySelector('.pback'); if (back) back.onclick = () => { shStop(); appShows(); };
+  const box = document.createElement('div'); box.style.cssText = 'position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;margin-top:4px'; b.appendChild(box);
+  const v = document.createElement('video'); v.id = 'shVid'; v.controls = true; v.playsInline = true; v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000'; box.appendChild(v);
+  SHW.url = URL.createObjectURL(blob); v.src = SHW.url; v.play().catch(() => { });
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px'; b.appendChild(row);
+  const fs = document.createElement('button'); fs.className = 'btn'; fs.style.flex = '1'; fs.textContent = '⛶ full screen'; fs.onclick = () => { try { (v.requestFullscreen || v.webkitRequestFullscreen).call(v); } catch (e) { } }; row.appendChild(fs);
+  const ch = document.createElement('button'); ch.className = 'btn'; ch.style.flex = '1'; ch.textContent = '↺ change clip'; ch.onclick = () => shPick(s); row.appendChild(ch);
+}
+{ const i = APPS.findIndex(a => a.name === 'Shop'); APPS.splice(i < 0 ? APPS.length : i, 0, { name: 'Shows', col: '#ef4444', fn: () => appShows() }); }
 }
 </script>
 </body></html>
