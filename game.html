@@ -16070,6 +16070,22 @@ const MEMX = {
   argued: { scared: ["please, i don't want trouble."], laugh: ['haha you again? still mad?'], serious: ['oh. you.', "look, i don't want to argue again."] } };
 for (const k in MEMX) MEMLINE[k] = [].concat(MEMX[k].scared, MEMX[k].laugh, MEMX[k].serious);
 { const _sy2 = say; say = function (p, kind, cls) { if (typeof kind === 'string' && kind.startsWith('mem_')) { const X = MEMX[kind.slice(4)]; if (X) { const r = Math.random(), cat = r < 0.38 ? 'scared' : r < 0.7 ? 'laugh' : 'serious'; SAY[kind] = X[cat]; cls = cat === 'scared' ? 'scared' : cat === 'serious' ? 'mad' : ''; if (p) p.memMood = cat; } } return _sy2.call(this, p, kind, cls); }; }
+
+// ---------- no teleporting: a ped who starts walking/fleeing while off his sidewalk route used to snap onto it ----------
+{ const _rs = pedReset; pedReset = function (p, a, b, c) { p._rsF = true; return _rs(p, a, b, c); };
+  const _up = updatePeds; updatePeds = function (dt, t, px, pz) {
+    const keep = [];
+    for (const p of PEDS) if (p.active && (p.state === 'walk' || p.state === 'flee')) { p._rsF = false; keep.push(p, p.x, p.z, p.state, p.fleeT); }
+    _up(dt, t, px, pz);
+    for (let i = 0; i < keep.length; i += 5) { const p = keep[i], ox = keep[i + 1], oz = keep[i + 2], st = keep[i + 3];
+      if (p._rsF || !p.active) continue; const j = Math.hypot(p.x - ox, p.z - oz), lim = 6 * Math.max(dt, 0.016) + 0.25;
+      if (j <= lim) continue;
+      // he jumped: put him back and move him naturally instead
+      p.x = ox; p.z = oz; p.y = 0.15;
+      if (st === 'flee' && p.fleeT > 0) { const ax = ox - px, az = oz - pz, L = Math.hypot(ax, az) || 1; let dx = ax / L, dz = az / L;
+        const nx = ox + dx * 4.6 * dt, nz = oz + dz * 4.6 * dt; if (typeof solidAt === 'function' && solidAt(nx, nz)) { const t2 = dx; dx = -dz; dz = t2; }
+        p.x += dx * 4.6 * dt; p.z += dz * 4.6 * dt; p.h = Math.atan2(dx, dz); }
+      else { p.state = 'return'; } } }; }
 }
 </script>
 </body></html>
