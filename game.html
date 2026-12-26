@@ -15866,39 +15866,31 @@ function qgRender(cam, dt, mv) {
   const sp = (mv || 0) + Math.hypot(S ? S.kx : 0, S ? S.kz : 0); QGPP.mat.uniforms.rv.value.set(vx, vy); QGPP.mat.uniforms.fw.value = Math.min(0.06, sp * dt * 0.06);
   r.setRenderTarget(QGPP.rt); r.render(QG.sc, cam); r.setRenderTarget(null); QGPP.mat.uniforms.tS.value = QGPP.rt.texture; r.render(QGPP.sc, QGPP.cam);
 }
-// ================= Shows app on the phone: P and F, Sonic, BCG. Each clip is added once from your own device and saved in this browser only =================
-const SHOWS = [{ k: 'pf', name: 'P and F', col: '#22c55e' }, { k: 'sonic', name: 'Sonic', col: '#2563eb' }, { k: 'bcg', name: 'BCG', col: '#84cc16' }];
-const SHW = { db: null, url: null };
-function shDb() { return SHW.db || (SHW.db = new Promise((ok, no) => { try { const r = indexedDB.open('coralinaShows', 1); r.onupgradeneeded = () => r.result.createObjectStore('clips'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } })); }
-async function shGet(k) { try { const db = await shDb(); return await new Promise(ok => { const q = db.transaction('clips').objectStore('clips').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch (e) { return null; } }
-async function shPut(k, blob) { const db = await shDb(); return new Promise((ok, no) => { const t = db.transaction('clips', 'readwrite'); t.objectStore('clips').put(blob, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
-async function shBundled(k) { if (k in SHW) return SHW[k]; let u = null; try { const r = await fetch('shows/' + k + '.mp4', { method: 'HEAD' }); if (r.ok && /video|octet/.test(r.headers.get('content-type') || 'video')) u = 'shows/' + k + '.mp4'; } catch (e) { } SHW[k] = u; return u; }
-function shStop() { const v = document.getElementById('shVid'); if (v) { try { v.pause(); } catch (e) { } v.removeAttribute('src'); } if (SHW.url) { URL.revokeObjectURL(SHW.url); SHW.url = null; } }
+// ================= Shows app on the phone: P and F, Sonic, BCG. Streams each clip from its official YouTube upload (nothing to download) =================
+const SHOWS = [{ k: 'pf', name: 'P and F', col: '#22c55e', yt: 'DHovSILJWw4', sub: 'Ask A Foolish Question' }, { k: 'sonic', name: 'Sonic', col: '#2563eb', yt: 'L1SPOUisVMo', sub: 'Team Sonic Race' }, { k: 'bcg', name: 'BCG', col: '#84cc16', yt: 'i3shYnLvRFA', sub: 'Switching Parental Roles' }];
+function shStop() { const f = document.getElementById('shVid'); if (f) f.remove(); }
 { const _sa = stopApp; stopApp = function () { shStop(); return _sa.apply(this, arguments); }; }
-async function appShows() {
-  const b = phoneScreen('Shows', true); PHONE.app = 'shows';
+function appShows() {
+  shStop(); const b = phoneScreen('Shows', true); PHONE.app = 'shows';
   const list = document.createElement('div'); list.style.cssText = 'display:flex;flex-direction:column;gap:10px;padding:6px 2px'; b.appendChild(list);
-  for (const s of SHOWS) { const has = (await shGet(s.k)) || (await shBundled(s.k)); if (PHONE.app !== 'shows') return;
-    const row = document.createElement('button'); row.className = 'btn'; row.style.cssText = 'display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:16px';
+  for (const s of SHOWS) { const row = document.createElement('button'); row.className = 'btn'; row.style.cssText = 'display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:16px';
     row.innerHTML = '<i style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:900 15px Inter,sans-serif;color:#fff;font-style:normal;flex:none"></i><span style="display:flex;flex-direction:column"><b style="font:900 17px Inter,sans-serif"></b><small style="opacity:.75"></small></span>';
-    row.querySelector('i').style.background = s.col; row.querySelector('i').textContent = s.name === 'P and F' ? 'P&F' : s.name.slice(0, 3); row.querySelector('b').textContent = s.name; row.querySelector('small').textContent = has ? '▶ watch' : '+ add the clip from your device';
-    row.onclick = () => has ? shPlay(s, has) : shPick(s); list.appendChild(row); }
-  const n = document.createElement('small'); n.style.cssText = 'display:block;opacity:.6;margin-top:8px;line-height:1.35'; n.textContent = 'clips you add stay on this device only.'; b.appendChild(n);
+    row.querySelector('i').style.background = s.col; row.querySelector('i').textContent = s.name === 'P and F' ? 'P&F' : s.name.slice(0, 3); row.querySelector('b').textContent = s.name; row.querySelector('small').textContent = '▶ ' + s.sub;
+    row.onclick = () => shPlay(s); list.appendChild(row); }
 }
-function shPick(s) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*';
-  inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return; try { await shPut(s.k, f); toast(s.name + ' added', 1.4); if (PHONE.open) shPlay(s, f); } catch (e) { toast('could not save that clip', 2); } }; inp.click(); }
-function shPlay(s, blob) {
-  shStop(); const b = phoneScreen(s.name, true); PHONE.app = 'shows'; const back = $('phoneScreen').querySelector('.pback'); if (back) back.onclick = () => { shStop(); appShows(); };
+function shPlay(s) {
+  shStop(); const b = phoneScreen(s.name, true); PHONE.app = 'shows'; const back = $('phoneScreen').querySelector('.pback'); if (back) back.onclick = () => appShows();
   const box = document.createElement('div'); box.style.cssText = 'position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;margin-top:4px'; b.appendChild(box);
-  const v = document.createElement('video'); v.id = 'shVid'; v.controls = true; v.playsInline = true; v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000'; box.appendChild(v);
-  if (typeof blob === 'string') v.src = blob; else { SHW.url = URL.createObjectURL(blob); v.src = SHW.url; } v.play().catch(() => { });
+  const f = document.createElement('iframe'); f.id = 'shVid'; f.src = 'https://www.youtube-nocookie.com/embed/' + s.yt + '?autoplay=1&rel=0&playsinline=1&modestbranding=1'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+  f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0'; box.appendChild(f);
+  const t = document.createElement('div'); t.style.cssText = 'margin-top:10px;font:800 14px Inter,sans-serif;opacity:.85'; t.textContent = s.sub; b.appendChild(t);
   const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;margin-top:10px'; b.appendChild(row);
-  const fs = document.createElement('button'); fs.className = 'btn'; fs.style.flex = '1'; fs.textContent = '⛶ full screen'; fs.onclick = () => { try { (v.requestFullscreen || v.webkitRequestFullscreen).call(v); } catch (e) { } }; row.appendChild(fs);
-  const ch = document.createElement('button'); ch.className = 'btn'; ch.style.flex = '1'; ch.textContent = '↺ change clip'; ch.onclick = () => shPick(s); row.appendChild(ch);
+  const fs = document.createElement('button'); fs.className = 'btn'; fs.style.flex = '1'; fs.textContent = '⛶ full screen'; fs.onclick = () => { try { (box.requestFullscreen || box.webkitRequestFullscreen).call(box); } catch (e) { } }; row.appendChild(fs);
+  const yt = document.createElement('button'); yt.className = 'btn'; yt.style.flex = '1'; yt.textContent = '↗ open on youtube'; yt.onclick = () => { try { window.open('https://www.youtube.com/watch?v=' + s.yt, '_blank', 'noopener'); } catch (e) { } }; row.appendChild(yt);
 }
 { const i = APPS.findIndex(a => a.name === 'Shop'); APPS.splice(i < 0 ? APPS.length : i, 0, { name: 'Shows', col: '#ef4444', fn: () => appShows() }); }
 // ================= LIL TIMMY+: more mechanics and variety inside the SAME levels =================
-// Every attempt mixes 2 extra traps into the level you're on (saw blades, conveyor belts, glass panes, bowling pins, launch pistons,
+// Every attempt mixes 1 extra trap into the level you're on (saw blades, conveyor belts, glass panes, bowling pins, launch pistons,
 // crushers, cannons, air vents, portals), 3 bonus stars, a random twist (low/heavy gravity, wind, ice), combos, and a launch style (1-4).
 const RDX_CAND = {
   1: ['conveyor', 'saw', 'glass', 'pins', 'vent', 'cannon'],
@@ -15922,7 +15914,7 @@ function rdxBuild() {
   const X = S.x = { conv: [], vents: [], portals: [], pistons: [], crushers: [], cannons: [], glass: [], pins: [], stars: [], saws: [], combo: 0, last: 0, bombUsed: false, mod: null, m3: [] };
   const stat = (x, y, w, h, col, o) => { const b = add(B.rectangle(x, y, w, h, Object.assign({ isStatic: true, friction: 0.6, restitution: 0.2 }, o || {}))); b.rdCol = col; return b; };
   // which traps: 2 per attempt, picked fresh each time from this level's list
-  const cand = (RDX_CAND[S.n] || RDX_ALL).slice(); const pick = []; while (pick.length < 2 && cand.length) pick.push(cand.splice(Math.floor(rr() * cand.length), 1)[0]);
+  const cand = (RDX_CAND[S.n] || RDX_ALL).slice(); const pick = []; while (pick.length < 1 && cand.length) pick.push(cand.splice(Math.floor(rr() * cand.length), 1)[0]);
   const slots = RDX_SLOTS[S.n] || [[605, 0], [910, 0]];
   pick.forEach((k, i) => { const [sx] = slots[i % slots.length];
     if (k === 'conveyor') { const w = 240, b = stat(sx, 703, w, 20, '#1e293b', { friction: 0.9 }); X.conv.push({ b, x0: sx - w / 2, x1: sx + w / 2, top: 693, v: rr() < 0.5 ? 9 : -9 }); }
@@ -15937,7 +15929,7 @@ function rdxBuild() {
   });
   X.picks = pick;
   // 3 bonus stars floating somewhere in the air
-  for (let i = 0; i < 3; i++) X.stars.push({ x: 300 + rr() * 900, y: 140 + rr() * 380, got: false, ph: rr() * 6 });
+  for (let i = 0; i < 2; i++) X.stars.push({ x: 300 + rr() * 900, y: 140 + rr() * 380, got: false, ph: rr() * 6 });
   // a random twist on about half the attempts
   const tw = rr(); if (tw < 0.13) { X.mod = 'low gravity'; S.E.gravity.y = 0.55; } else if (tw < 0.24) { X.mod = 'heavy gravity'; S.E.gravity.y = 1.45; } else if (tw < 0.37) { X.mod = 'wind ' + (rr() < 0.5 ? '→' : '←'); X.wind = X.mod.endsWith('→') ? 0.16 : -0.16; } else if (tw < 0.48) { X.mod = 'ice floor'; for (const b of M.Composite.allBodies(W)) if (b.isStatic) b.friction = 0.01; }
   X.launched = false;
@@ -16003,6 +15995,66 @@ function rdxBomb() { const S = RD.S, X = S.x, M = Matter; X.bombUsed = true; con
 { const _rl = rdLevel; rdLevel = function () { const r = _rl.apply(this, arguments); try { rdxPuUI(); const X = RD.S && RD.S.x; if (X) { const nm = { conveyor: 'conveyor belt', saw: 'saw blade', glass: 'glass panes', pins: 'bowling pins', piston: 'launch piston', crusher: 'crusher', cannon: 'cannon', vent: 'air vent', portal: 'portals' };
   toast('new this try: ' + X.picks.map(k => nm[k]).join(' + ') + (X.mod ? ' · twist: ' + X.mod : '') + ' · grab the ⭐ stars', 3.2); } } catch (e) { } return r; }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { RD, RDX, rdOpenX: () => rdOpen() }); }, 1700);
+// ================= Street smarts: fighters back off from a gun, threaten street gunners, rewards for defending the city, better third person =================
+const STX = { noCrime: -1, lines: ["woah woah chill, i didn't mean it like that", 'ok ok my bad bro, put that away', 'nah nah we good, we good!', "bro relax, it's not that deep", 'alright alright, forget the car', 'easy man, i was just playing', 'yo yo yo, calm down, my fault'] };
+// NPCs busy with each other (brawls, shootouts, chats) don't stop to talk to you or turn to look at you
+{ const _sy = say; say = function (p, kind, cls) { if (p && (p.soc || (p.act && p.act.k !== 'talk')) && kind !== '_tmp') return; const r = _sy.apply(this, arguments); if (p && (p.soc || p.act)) p.lookT = 0; return r; }; }
+function stxGunOut() { const P = PLAYER; return (P.weapon === 1 || P.weapon === 2) && !P.car && !PHONE.open; }
+function stxAimedAt(x, y, z, d) { const f = new THREE.Vector3(); camera.getWorldDirection(f); const ox = x - camera.position.x, oy = y + 1.2 - camera.position.y, oz = z - camera.position.z, t = ox * f.x + oy * f.y + oz * f.z; if (t <= 0) return false; const perp = Math.sqrt(Math.max(0, ox * ox + oy * oy + oz * oz - t * t)); return perp < 1.3 + d * 0.03; }
+function stxFrame(dt) {
+  if (!GAME.running || JAIL.active) return; const P = PLAYER, gun = stxGunOut();
+  for (const p of PEDS) { if (!p.active || p.state === 'down') continue; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
+    // people who want to fight you: most of them chicken out when they see your gun
+    if (gun && p.state === 'fight' && d < 16 && !p.gunChk) { p.gunChk = true;
+      if (Math.random() < 0.75) { p.fightT = 0; p.startedIt = false; p.angry = false; p.sayCd = 0; try { sayLine(p, pick(STX.lines), 'scared'); } catch (e) { } p.state = 'hands'; p.handsT = 2.2; } }
+    if (p.state !== 'fight') p.gunChk = false;
+    // street gunners: point your gun at one and he either turns on you or gives up
+    const s = p.soc; if (!s || s.k !== 'gun') continue;
+    if (gun && !s.thr && d < 32 && stxAimedAt(p.x, p.y, p.z, d)) { s.thr = true;
+      if (Math.random() < 0.55) { s.vsP = true; s.cd = 0.8; try { p.sayCd = 0; sayLine(p, pick(['oh you want some too?!', 'you picked the wrong day!', 'stay out of this!']), 'mad'); } catch (e) { } toast('the gunner turned on you! take him down', 2.5); }
+      else { try { p.sayCd = 0; sayLine(p, pick(["ok ok i'm out!", "don't shoot! i'm leaving!", 'not worth it, i\'m gone']), 'scared'); } catch (e) { } s.t = 999; } }
+    if (s.vsP) { p.act.h = Math.atan2(-dx, -dz); const fx = Math.sin(p.act.h), fz = Math.cos(p.act.h); if (d < 7) { p.x -= fx * 1.4 * dt; p.z -= fz * 1.4 * dt; } else if (d > 14) { p.x += fx * 2.4 * dt; p.z += fz * 2.4 * dt; }
+      s.cd -= dt; if (s.cd <= 0 && d < 40 && P.down <= 0 && !P.car) { s.cd = rr(0.7, 1.4); const hit = Math.random() < 0.28, gp = s.gun.position, ex = P.x + (hit ? 0 : rr(-1.4, 1.4)), ey = P.y + (hit ? 1.2 : rr(0.2, 2.4)), ez = P.z + (hit ? 0 : rr(-1.4, 1.4));
+        try { FX.tracer(gp.x, gp.y, gp.z, ex, ey, ez, 0xffe6a0); FX.flash(gp.x, gp.y, gp.z); AUDIO.gun(1, p.x, p.z); } catch (e) { }
+        if (hit) { P.health -= rr(6, 11); GAME.hurtFlash = 0.35; GAME.shake = Math.max(GAME.shake, 0.12); try { bloodFX(P.x, P.y + 1.3, P.z, dx, dz, 3, true); } catch (e) { } if (P.health <= 0 && !GAME.ending) { P.health = 0; GAME.wasted(); } } } }
+  }
+}
+// taking down a street gunner is defending the city: no police, and sometimes a local pays you
+function stxGunnerDown(p) { if (p.stxDone) return; p.stxDone = true; STX.noCrime = GAME.t + 0.4; toast('you took down the street gunner. no police for defending the city', 3);
+  if (Math.random() < 0.55) setTimeout(() => { const cash = Math.round(rr(200000, 900000) / 1000) * 1000; payExact(cash, 'Defending the city'); toast('a grateful local paid you ' + fmt$(cash) + ' for defending the city', 3.5); try { sfxTone(660, 0.2, 'triangle', 0.15, 990); } catch (e) { } }, 1800); }
+{ const _cr = crime; crime = function (kind) { if (GAME.t < STX.noCrime) return; for (const p of PEDS) if (p.state === 'down' && p.soc && p.soc.k === 'gun' && (p.downT || 0) < 0.05 && !p.stxDone) { stxGunnerDown(p); return; } return _cr.apply(this, arguments); }; }
+// winning a fight someone else started sometimes gets you a thank-you too
+{ const _sd = selfDefense; selfDefense = function (p) { const r = _sd.apply(this, arguments); if (Math.random() < 0.3) setTimeout(() => { const cash = Math.round(rr(50000, 300000) / 1000) * 1000; payExact(cash, 'Defending the city'); toast('someone who saw it paid you ' + fmt$(cash) + ' for standing up for yourself', 3.5); }, 4500); return r; }; }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { stxFrame(dt); } catch (e) { console.warn('street', e); } }; }
+// ---------- third person: shoulder camera, run bob and sway, turn lean, landing dip ----------
+const TPX = { ph: 0, roll: 0, dip: 0, sh: 0, yaw: 0, wasG: true, vy: 0 };
+{ const _uc = updateCamera; updateCamera = function (dt) { _uc(dt); try {
+  const P = PLAYER; if (P.car || fpActive() || GAME.modal || !GAME.running || (typeof CUST !== 'undefined' && CUST.view) || (typeof PH !== 'undefined' && PH.on) || ANIM.on || ELEV.riding) { TPX.yaw = CAM.yaw; return; }
+  const sp = Math.min(1, (P.spd || 0) / 8), aim = P.weapon === 1 || P.weapon === 2;
+  // a modern over-the-shoulder framing (aiming already has its own)
+  TPX.sh = damp(TPX.sh, aim ? 0 : 0.42, 5, dt); const rx = -Math.cos(CAM.yaw), rz = Math.sin(CAM.yaw);
+  if (TPX.sh > 0.01) { const free = rayCast(camera.position.x, camera.position.y, camera.position.z, rx, 0, rz, TPX.sh + 0.3, false); const k = Math.max(0, Math.min(TPX.sh, free - 0.3)); camera.position.x += rx * k; camera.position.z += rz * k; }
+  // run bob + sway
+  if (P.ground) TPX.ph += dt * (P.spd || 0) * 1.7; const bob = Math.sin(TPX.ph * 2) * 0.03 * sp * sp, sway = Math.sin(TPX.ph) * 0.025 * sp * sp; camera.position.y += bob; camera.position.x += rx * sway; camera.position.z += rz * sway;
+  // landing dip
+  if (P.ground && !TPX.wasG && TPX.vy < -7) TPX.dip = Math.min(0.35, -TPX.vy * 0.025); TPX.wasG = !!P.ground; TPX.vy = P.vy || 0; TPX.dip = damp(TPX.dip, 0, 9, dt); camera.position.y -= TPX.dip;
+  // lean into turns
+  let dy = CAM.yaw - TPX.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; TPX.yaw = CAM.yaw; const want = clamp(-dy / Math.max(dt, 1e-3) * 0.006, -0.035, 0.035) * (0.4 + sp);
+  TPX.roll = damp(TPX.roll, want, 6, dt); camera.rotateZ(TPX.roll);
+  } catch (e) { } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { STX, TPX, stxFrameX: dt => stxFrame(dt), animPM: dt => animatePlayer(dt) }); }, 1700);
+// ---------- a smoother, less robotic run for the player: eased amplitude, knee lift, arm lag, torso twist and a double bounce ----------
+{ const _ah2 = animateHuman; animateHuman = function (H, S, dt) { _ah2(H, S, dt); if (H !== PM) return;
+  const on = S.ground && !S.swim && !(S.slide > 0) && !(S.down > 0) && !S.act && !S.skate; const sp = S.spd || 0;
+  S.rAmp = damp(S.rAmp || 0, on ? clamp(sp / 2.2, 0, 1) : 0, 7, dt); const run = clamp((sp - 2) / 6, 0, 1); S.rRun = damp(S.rRun || 0, run, 4, dt);
+  if (!on || S.rAmp < 0.02) return; const L = H.limbs, A = S.rAmp, R = S.rRun, ph = S.phase;
+  for (const s of [-1, 1]) { const o = s > 0 ? 0 : Math.PI, sw = Math.sin(ph + o);
+    const hip = s * Math.sin(ph) * (0.32 + R * 0.5) - R * 0.08; L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, hip, A);
+    const lift = Math.pow(Math.max(0, -Math.sin(ph + o + 0.55)), 1.3) * (0.45 + R * 1.15) + 0.08 + R * 0.12; L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, lift, A);
+    if (!S.aim && !S.phoneUp) { const arm = -s * Math.sin(ph - 0.25) * (0.3 + R * 0.55) - R * 0.25; L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, arm, A); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -(0.35 + R * 0.95) - Math.max(0, sw) * 0.25 * R, A); L[s].sh.rotation.z = (s > 0 ? 0.08 : -0.08) + s * R * 0.06; } }
+  const bounce = (0.5 - 0.5 * Math.cos(ph * 2)) * (0.025 + R * 0.045) * A; H.body.position.y = bounce;
+  H.body.rotation.x = lerp(H.body.rotation.x, 0.05 + R * 0.2, A); if (!S.aim) H.body.rotation.y = Math.sin(ph) * (0.06 + R * 0.1) * A; H.body.rotation.z = Math.sin(ph) * 0.03 * A;
+}; }
 }
 </script>
 </body></html>
