@@ -9935,6 +9935,10 @@ function myName() { return UNAME.v || 'Player'; }
 // ================= Online multiplayer: host a room, friends join with a code (peer-to-peer via PeerJS) =================
 const MP = { on: false, host: false, code: '', peer: null, conns: new Map(), conn: null, id: '', remotes: new Map(), box: null, hud: null, timer: null, lastRoster: '' };
 const MP_PREFIX = 'coralina-v1-';
+// STUN finds your public address; TURN relays traffic when two home/school networks can't connect directly (the usual reason rooms 'don't work')
+const MP_OPTS = { debug: 1, config: { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' } ], sdpSemantics: 'unified-plan' } };
 function mpLoadLib() {
   if (window.Peer) return Promise.resolve();
   const urls = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
@@ -9982,9 +9986,10 @@ function mpOpen() { mpUI().hidden = false; mpRefresh(); if (!MP.on) mpStatus(loc
 function mpHost(tries) {
   tries = tries || 0; mpStatus('Starting a room…');
   mpLoadLib().then(() => {
-    mpLeave(true); const code = mpCode(), peer = new Peer(MP_PREFIX + code);
+    mpLeave(true); const code = mpCode(), peer = new Peer(MP_PREFIX + code, MP_OPTS);
+    const hto = setTimeout(() => { if (!MP.on && MP.peer === peer) mpStatus("Can't reach the multiplayer server right now. Try again in a minute."); }, 10000);
     MP.peer = peer;
-    peer.on('open', id => { Object.assign(MP, { on: true, host: true, code, id }); mpRefresh(); mpStatus('Room ready. Share the code ' + code + ' with your friends.'); mpTick(); });
+    peer.on('open', id => { clearTimeout(hto); Object.assign(MP, { on: true, host: true, code, id }); mpRefresh(); mpStatus('Room ready. Share the code ' + code + ' with your friends.'); mpTick(); });
     peer.on('connection', conn => {
       conn.on('open', () => { MP.conns.set(conn.peer, conn); conn.send({ t: 'roster', list: mpRoster() }); });
       conn.on('data', d => mpOnData(d, conn));
@@ -9998,10 +10003,11 @@ function mpHost(tries) {
 function mpJoin(code) {
   mpStatus('Joining ' + code + '…');
   mpLoadLib().then(() => {
-    mpLeave(true); const peer = new Peer(); MP.peer = peer;
+    mpLeave(true); const peer = new Peer(MP_OPTS); MP.peer = peer;
+    const sto = setTimeout(() => { if (!MP.id && MP.peer === peer) mpStatus("Can't reach the multiplayer server right now. Try again in a minute."); }, 10000);
     peer.on('open', id => {
-      MP.id = id; const conn = peer.connect(MP_PREFIX + code, { reliable: true }); MP.conn = conn;
-      const to = setTimeout(() => { if (!MP.on) mpStatus('No answer from room ' + code + '. Check the code and that your friend is hosting.'); }, 9000);
+      clearTimeout(sto); MP.id = id; const conn = peer.connect(MP_PREFIX + code, { reliable: true }); MP.conn = conn;
+      const to = setTimeout(() => { if (!MP.on) mpStatus('No answer from room ' + code + '. Check the code, make sure your friend is still on the room screen, then try Join again.'); }, 20000);
       conn.on('open', () => { clearTimeout(to); Object.assign(MP, { on: true, host: false, code }); mpSend(mpState('hi')); mpRefresh(); mpStatus('Joined room ' + code + '! Press Play.'); mpTick(); });
       conn.on('data', d => mpOnData(d, conn));
       conn.on('close', () => { if (MP.on) { toast('The host closed the room.', 3); mpLeave(); mpRefresh(); } });
