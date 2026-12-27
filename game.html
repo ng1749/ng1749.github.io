@@ -16489,22 +16489,22 @@ setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { RX,
 const CBX = { combo: 0, last: 0, focus: 0, warn: null, counterT: 0, slow: 0, slowK: 1, stop: 0, lunge: null, hud: null, focusTold: false, shown: 0 };
 function cbHud() {
   if (CBX.hud) return CBX.hud; const d = document.createElement('div'); d.id = 'cbHud';
-  d.innerHTML = '<div id="cbCombo"></div><div id="cbFocus"><i></i></div><div id="cbTip"></div><div id="cbWarn"></div>';
+  d.innerHTML = '<div id="cbCombo"></div><div id="cbFocus"><i></i></div><div id="cbTip"></div><div id="cbWarn"></div><div id="cbCtr"></div><div id="cbCtrBig">COUNTER!</div>';
   const st = document.createElement('style'); st.textContent = `#cbHud{position:fixed;inset:0;pointer-events:none;z-index:6}
-  #cbCombo{position:absolute;right:28px;top:42%;font:900 italic 44px Sora,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #b91c1c,0 0 18px rgba(255,80,80,.6);opacity:0;transition:opacity .2s,transform .12s;transform-origin:right center}
+  #cbCombo{position:absolute;right:28px;top:42%;font:900 italic 34px Sora,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 #b91c1c,0 0 18px rgba(255,80,80,.6);opacity:0;transition:opacity .2s,transform .12s;transform-origin:right center}
   #cbCombo small{display:block;font-size:14px;letter-spacing:.2em;text-shadow:none;color:#fecaca;text-align:right}
   #cbFocus{position:absolute;right:28px;top:calc(42% + 62px);width:150px;height:7px;border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden;opacity:0;transition:opacity .3s}
   #cbFocus i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f87171,#fde047);transition:width .15s}
   #cbFocus.full i{background:linear-gradient(90deg,#fde047,#fff);box-shadow:0 0 12px #fde047}
   #cbTip{position:absolute;right:28px;top:calc(42% + 76px);font:700 12px Sora,system-ui,sans-serif;color:#fde68a;text-align:right;opacity:0;transition:opacity .3s}
-  #cbWarn{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,60,60,.55) 100%)}
-  #cbWarn.on{opacity:1}#cbWarn::after{content:'SPACE';position:absolute;left:50%;top:58%;transform:translateX(-50%);font:900 15px Sora,system-ui,sans-serif;letter-spacing:.25em;color:#fff;background:rgba(220,38,38,.85);padding:4px 12px;border-radius:8px}`;
+  #cbWarn{position:absolute;inset:0;opacity:0;transition:opacity .1s;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,60,60,.55) 100%)}
+  #cbWarn.on{opacity:1}#cbCtr{position:absolute;inset:0;opacity:0;transition:opacity .12s;background:radial-gradient(ellipse at center,transparent 45%,rgba(56,189,248,.6) 100%);box-shadow:inset 0 0 0 6px rgba(125,211,252,.9)}#cbCtr.on{opacity:1}#cbCtr::after{content:'COUNTER · CLICK!';position:absolute;left:50%;top:60%;transform:translateX(-50%);font:900 22px Sora,system-ui,sans-serif;letter-spacing:.2em;color:#fff;background:rgba(14,165,233,.9);padding:6px 16px;border-radius:10px;animation:cbPulse .25s infinite alternate}@keyframes cbPulse{to{transform:translateX(-50%) scale(1.12)}}#cbCtrBig{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.4);opacity:0;font:900 72px Sora,system-ui,sans-serif;letter-spacing:.08em;color:#fde047;-webkit-text-stroke:3px #7c2d12;text-shadow:0 6px 0 #7c2d12,0 0 40px rgba(253,224,71,.8)}#cbCtrBig.pop{animation:cbBig .9s ease-out forwards}@keyframes cbBig{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2) rotate(-8deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-4deg)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.05) rotate(-4deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2) rotate(-4deg)}}#cbWarn::after{content:'SPACE';position:absolute;left:50%;top:58%;transform:translateX(-50%);font:900 15px Sora,system-ui,sans-serif;letter-spacing:.25em;color:#fff;background:rgba(220,38,38,.85);padding:4px 12px;border-radius:8px}`;
   document.head.appendChild(st); document.body.appendChild(d); return (CBX.hud = d);
 }
 function cbShowCombo() { const h = cbHud(), c = h.querySelector('#cbCombo'), f = h.querySelector('#cbFocus');
   if (CBX.combo >= 2) { c.innerHTML = 'x' + CBX.combo + '<small>combo</small>'; c.style.opacity = 1; c.style.transform = 'scale(1.18)'; setTimeout(() => { c.style.transform = 'scale(1)'; }, 90); }
   f.style.opacity = 1; f.firstChild.style.width = CBX.focus + '%'; f.classList.toggle('full', CBX.focus >= 100); CBX.shown = GAME.t;
-  const tip = h.querySelector('#cbTip'); tip.textContent = CBX.focus >= 100 ? 'focus full · X = finisher' : CBX.counterT > 0 ? 'punch now to counter!' : ''; tip.style.opacity = tip.textContent ? 1 : 0; }
+  const tip = h.querySelector('#cbTip'); tip.textContent = CBX.focus >= 100 ? 'focus full · X = finisher' : ''; tip.style.opacity = tip.textContent ? 1 : 0; }
 function cbFoe(p) { return p.active && !p.fixed && p.state !== 'down' && p.state !== 'hands' && (p.state === 'fight' || p.startedIt || (p.cbMark && GAME.t - p.cbMark < 90) || (p.soc && p.act && (p.act.k === 'brawl' || p.act.k === 'aim'))); }
 function cbTarget(range) { const P = PLAYER, fx = Math.sin(P.h), fz = Math.cos(P.h); let best = null, bs = 1e9;
   for (const p of PEDS) { if (!cbFoe(p) || Math.abs(p.y - P.y) > 2.5) continue; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d > range) continue;
@@ -16515,7 +16515,8 @@ const CB_MOVES = [ // name, duration, impact time (s), sound pitch
   { n: 'jab', d: 0.26, at: 0.09, f: 1500, reach: 1.55 }, { n: 'cross', d: 0.3, at: 0.11, f: 1250, reach: 1.85 }, { n: 'hook', d: 0.36, at: 0.15, f: 1000, reach: 1.6 }, { n: 'upper', d: 0.44, at: 0.2, f: 700, reach: 1.5 }, { n: 'kick', d: 0.5, at: 0.22, f: 520, reach: 2.1 }];
 // phases: wind-up [0, at), active strike [at, at + 0.035] (the only time damage can happen, once per swing), recovery (at + 0.035, d]
 function cbHit(p, heavy) {
-  const P = PLAYER; if (CBX.anim) { if (CBX.anim.t >= CBX.anim.m.at) CBX.queued = p; return; } // wind-up clicks are ignored; later clicks are buffered and fire the frame recovery ends
+  const P = PLAYER; if (CBX.anim) { if (CBX.anim.t >= CBX.anim.m.at) CBX.queued = p; return; }
+  if (CBX.cdT > 0 && !(CBX.counterT > 0)) { CBX.queued = p; return; } // short gap between hits; a counter skips it // wind-up clicks are ignored; later clicks are buffered and fire the frame recovery ends
   CBX.combo = GAME.t - CBX.last < 0.9 && CBX.combo < 5 ? CBX.combo + 1 : 1; CBX.last = GAME.t;
   const counter = CBX.counterT > 0; CBX.counterT = 0;
   const step = counter || heavy ? 4 : CBX.combo - 1, m = CB_MOVES[step];
@@ -16533,13 +16534,16 @@ function cbImpact(A) {
   try { sfxNoise(0.09, CB_MOVES[step].f, 'lowpass', step >= 3 ? 0.55 : 0.3, 160, 1); AUDIO.crash(3 + step); } catch (e) { }
   bloodFX(p.x, p.y + (step === 3 ? 1.65 : 1.5), p.z, dx, dz, 2 + step, true);
   CBX.stop = [0.03, 0.035, 0.04, 0.045, 0.05][step]; GAME.shake = Math.max(GAME.shake, [0.05, 0.07, 0.11, 0.2, 0.24][step]); CBX.kick = [0.6, 0.8, 1.2, 1.8, 2.2][step];
-  if (air) { p.vy = 3.6; p.vx = dx * 0.6; p.vz = dz * 0.6; p.downT = Math.min(p.downT || 0, 1); toast('air juggle x' + CBX.combo, 0.8); }
+  if (air) { p.vy = 3.6; p.vx = dx * 0.6; p.vz = dz * 0.6; p.downT = Math.min(p.downT || 0, 1); }
   else if (step === 3) { p.state = 'down'; p.downT = 2.2; p.rot = 0; p.vx = dx * 0.8; p.vz = dz * 0.8; p.vy = 7.2; p.cbKD = (p.cbKD || 0) + 1; }
-  else if (step === 4) { p.state = 'down'; p.downT = 1.2; p.rot = 0; p.vx = dx * (counter ? 11 : 9); p.vz = dz * (counter ? 11 : 9); p.vy = 3.4; p.cbKD = (p.cbKD || 0) + 1; if (counter) { cbSlow(0.35, 0.5); toast('counter!', 1); } }
+  else if (step === 4) { p.state = 'down'; p.downT = 1.2; p.rot = 0; p.vx = dx * (counter ? 11 : 9); p.vz = dz * (counter ? 11 : 9); p.vy = 3.4; p.cbKD = (p.cbKD || 0) + 1; if (counter) { cbSlow(0.35, 0.5); } }
   else { const push = [0.25, 0.35, 0.5][step]; p.x += dx * push; p.z += dz * push; p.h = Math.atan2(-dx, -dz) + (step === 2 ? 0.6 * CBX.side : 0); p.fightT = Math.max(p.fightT || 0, 6); p.cbFl = { t: 0.25, a: step === 2 ? 0.5 : 0.25 }; }
   if (step === 4) CBX.combo = 0; // completed the 5-hit chain: back to the jab
   if (p.state === 'down') { p.angry = true; remember(p, 'fought'); if (p.cbKD >= 2) { p.surrender = true; p.angry = false; p.fightT = 0; } }
   CBX.focus = Math.min(100, CBX.focus + (counter ? 30 : step >= 3 ? 16 : 10));
+  if (counter) { const b = cbHud().querySelector('#cbCtrBig'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+    CBX.stop = Math.max(CBX.stop || 0, 0.12); GAME.shake = Math.max(GAME.shake, 0.35); try { sfxTone(220, 0.25, 'square', 0.12, 90); sfxTone(1400, 0.12, 'sine', 0.08, 2600); } catch (e) { }
+    const cv = renderer.domElement; cv.style.filter = 'brightness(1.8) saturate(1.6) hue-rotate(-20deg)'; setTimeout(() => { cv.style.filter = ''; }, 90); }
   if (CBX.focus >= 100 && !CBX.focusTold) { CBX.focusTold = true; toast('focus full · press x near an enemy for a finisher', 2.4); }
   cbShowCombo();
 }
@@ -16554,9 +16558,9 @@ function cbImpact(A) {
 function cbFinisher() {
   const P = PLAYER; if (CBX.focus < 100 || P.car || P.swim) return false; const t = cbTarget(4); if (!t) { toast('get closer to an enemy for a finisher', 1.3); return true; }
   CBX.focus = 0; CBX.focusTold = false; cbSlow(0.25, 0.9); const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1; P.h = Math.atan2(dx, dz);
-  t.punchCd = 3; CBX.finP = { t, at: performance.now() + 330 };
-  CBX.cine = { t0: performance.now(), dur: 2100, p: t, side: Math.random() < 0.5 ? 1 : -1 }; CBX.finA = { t0: performance.now() };
-  toast('takedown!', 1.4); cbShowCombo(); return true;
+  t.punchCd = 3; CBX.finP = { t, at: performance.now() + 470 };
+  CBX.cine = { t0: performance.now(), dur: 2300, p: t, side: Math.random() < 0.5 ? 1 : -1 }; CBX.finA = { t0: performance.now() };
+  cbShowCombo(); return true;
 }
 addEventListener('keydown', e => {
   if (!GAME.running || PHONE.open || GAME.modal || e.repeat) return; const P = PLAYER;
@@ -16564,8 +16568,8 @@ addEventListener('keydown', e => {
     e.stopImmediatePropagation(); e.preventDefault(); const p = CBX.warn; CBX.warn = null;
     const ax = P.x - p.x, az = P.z - p.z, d = Math.hypot(ax, az) || 1, side = Math.random() < 0.5 ? 1 : -1;
     P.vx = (-az / d) * side * 7.5 + ax / d * 2.5; P.vz = (ax / d) * side * 7.5 + az / d * 2.5; P.vy = 2.2; P.ground = false;
-    p.punchCd = 1.1; CBX.counterT = 1.3; cbSlow(0.35, 0.45); CBX.roll = 0.42 * side; try { AUDIO.whoosh(); } catch (err) { }
-    toast('perfect dodge · punch to counter', 1.1); cbShowCombo(); return;
+    p.punchCd = 1.1; CBX.counterT = 1.6; cbSlow(0.35, 0.45); CBX.roll = 0.42 * side; try { AUDIO.whoosh(); } catch (err) { }
+    cbShowCombo(); return;
   }
   if (e.code === 'KeyX' && !P.skate && P.weapon === 0 && cbFinisher()) e.stopImmediatePropagation();
 }, true);
@@ -16579,8 +16583,9 @@ function cbFrame(dt) {
   if (CBX.anim) { const A = CBX.anim; A.t += real; const p = A.p; if (p && p.active) { const ty = Math.atan2(p.x - P.x, p.z - P.z); P.h = angLerp(P.h, ty, 1 - Math.exp(-18 * real)); }
     if (!A.done && A.t >= A.m.at) { A.done = true; cbImpact(A); }
     if (!A.stepped && A.t >= A.m.at * 0.6) { A.stepped = true; const fx = Math.sin(P.h), fz = Math.cos(P.h), imp = [1.6, 2.0, 1.8, 1.4, 2.4][A.step]; if (P.ground) { P.vx += fx * imp; P.vz += fz * imp; } } // step into the strike
-    if (A.t >= A.m.d && CBX.queued) { const q = CBX.queued; CBX.queued = null; CBX.anim = null; if (cbFoe(q) || q.state === 'down') cbHit(q); }
-    if (CBX.anim === A && A.t >= A.m.d) CBX.anim = null; }
+    if (CBX.anim === A && A.t >= A.m.d) { CBX.anim = null; CBX.cdT = 0.18; } }
+  if (CBX.cdT > 0) CBX.cdT -= real;
+  if (!CBX.anim && CBX.queued && (CBX.cdT <= 0 || CBX.counterT > 0)) { const q = CBX.queued; CBX.queued = null; if (cbFoe(q) || q.state === 'down') cbHit(q); }
   if (CBX.kick > 0) CBX.kick = Math.max(0, CBX.kick - real * 9);
   // lunge toward the target, then land the hit
   if (CBX.lunge) { const L = CBX.lunge, p = L.p; L.t -= real; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
@@ -16589,8 +16594,10 @@ function cbFrame(dt) {
     else { P.h = Math.atan2(dx, dz); P.vx = dx / d * 17; P.vz = dz / d * 17; } }
   // danger sense: flash before an enemy swings at you
   let w = null; if (!P.car && P.down <= 0) for (const p of PEDS) { if (!p.active || p.state !== 'fight') continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 1.4 && p.punchCd > 0 && p.punchCd < 0.42 && Math.abs(p.y - P.y) < 1.2) { w = p; break; } }
+  if (w) CBX.warnT = GAME.t;
   if (w !== CBX.warn) { if (w && !CBX.warn) try { sfxTone(1800, 0.08, 'sine', 0.06, 2400); } catch (e) { } CBX.warn = w; }
-  const h = cbHud(); h.querySelector('#cbWarn').classList.toggle('on', !!CBX.warn && Math.sin(GAME.t * 40) > -0.3);
+  const h = cbHud(); h.querySelector('#cbWarn').classList.toggle('on', !!CBX.warn && !(CBX.counterT > 0));
+  h.querySelector('#cbCtr').classList.toggle('on', CBX.counterT > 0);
   if (CBX.combo && GAME.t - CBX.last > 1.6) { CBX.combo = 0; h.querySelector('#cbCombo').style.opacity = 0; }
   if (GAME.t - CBX.shown > 5 && CBX.focus < 100) { h.querySelector('#cbFocus').style.opacity = 0; h.querySelector('#cbTip').style.opacity = 0; }
 }
@@ -16647,7 +16654,7 @@ function cbPose(A, B, L) {
 { const _cp = new THREE.Vector3(), _cq = new THREE.Quaternion(), _tp = new THREE.Vector3(), _tq = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _look = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const _rf3 = renderFrame; renderFrame = function () {
     const C = CBX.cine; if (!C) return _rf3.apply(this, arguments);
-    const e = performance.now() - C.t0; if (e > C.dur) { CBX.cine = null; return _rf3.apply(this, arguments); }
+    const e = CBX.dbgE != null ? CBX.dbgE + 600 : performance.now() - C.t0; if (e > C.dur) { CBX.cine = null; return _rf3.apply(this, arguments); }
     const k = e / C.dur, w = cbE(e / 320) * (1 - cbE((e - (C.dur - 420)) / 420));
     const P = PLAYER, p = C.p, fx = Math.sin(P.h), fz = Math.cos(P.h), rx = fz * C.side, rz = -fx * C.side, dist = 3.9 - 1.1 * cbE(k);
     _look.set((P.x + p.x) / 2, P.y + 1.05, (P.z + p.z) / 2);
@@ -16668,19 +16675,33 @@ function cbFinImpact(F) { const P = PLAYER, t = F.t; const dx = t.x - P.x, dz = 
   setTimeout(() => { cv.style.filter = 'grayscale(1) contrast(5) brightness(1.3)'; }, 45); setTimeout(() => { cv.style.filter = old || ''; }, 110); }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (CBX.finP && performance.now() >= CBX.finP.at) { const F = CBX.finP; CBX.finP = null; try { cbFinImpact(F); } catch (e) { CBX.err = String(e.stack || e); } } }; }
 
-// finisher: jumping spin kick. chamber (crouch, wind the torso) -> leap + full spin with the leg whipping out straight -> land and settle. runs on real time so slow-mo makes it look cinematic
+// finisher: crouch -> leap with a full spin, knee tucked -> facing the enemy again, the leg SNAPS out straight (flying kick) -> retract, land, settle
+const cbFinE = () => CBX.dbgE != null ? CBX.dbgE : performance.now() - CBX.finA.t0;
 function cbFinPose(B, L) {
-  const e = performance.now() - CBX.finA.t0, D = 820; if (e > D) { CBX.finA = null; B.rotation.y = 0; B.rotation.z = 0; B.rotation.x = 0; return; }
-  const ch = cbE(e / 180) * (1 - cbE((e - 180) / 80)), air = cbE((e - 160) / 90) * (1 - cbE((e - 520) / 140)), ext = cbE((e - 230) / 90) * (1 - cbE((e - 440) / 120));
-  const spin = cbE((e - 170) / 320), w = cbE(e / 60) * (1 - cbE((e - 640) / 180));
+  const e = cbFinE(), D = 900; if (e > D) { CBX.finA = null; B.rotation.set(0, 0, 0); return; }
+  const crouch = cbE(e / 140) * (1 - cbE((e - 140) / 90));            // load the legs
+  const air = cbE((e - 140) / 110) * (1 - cbE((e - 640) / 160));       // in the air
+  const spin = cbE((e - 150) / 300);                                   // one full turn, done by 450ms
+  const tuck = cbE((e - 150) / 120) * (1 - cbE((e - 430) / 50));        // knee chambered during the spin
+  const snap = cbE((e - 430) / 55) * (1 - cbE((e - 600) / 140));        // leg shoots out, holds, comes back
+  const land = cbE((e - 650) / 90) * (1 - cbE((e - 760) / 140));        // soft landing dip
+  const w = cbE(e / 60) * (1 - cbE((e - 760) / 140));
   const set = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, w); };
-  B.rotation.y = lerp(B.rotation.y, -0.7 * ch + spin * Math.PI * 2, w);
-  B.position.y += (-0.18 * ch + 0.42 * air) * w; B.rotation.z = lerp(B.rotation.z, -0.32 * ext, w); B.rotation.x = lerp(B.rotation.x, 0.12 * ch - 0.1 * ext, w);
+  B.rotation.y = lerp(B.rotation.y, spin * Math.PI * 2, w);
+  B.position.y += (-0.16 * crouch + 0.5 * air - 0.12 * land) * w;
+  B.rotation.x = lerp(B.rotation.x, 0.18 * crouch + 0.1 * tuck - 0.42 * snap, w); B.rotation.z = 0;
   const K = L[1], S = L[-1];
-  set(K.hip, 'x', -0.5 * ch - 0.9 * air * (1 - ext) - 1.45 * ext); set(K.hip, 'z', 1.25 * ext); set(K.knee, 'x', 0.9 * ch + 1.6 * air * (1 - ext) + 0.05);
-  set(S.hip, 'x', -0.5 * ch - 0.7 * air); set(S.knee, 'x', 0.9 * ch + 1.3 * air);
-  for (const q of [-1, 1]) { set(L[q].sh, 'x', -0.9 * ch - 0.3 * ext); set(L[q].sh, 'z', q * (0.3 * ch + 1.25 * ext)); set(L[q].el, 'x', -1.9 * ch - 0.4 * ext); }
+  set(K.hip, 'x', -0.6 * crouch - 1.75 * tuck * (1 - snap) - 1.62 * snap); set(K.knee, 'x', 0.9 * crouch + 2.2 * tuck * (1 - snap) + 0.04);
+  set(S.hip, 'x', -0.6 * crouch - 0.55 * air + 0.35 * snap - 0.4 * land); set(S.knee, 'x', 0.9 * crouch + 1.1 * air * (1 - snap) + 0.25 * snap + 0.7 * land);
+  set(K.sh, 'x', -1.0 * tuck + 0.6 * snap); set(S.sh, 'x', -1.0 * tuck + 0.4 * snap);
+  set(K.sh, 'z', 0.35 * tuck + 0.9 * snap); set(S.sh, 'z', -0.35 * tuck - 0.9 * snap);
+  set(K.el, 'x', -1.9 * tuck - 0.3 * snap); set(S.el, 'x', -1.9 * tuck - 0.3 * snap);
 }
+
+// combat puts you in third person automatically (your setting is untouched; first person comes back ~2.5 s after the fight goes quiet)
+{ const _fa = fpActive; fpActive = function () { const on = _fa.apply(this, arguments); if (!on) return false;
+    const busy = CBX.anim || CBX.lunge || CBX.finA || CBX.cine || CBX.warn || (CBX.last && GAME.t - CBX.last < 2.5) || (CBX.warnT && GAME.t - CBX.warnT < 2.5);
+    return !busy; }; }
 // ================= Realistic car bodies: smooth lofted shells (rounded corners, tumblehome, shoulder line, cut wheel arches), curved glasshouse with painted roof, arch liners =================
 function cxPoly(pts) { const out = []; let px = pts[0][0], py = pts[0][1]; out.push([px, py]);
   for (let i = 1; i <= pts.length; i++) { const p = pts[i % pts.length];
@@ -16740,6 +16761,25 @@ function cxLoft(pts, o) {
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { carGeosX: k => carGeos(k), CARSx: () => CARS, renderer, paintMat, carGlass, THREE }); }, 1800);
 // cars that already exist get the new shells too
 setTimeout(() => { for (const c of CARS) try { const G = carGeos(c.key); if (G.cx && c.body && c.body.geometry !== G.body) { c.body.geometry = G.body; const gl = c.mesh.children[1]; if (gl && gl.material === carGlass) gl.geometry = G.glass; } } catch (e) { } }, 1200);
+
+// ---------- grapple swing body physics: you hang from the rope, your body tilts toward the anchor on a spring and your legs trail behind the swing ----------
+const GSW = { px: 0, vx: 0, pz: 0, vz: 0, on: false, w: 0 };
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt);
+    const P = PLAYER, B = PM.body, L = PM.limbs, on = GR.on && GR.mode === 'swing';
+    const d = Math.min(dt, 0.05); GSW.w = clamp(GSW.w + (on ? d * 5 : -d * 4), 0, 1); if (GSW.w <= 0) { GSW.px = GSW.pz = GSW.vx = GSW.vz = 0; return; }
+    let tx = 0, tz = 0;
+    if (on) { const rx = GR.ax - P.x, ry = GR.ay - (P.y + 1.2), rz = GR.az - P.z, fx = Math.sin(P.h), fz = Math.cos(P.h);
+      const rf = rx * fx + rz * fz, rr = rx * fz - rz * fx; tx = clamp(Math.atan2(rf, Math.max(0.3, ry)), -1.1, 1.1); tz = clamp(Math.atan2(rr, Math.max(0.3, ry)), -0.9, 0.9); }
+    // damped springs = the swaying
+    GSW.vx += ((tx - GSW.px) * 38 - GSW.vx * 5) * d; GSW.px += GSW.vx * d; GSW.vz += ((tz - GSW.pz) * 38 - GSW.vz * 5) * d; GSW.pz += GSW.vz * d;
+    const w = GSW.w;
+    B.rotation.x = lerp(B.rotation.x, GSW.px * 0.85, w); B.rotation.z = lerp(B.rotation.z, GSW.pz * 0.8, w);
+    if (on) { const trail = clamp(-GSW.vx * 0.12, -0.7, 0.7);
+      for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, -0.35 + trail + s * 0.08 * Math.sin(GAME.t * 3), w); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.45 + Math.abs(trail) * 0.4, w); }
+      L[1].sh.rotation.x = lerp(L[1].sh.rotation.x, -2.9, w); L[1].el.rotation.x = lerp(L[1].el.rotation.x, -0.25, w); L[1].sh.rotation.z = lerp(L[1].sh.rotation.z, 0.15, w);
+      L[-1].sh.rotation.x = lerp(L[-1].sh.rotation.x, -0.4 + clamp(GSW.vx * 0.1, -0.5, 0.5), w); L[-1].sh.rotation.z = lerp(L[-1].sh.rotation.z, -0.5, w); }
+  }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GSW, GRx: GR, PMx: () => PM, fpA: () => fpActive(), SETx: SET }); }, 1900);
 }
 </script>
 </body></html>
