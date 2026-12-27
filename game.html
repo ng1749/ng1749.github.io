@@ -16553,7 +16553,7 @@ function cbImpact(A) {
       const before = PEDS.filter(q => q.active && q.state !== 'down'); const r = _pu.apply(this, arguments);
       for (const q of before) if (q.state === 'down' && Math.hypot(q.x - P.x, q.z - P.z) < 2.5) q.cbMark = GAME.t; return r; }
     const d = Math.hypot(t.x - P.x, t.z - P.z);
-    if (d > 1.6) { CBX.lunge = { p: t, t: 0.32 }; try { AUDIO.whoosh(); } catch (e) { } return; } // gap closer: dash in, then hit
+    if (d > 1.6) { CBX.lunge = { p: t, t: 0.32 }; try { AUDIO.whoosh(); sfxNoise(0.25, 1800, 'bandpass', 0.08, 400, 1); } catch (e) { } return; } // gap closer: dash in, then hit
     cbHit(t); }; }
 function cbFinisher() {
   const P = PLAYER; if (CBX.focus < 100 || P.car || P.swim) return false; const t = cbTarget(4); if (!t) { toast('get closer to an enemy for a finisher', 1.3); return true; }
@@ -16591,7 +16591,7 @@ function cbFrame(dt) {
   // lunge toward the target, then land the hit
   if (CBX.lunge) { const L = CBX.lunge, p = L.p; L.t -= real; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
     if (!cbFoe(p) && p.state !== 'down' || L.t <= 0) CBX.lunge = null;
-    else if (d <= 1.25) { CBX.lunge = null; P.vx *= 0.2; P.vz *= 0.2; cbHit(p); }
+    else if (d <= 1.25) { CBX.lunge = null; P.vx *= 0.2; P.vz *= 0.2; cbHit(p); { const cv = renderer.domElement; cv.style.filter = 'brightness(1.5) saturate(1.4) hue-rotate(160deg)'; setTimeout(() => { cv.style.filter = ''; }, 60); } GAME.shake = Math.max(GAME.shake, 0.15); }
     else { P.h = Math.atan2(dx, dz); P.vx = dx / d * 17; P.vz = dz / d * 17; } }
   // danger sense: flash before an enemy swings at you
   let w = null; if (!P.car && P.down <= 0) for (const p of PEDS) { if (!p.active || p.state !== 'fight') continue; const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 1.4 && p.punchCd > 0 && p.punchCd < 0.42 && Math.abs(p.y - P.y) < 1.2) { w = p; break; } }
@@ -16703,6 +16703,22 @@ function cbFinPose(B, L) {
 { const _fa = fpActive; fpActive = function () { const on = _fa.apply(this, arguments); if (!on) return false;
     const busy = CBX.anim || CBX.lunge || CBX.finA || CBX.cine || CBX.warn || (CBX.last && GAME.t - CBX.last < 2.5) || (CBX.warnT && GAME.t - CBX.warnT < 2.5);
     return !busy; }; }
+
+// dash-in effect: speed lines, a wide-angle zoom punch, cyan afterimages behind you, a blue flash at the hit
+const CBL = { ghosts: [], gt: 0, fov: 0, mat: null, el: null };
+function cbLungeHud() { if (CBL.el) return CBL.el; const d = document.createElement('div'); d.id = 'cbSpeed';
+  d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .08s;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.55) 0deg .6deg,transparent .6deg 5deg);-webkit-mask:radial-gradient(circle at 50% 50%,transparent 28%,#000 70%);mask:radial-gradient(circle at 50% 50%,transparent 28%,#000 70%)';
+  document.body.appendChild(d); return (CBL.el = d); }
+function cbGhost() { const P = PM.root; if (!P) return;
+  if (!CBL.mat) CBL.mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+  const g = P.clone(true); const m = CBL.mat.clone(); g.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.material = m; o.castShadow = false; o.receiveShadow = false; } });
+  g.position.copy(P.position); g.quaternion.copy(P.quaternion); scene.add(g); CBL.ghosts.push({ g, m, t: 0.32 }); }
+{ const _st2 = step; step = function (dt) { _st2(dt); const real = Math.min(dt, 0.05);
+    const on = !!CBX.lunge; cbLungeHud().style.opacity = on ? 1 : 0; CBL.fov = lerp(CBL.fov, on ? 14 : 0, 1 - Math.exp(-(on ? 25 : 10) * real));
+    if (on) { CBL.gt -= real; if (CBL.gt <= 0) { CBL.gt = 0.045; cbGhost(); } } else CBL.gt = 0;
+    for (let i = CBL.ghosts.length - 1; i >= 0; i--) { const G = CBL.ghosts[i]; G.t -= real; G.m.opacity = Math.max(0, G.t / 0.32) * 0.45;
+      if (G.t <= 0) { scene.remove(G.g); G.m.dispose(); CBL.ghosts.splice(i, 1); } } }; }
+{ const _rf4 = renderFrame; renderFrame = function () { if (CBL.fov > 0.05) { camera.fov += CBL.fov; camera.updateProjectionMatrix(); const r = _rf4.apply(this, arguments); camera.fov -= CBL.fov; camera.updateProjectionMatrix(); return r; } return _rf4.apply(this, arguments); }; }
 // ================= Realistic car bodies: smooth lofted shells (rounded corners, tumblehome, shoulder line, cut wheel arches), curved glasshouse with painted roof, arch liners =================
 function cxPoly(pts) { const out = []; let px = pts[0][0], py = pts[0][1]; out.push([px, py]);
   for (let i = 1; i <= pts.length; i++) { const p = pts[i % pts.length];
