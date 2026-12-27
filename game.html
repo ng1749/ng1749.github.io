@@ -16497,7 +16497,7 @@ function cbShowCombo() { const h = cbHud(), c = h.querySelector('#cbCombo'), f =
   if (CBX.combo >= 2) { c.innerHTML = 'x' + CBX.combo + '<small>combo</small>'; c.style.opacity = 1; c.style.transform = 'scale(1.18)'; setTimeout(() => { c.style.transform = 'scale(1)'; }, 90); }
   f.style.opacity = 1; f.firstChild.style.width = CBX.focus + '%'; f.classList.toggle('full', CBX.focus >= 100); CBX.shown = GAME.t;
   const tip = h.querySelector('#cbTip'); tip.textContent = CBX.focus >= 100 ? 'focus full · X = finisher' : CBX.counterT > 0 ? 'punch now to counter!' : ''; tip.style.opacity = tip.textContent ? 1 : 0; }
-function cbFoe(p) { return p.active && !p.fixed && p.state !== 'down' && (p.state === 'fight' || p.startedIt || (p.soc && p.act && (p.act.k === 'brawl' || p.act.k === 'aim'))); }
+function cbFoe(p) { return p.active && !p.fixed && p.state !== 'down' && p.state !== 'hands' && (p.state === 'fight' || p.startedIt || (p.cbMark && GAME.t - p.cbMark < 90) || (p.soc && p.act && (p.act.k === 'brawl' || p.act.k === 'aim'))); }
 function cbTarget(range) { const P = PLAYER, fx = Math.sin(P.h), fz = Math.cos(P.h); let best = null, bs = 1e9;
   for (const p of PEDS) { if (!cbFoe(p) || Math.abs(p.y - P.y) > 2.5) continue; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz); if (d > range) continue;
     const dot = (dx * fx + dz * fz) / (d || 1); if (d > 2.2 && dot < 0.35) continue; const s = d - dot * 2; if (s < bs) { bs = s; best = p; } }
@@ -16509,7 +16509,7 @@ function cbHit(p, heavy) {
   const counter = CBX.counterT > 0; CBX.counterT = 0;
   const air = p.y > groundAt(p.x, p.z, p.y + 0.3, 3) + 0.7;
   const step = counter || heavy ? 4 : (CBX.combo - 1) % 5;
-  p.punchCd = Math.max(p.punchCd || 0, 0.75); p.startedIt = true; p.cbHits = (p.cbHits || 0) + 1;
+  p.punchCd = Math.max(p.punchCd || 0, 0.75); p.cbMark = GAME.t; if (!p.startedIt && p.state !== 'fight' && nearestCop(P.x, P.z, 50)) crime('assault', 0.5, 1); p.cbHits = (p.cbHits || 0) + 1;
   try { sfxNoise(0.09, step >= 3 ? 600 : 1300, 'lowpass', step >= 3 ? 0.5 : 0.3, 200, 1); AUDIO.crash(step >= 3 ? 7 : 4); } catch (e) { }
   bloodFX(p.x, p.y + 1.5, p.z, dx, dz, step >= 3 ? 4 : 2, true);
   CBX.stop = step >= 3 ? 0.09 : 0.045; GAME.shake = Math.max(GAME.shake, step >= 3 ? 0.22 : 0.08);
@@ -16524,14 +16524,16 @@ function cbHit(p, heavy) {
 }
 { const _pu = punch; punch = function () {
     const P = PLAYER; if (P.car || P.swim) return _pu.apply(this, arguments);
-    const t = cbTarget(6.5); if (!t) return _pu.apply(this, arguments);
+    const t = cbTarget(6.5); if (!t) { // a normal first punch: whoever it knocks down becomes a combat target
+      const before = PEDS.filter(q => q.active && q.state !== 'down'); const r = _pu.apply(this, arguments);
+      for (const q of before) if (q.state === 'down' && Math.hypot(q.x - P.x, q.z - P.z) < 2.5) q.cbMark = GAME.t; return r; }
     const d = Math.hypot(t.x - P.x, t.z - P.z);
     if (d > 1.6) { CBX.lunge = { p: t, t: 0.32 }; GAME.punchT = 0.3; try { AUDIO.whoosh(); } catch (e) { } return; } // gap closer: dash in, then hit
     cbHit(t); }; }
 function cbFinisher() {
   const P = PLAYER; if (CBX.focus < 100 || P.car || P.swim) return false; const t = cbTarget(4); if (!t) { toast('get closer to an enemy for a finisher', 1.3); return true; }
   CBX.focus = 0; CBX.focusTold = false; cbSlow(0.25, 0.9); const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1; P.h = Math.atan2(dx, dz);
-  t.state = 'down'; t.downT = 0; t.rot = 0; t.vx = dx / d * 13; t.vz = dz / d * 13; t.vy = 8; t.surrender = true; t.angry = false; t.fightT = 0; t.startedIt = true; remember(t, 'fought');
+  t.state = 'down'; t.downT = 0; t.rot = 0; t.vx = dx / d * 13; t.vz = dz / d * 13; t.vy = 8; t.surrender = true; t.angry = false; t.fightT = 0; t.cbMark = GAME.t; remember(t, 'fought');
   CBX.spin = 0.5; CBX.stop = 0.12; GAME.shake = 0.45; try { AUDIO.crash(9); sfxNoise(0.35, 300, 'lowpass', 0.6, 80, 1); } catch (e) { } bloodFX(t.x, t.y + 1.4, t.z, dx / d, dz / d, 6, true);
   toast('takedown!', 1.4); cbShowCombo(); return true;
 }
