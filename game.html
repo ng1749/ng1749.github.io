@@ -11925,7 +11925,7 @@ function grFire(force) {
 }
 function grRelease(fling) {
   const P = PLAYER; if (!GR.on) return; GR.on = false; GR.cd = 0.25;
-  P.vx = GR.vx; P.vz = GR.vz; P.vy = GR.vy + (fling && GR.mode === 'swing' ? 3 : 0); P.ground = false;
+  const fl = fling && GR.mode === 'swing'; P.vx = GR.vx * (fl ? 1.12 : 1); P.vz = GR.vz * (fl ? 1.12 : 1); P.vy = GR.vy * (fl && GR.vy > 0 ? 1.15 : 1) + (fl ? 3.5 : 0); P.ground = false;
   if (GR.line) { GR.line.visible = false; GR.hook.visible = false; }
 }
 function grFrame(dt) {
@@ -11940,15 +11940,20 @@ function grFrame(dt) {
     // pendulum: gravity + a little steering, held on the rope
     const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw);
     const my = (kd('KeyW') || kd('ArrowUp') ? 1 : 0) - (kd('KeyS') || kd('ArrowDown') ? 1 : 0), mx = (kd('KeyD') || kd('ArrowRight') ? 1 : 0) - (kd('KeyA') || kd('ArrowLeft') ? 1 : 0);
-    GR.vx += (fx * my - fz * mx) * 7 * dt; GR.vz += (fz * my + fx * mx) * 7 * dt; GR.vy -= 20 * dt;
+    GR.vx += (fx * my - fz * mx) * 10 * dt; GR.vz += (fz * my + fx * mx) * 10 * dt; GR.vy -= 17 * dt;
+    { const hs = Math.hypot(GR.vx, GR.vz); if (my > 0 && GR.ay - by > GR.L * 0.8 && hs > 1) { GR.vx += GR.vx / hs * 6 * dt; GR.vz += GR.vz / hs * 6 * dt; } } // pump at the bottom of the arc
+    const drag = Math.exp(-0.08 * dt); GR.vx *= drag; GR.vy *= drag; GR.vz *= drag;
     if (GR.Lt != null && GR.L > GR.Lt) GR.L = Math.max(GR.Lt, GR.L - 28 * dt); // too-long ropes reel in smoothly
     if (kd('ShiftLeft') || kd('ShiftRight')) { GR.L = Math.max(3, GR.L - 10 * dt); GR.Lt = Math.min(GR.Lt == null ? GR.L : GR.Lt, GR.L); } // Shift reels in
   }
   let nx = bx + GR.vx * dt, ny = by + GR.vy * dt, nz = bz + GR.vz * dt;
   if (GR.mode === 'swing') {
     const rx = nx - GR.ax, ry = ny - GR.ay, rz = nz - GR.az, r = Math.hypot(rx, ry, rz) || 1;
-    if (r > GR.L) { const k = GR.L / r; nx = GR.ax + rx * k; ny = GR.ay + ry * k; nz = GR.az + rz * k;
-      const ux = rx / r, uy = ry / r, uz = rz / r, vr = GR.vx * ux + GR.vy * uy + GR.vz * uz; if (vr > 0) { GR.vx -= ux * vr; GR.vy -= uy * vr; GR.vz -= uz * vr; } }
+    if (r > GR.L) { // slightly stretchy rope: soft pull back + damping, hard stop only at 6% stretch, so the arc feels smooth
+      const ux = rx / r, uy = ry / r, uz = rz / r, vr = GR.vx * ux + GR.vy * uy + GR.vz * uz, st = r - GR.L;
+      const pull = st * 60 + Math.max(0, vr) * 9; GR.vx -= ux * pull * dt; GR.vy -= uy * pull * dt; GR.vz -= uz * pull * dt;
+      const vr2 = GR.vx * ux + GR.vy * uy + GR.vz * uz; if (vr2 > 0) { const f = Math.min(1, st / (GR.L * 0.06)); GR.vx -= ux * vr2 * f; GR.vy -= uy * vr2 * f; GR.vz -= uz * vr2 * f; }
+      const Lmax = GR.L * 1.06; if (r > Lmax) { const k = Lmax / r; nx = GR.ax + rx * k; ny = GR.ay + ry * k; nz = GR.az + rz * k; } }
   }
   // walls: stop at whatever is in the way
   const mx = nx - bx, my2 = ny - by, mz = nz - bz, ml = Math.hypot(mx, my2, mz);
@@ -11977,12 +11982,14 @@ function grDraw() {
   return _up.apply(this, arguments);
 }; }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); grDraw();
-  if (!GR.hint && GAME.running && GAME.t > 20) { GR.hint = true; toast('New: grappling hook in the weapon wheel (Tab)! Left click zips you there, Q swings you (Shift reels in, Space lets go).', 6); } }; }
+  if (!GR.hint && GAME.running && GAME.t > 20) { GR.hint = true; toast('New: grappling hook in the weapon wheel (Tab)! Left click zips you there, hold Q to swing, let go of Q to fly off (Shift reels in).', 6); } }; }
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'Space' && GR.on && GR.mode === 'swing') grRelease(true);
-  else if (e.code === 'KeyQ' && PLAYER.weapon === 4 && !(typeof isTyping === 'function' && isTyping())) grFire('swing');
+  else if (e.code === 'KeyQ' && PLAYER.weapon === 4 && !GR.on && !(typeof isTyping === 'function' && isTyping())) grFire('swing');
 });
+// hold Q to hang on, let go of Q to release (with a fling)
+addEventListener('keyup', e => { if (e.code === 'KeyQ' && GR.on && GR.mode === 'swing') grRelease(true); });
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GR, grFire, grRelease }); }, 1500);
 // the weapon wheel now has 5 slots (72 degrees each): narrow the selection wedge to match
 { const st = document.createElement('style'); st.textContent = '#wheel .wptr{background:conic-gradient(from -32deg,rgba(255,60,80,.22) 0 64deg,transparent 64deg 360deg)}#wheel .wptr::before,#wheel .wptr::after{background:conic-gradient(from -32deg,#ff2d4a 0 64deg,transparent 64deg 360deg)}'; document.head.appendChild(st); }
@@ -16303,7 +16310,7 @@ const matVol = new THREE.ShaderMaterial({
     sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() }, skyCol: { value: new THREE.Color() }, tShadow: { value: null }, shMat: { value: new THREE.Matrix4() }, shOn: { value: 0 },
     lampPos: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3()) }, lampCol: { value: Array.from({ length: NLAMP }, () => new THREE.Color(0, 0, 0)) },
     headPos: { value: [new THREE.Vector3(), new THREE.Vector3()] }, headDir: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] }, headCol: { value: [new THREE.Color(0, 0, 0), new THREE.Color(0, 0, 0)] },
-    dens: { value: 0.0026 }, hFall: { value: 0.16 }, lampK: { value: 1 } },
+    dens: { value: 0.0015 }, hFall: { value: 0.16 }, lampK: { value: 1 } },
   vertexShader: FSV, depthTest: false, depthWrite: false,
   fragmentShader: '#include <packing>\n' + RX_DEPTH + `uniform sampler2D tBN, tShadow; uniform mat4 camW, shMat; uniform vec3 camPos, sunDir, sunCol, skyCol; uniform float frame, time, shOn, dens, hFall, lampK;
   uniform vec3 lampPos[ ${NLAMP} ]; uniform vec3 lampCol[ ${NLAMP} ]; uniform vec3 headPos[ 2 ]; uniform vec3 headDir[ 2 ]; uniform vec3 headCol[ 2 ]; varying vec2 vUv;
@@ -16381,6 +16388,7 @@ function rxPost(rawPass) {
     if (mat === matComp) matComp.uniforms.rxOn.value = (RX.on && RX.post && rxPost(_pass)) ? 1 : 0;
     else if (mat === matUp) { const i = post.up.indexOf(target); matUp.uniforms.wS.value = RX.on ? [0.85, 0.62, 0.55, 0.5, 0.5, 0.5][i] || 0.5 : 1; }
     else if (mat === matBright) matBright.uniforms.threshold.value = RX.on ? 1.6 : 1.0;
+    if (mat === matComp && RX.on) { const sv = matComp.uniforms.sat.value, vg = matComp.uniforms.vignette.value; matComp.uniforms.sat.value = sv + 0.1; matComp.uniforms.vignette.value = vg * 0.7; const r = _pass(mat, target); matComp.uniforms.sat.value = sv; matComp.uniforms.vignette.value = vg; return r; }
     return _pass(mat, target); }; }
 { const _sp = setupPost; setupPost = function () { _sp(); if (RX.on && RX.post && post.rt) { const d = new THREE.DepthTexture(post.w, post.h, THREE.FloatType); post.rt.depthTexture = d; } }; }
 
@@ -16400,8 +16408,8 @@ function rxFrame() {
   if (!RX.live) return;
   const N = NIGHT, cam = _rxv.setFromMatrixPosition(camera.matrixWorld);
   // sky light only from the PMREM'd sky (no flat ambient), warm sun vs cool sky, height fog in horizon colour
-  hemi.intensity = 0.22; hemi.color.setRGB(0.85, 0.9, 1); hemi.groundColor.setRGB(0.42, 0.36, 0.3); scene.fog.near = -0.0011; scene.fog.far = 0.011;
-  matComp.uniforms.exposure.value = lerp(1.0, 1.25, N);
+  hemi.intensity = 0.38; hemi.color.setRGB(0.95, 0.96, 1); hemi.groundColor.setRGB(0.5, 0.42, 0.34); scene.fog.near = -0.0006; scene.fog.far = 0.011;
+  matComp.uniforms.exposure.value = lerp(1.1, 1.3, N);
   for (const m of ALLFAC) m.emissiveIntensity = 0.02 + N * 2.0;
   M.lamp.color.setRGB(1, 0.78, 0.5).multiplyScalar(0.5 + N * 10);
   for (const c of CARS) { const r = c.tailM && c.tailM.color.r; if (r >= 2) c.tailM.color.setRGB(r >= 6 ? 10 : 6, (r >= 6 ? 10 : 6) * 0.05, (r >= 6 ? 10 : 6) * 0.04); }
@@ -16438,7 +16446,7 @@ function rxWindows() {
 function rxSetup() {
   if (RX.ready) return; RX.ready = true; const t0 = performance.now();
   const S = RX.sets = {}; for (const k of ['brick', 'paver', 'concrete', 'asphalt', 'metal', 'glass']) S[k] = rxSet(k);
-  rxPatch(M.asphalt, S.asphalt, { mode: 2 }); rxPatch(M.inter, S.asphalt, { mode: 0 });
+  rxPatch(M.asphalt, S.asphalt, { mode: 2 }); rxPatch(M.inter, S.asphalt, { mode: 0, tint: 0xfff2e6 });
   rxPatch(M.paver, S.paver, { mode: 0, tint: 0xfff4e8 }); rxPatch(M.concrete, S.concrete, { mode: 0 }); rxPatch(M.roof, S.concrete, { mode: 0, tint: 0xf2f0ec });
   rxPatch(M.white, S.concrete, { mode: 1 }); rxPatch(M.trim, S.concrete, { mode: 1 });
   rxPatch(M.dark, S.metal, { mode: 1, metal: 0, rust: true }); rxPatch(M.steel, S.metal, { mode: 1, metal: 0, rust: true }); rxPatch(M.metal, S.metal, { mode: 1, metal: 1 });
@@ -16458,7 +16466,7 @@ function rxApply(on) {
   // metalness is 0 or 1, never in between; sky light (env) at full strength on world surfaces; sharp ground far away
   const maxA = renderer.capabilities.getMaxAnisotropy();
   rxSceneMats(m => { const o = RX.orig.get(m) || (RX.orig.set(m, { metal: m.metalness, env: m.envMapIntensity }), RX.orig.get(m));
-    if (RX.on) { if (m.metalness > 0 && m.metalness < 1) m.metalness = m.metalness >= 0.5 ? 1 : 0; if (m.userData.rx) m.envMapIntensity = m.metalness > 0.5 || m.roughness < 0.3 ? 1 : 0.7;
+    if (RX.on) { if (m.metalness > 0 && m.metalness < 1) m.metalness = m.metalness >= 0.5 ? 1 : 0; if (m.userData.rx) m.envMapIntensity = m.metalness > 0.5 || m.roughness < 0.3 ? 1 : 0.45;
       for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = m[k]; if (t && t.anisotropy < maxA && t.image) { t.anisotropy = maxA; t.needsUpdate = true; } } }
     else { m.metalness = o.metal; m.envMapIntensity = o.env; } });
   for (const m of ALLFAC) if (m.userData.rxEm2) { m.emissiveMap = RX.on ? m.userData.rxEm2 : m.userData.rxEm; m.needsUpdate = true; }
@@ -16503,24 +16511,37 @@ function cbTarget(range) { const P = PLAYER, fx = Math.sin(P.h), fz = Math.cos(P
     const dot = (dx * fx + dz * fz) / (d || 1); if (d > 2.2 && dot < 0.35) continue; const s = d - dot * 2; if (s < bs) { bs = s; best = p; } }
   return best; }
 function cbSlow(k, t) { CBX.slowK = k; CBX.slow = t; }
+const CB_MOVES = [ // name, duration, impact time (s), sound pitch
+  { n: 'jab', d: 0.26, at: 0.09, f: 1500, reach: 1.55 }, { n: 'cross', d: 0.3, at: 0.11, f: 1250, reach: 1.85 }, { n: 'hook', d: 0.36, at: 0.15, f: 1000, reach: 1.6 }, { n: 'upper', d: 0.44, at: 0.2, f: 700, reach: 1.5 }, { n: 'kick', d: 0.5, at: 0.22, f: 520, reach: 2.1 }];
+// phases: wind-up [0, at), active strike [at, at + 0.035] (the only time damage can happen, once per swing), recovery (at + 0.035, d]
 function cbHit(p, heavy) {
-  const P = PLAYER; let dx = p.x - P.x, dz = p.z - P.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; P.h = Math.atan2(dx, dz);
-  CBX.combo = GAME.t - CBX.last < 1.0 ? CBX.combo + 1 : 1; CBX.last = GAME.t;
+  const P = PLAYER; if (CBX.anim) { if (CBX.anim.t >= CBX.anim.m.at) CBX.queued = p; return; } // wind-up clicks are ignored; later clicks are buffered and fire the frame recovery ends
+  CBX.combo = GAME.t - CBX.last < 0.9 && CBX.combo < 5 ? CBX.combo + 1 : 1; CBX.last = GAME.t;
   const counter = CBX.counterT > 0; CBX.counterT = 0;
-  const air = p.y > groundAt(p.x, p.z, p.y + 0.3, 3) + 0.7;
-  const step = counter || heavy ? 4 : (CBX.combo - 1) % 5;
-  p.punchCd = Math.max(p.punchCd || 0, 0.75); p.cbMark = GAME.t; if (!p.startedIt && p.state !== 'fight' && nearestCop(P.x, P.z, 50)) crime('assault', 0.5, 1); p.cbHits = (p.cbHits || 0) + 1;
-  try { sfxNoise(0.09, step >= 3 ? 600 : 1300, 'lowpass', step >= 3 ? 0.5 : 0.3, 200, 1); AUDIO.crash(step >= 3 ? 7 : 4); } catch (e) { }
-  bloodFX(p.x, p.y + 1.5, p.z, dx, dz, step >= 3 ? 4 : 2, true);
-  CBX.stop = step >= 3 ? 0.09 : 0.045; GAME.shake = Math.max(GAME.shake, step >= 3 ? 0.22 : 0.08);
+  const step = counter || heavy ? 4 : CBX.combo - 1, m = CB_MOVES[step];
+  CBX.side = step === 1 ? -1 : 1; CBX.anim = { m, step, t: 0, p, counter, done: false };
+  p.punchCd = Math.max(p.punchCd || 0, 0.75 + m.at); p.cbMark = GAME.t;
+  try { sfxNoise(0.12, 2600 - step * 300, 'bandpass', 0.05, 900, 1.3); } catch (e) { }
+}
+function cbImpact(A) {
+  const P = PLAYER, reach = A.m.reach, fx = Math.sin(P.h), fz = Math.cos(P.h);
+  const inBox = q => { if (!q || !q.active) return false; if (q.state === 'down' && !(q.y > groundAt(q.x, q.z, q.y + 0.3, 3) + 0.7)) return false; const ddx = q.x - P.x, ddz = q.z - P.z, dd = Math.hypot(ddx, ddz); return dd <= reach + 0.35 && Math.abs(q.y - P.y) < 1.6 && (ddx * fx + ddz * fz) / (dd || 1) > 0.25; };
+  let p = inBox(A.p) ? A.p : null; if (!p) for (const q of PEDS) if (cbFoe(q) && inBox(q)) { p = q; break; } if (!p) { try { sfxNoise(0.08, 3000, 'bandpass', 0.04, 1500, 1); } catch (e) { } return; } // whiff
+  let dx = p.x - P.x, dz = p.z - P.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  const step = A.step, counter = A.counter, air = p.y > groundAt(p.x, p.z, p.y + 0.3, 3) + 0.7;
+  if (!p.startedIt && p.state !== 'fight' && nearestCop(P.x, P.z, 50)) crime('assault', 0.5, 1); p.cbHits = (p.cbHits || 0) + 1;
+  try { sfxNoise(0.09, CB_MOVES[step].f, 'lowpass', step >= 3 ? 0.55 : 0.3, 160, 1); AUDIO.crash(3 + step); } catch (e) { }
+  bloodFX(p.x, p.y + (step === 3 ? 1.65 : 1.5), p.z, dx, dz, 2 + step, true);
+  CBX.stop = [0.03, 0.035, 0.04, 0.045, 0.05][step]; GAME.shake = Math.max(GAME.shake, [0.05, 0.07, 0.11, 0.2, 0.24][step]); CBX.kick = [0.6, 0.8, 1.2, 1.8, 2.2][step];
   if (air) { p.vy = 3.6; p.vx = dx * 0.6; p.vz = dz * 0.6; p.downT = Math.min(p.downT || 0, 1); toast('air juggle x' + CBX.combo, 0.8); }
   else if (step === 3) { p.state = 'down'; p.downT = 2.2; p.rot = 0; p.vx = dx * 0.8; p.vz = dz * 0.8; p.vy = 7.2; p.cbKD = (p.cbKD || 0) + 1; }
   else if (step === 4) { p.state = 'down'; p.downT = 1.2; p.rot = 0; p.vx = dx * (counter ? 11 : 9); p.vz = dz * (counter ? 11 : 9); p.vy = 3.4; p.cbKD = (p.cbKD || 0) + 1; if (counter) { cbSlow(0.35, 0.5); toast('counter!', 1); } }
-  else { p.x += dx * 0.35; p.z += dz * 0.35; p.fightT = Math.max(p.fightT || 0, 6); }
+  else { const push = [0.25, 0.35, 0.5][step]; p.x += dx * push; p.z += dz * push; p.h = Math.atan2(-dx, -dz) + (step === 2 ? 0.6 * CBX.side : 0); p.fightT = Math.max(p.fightT || 0, 6); p.cbFl = { t: 0.25, a: step === 2 ? 0.5 : 0.25 }; }
+  if (step === 4) CBX.combo = 0; // completed the 5-hit chain: back to the jab
   if (p.state === 'down') { p.angry = true; remember(p, 'fought'); if (p.cbKD >= 2) { p.surrender = true; p.angry = false; p.fightT = 0; } }
   CBX.focus = Math.min(100, CBX.focus + (counter ? 30 : step >= 3 ? 16 : 10));
   if (CBX.focus >= 100 && !CBX.focusTold) { CBX.focusTold = true; toast('focus full · press x near an enemy for a finisher', 2.4); }
-  MOV.side = -MOV.side; GAME.punchT = 0.3; cbShowCombo();
+  cbShowCombo();
 }
 { const _pu = punch; punch = function () {
     const P = PLAYER; if (P.car || P.swim) return _pu.apply(this, arguments);
@@ -16528,13 +16549,13 @@ function cbHit(p, heavy) {
       const before = PEDS.filter(q => q.active && q.state !== 'down'); const r = _pu.apply(this, arguments);
       for (const q of before) if (q.state === 'down' && Math.hypot(q.x - P.x, q.z - P.z) < 2.5) q.cbMark = GAME.t; return r; }
     const d = Math.hypot(t.x - P.x, t.z - P.z);
-    if (d > 1.6) { CBX.lunge = { p: t, t: 0.32 }; GAME.punchT = 0.3; try { AUDIO.whoosh(); } catch (e) { } return; } // gap closer: dash in, then hit
+    if (d > 1.6) { CBX.lunge = { p: t, t: 0.32 }; try { AUDIO.whoosh(); } catch (e) { } return; } // gap closer: dash in, then hit
     cbHit(t); }; }
 function cbFinisher() {
   const P = PLAYER; if (CBX.focus < 100 || P.car || P.swim) return false; const t = cbTarget(4); if (!t) { toast('get closer to an enemy for a finisher', 1.3); return true; }
   CBX.focus = 0; CBX.focusTold = false; cbSlow(0.25, 0.9); const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1; P.h = Math.atan2(dx, dz);
-  t.state = 'down'; t.downT = 0; t.rot = 0; t.vx = dx / d * 13; t.vz = dz / d * 13; t.vy = 8; t.surrender = true; t.angry = false; t.fightT = 0; t.cbMark = GAME.t; remember(t, 'fought');
-  CBX.spin = 0.5; CBX.stop = 0.12; GAME.shake = 0.45; try { AUDIO.crash(9); sfxNoise(0.35, 300, 'lowpass', 0.6, 80, 1); } catch (e) { } bloodFX(t.x, t.y + 1.4, t.z, dx / d, dz / d, 6, true);
+  t.punchCd = 3; CBX.finP = { t, at: performance.now() + 330 };
+  CBX.cine = { t0: performance.now(), dur: 2100, p: t, side: Math.random() < 0.5 ? 1 : -1 }; CBX.finA = { t0: performance.now() };
   toast('takedown!', 1.4); cbShowCombo(); return true;
 }
 addEventListener('keydown', e => {
@@ -16555,6 +16576,12 @@ addEventListener('keydown', e => {
 function cbFrame(dt) {
   const P = PLAYER; const real = dt;
   if (CBX.counterT > 0) CBX.counterT -= real;
+  if (CBX.anim) { const A = CBX.anim; A.t += real; const p = A.p; if (p && p.active) { const ty = Math.atan2(p.x - P.x, p.z - P.z); P.h = angLerp(P.h, ty, 1 - Math.exp(-18 * real)); }
+    if (!A.done && A.t >= A.m.at) { A.done = true; cbImpact(A); }
+    if (!A.stepped && A.t >= A.m.at * 0.6) { A.stepped = true; const fx = Math.sin(P.h), fz = Math.cos(P.h), imp = [1.6, 2.0, 1.8, 1.4, 2.4][A.step]; if (P.ground) { P.vx += fx * imp; P.vz += fz * imp; } } // step into the strike
+    if (A.t >= A.m.d && CBX.queued) { const q = CBX.queued; CBX.queued = null; CBX.anim = null; if (cbFoe(q) || q.state === 'down') cbHit(q); }
+    if (CBX.anim === A && A.t >= A.m.d) CBX.anim = null; }
+  if (CBX.kick > 0) CBX.kick = Math.max(0, CBX.kick - real * 9);
   // lunge toward the target, then land the hit
   if (CBX.lunge) { const L = CBX.lunge, p = L.p; L.t -= real; const dx = p.x - P.x, dz = p.z - P.z, d = Math.hypot(dx, dz);
     if (!cbFoe(p) && p.state !== 'down' || L.t <= 0) CBX.lunge = null;
@@ -16569,8 +16596,10 @@ function cbFrame(dt) {
 }
 // pose: dodge roll lean + finisher spin kick
 { const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); const B = PM.body, L = PM.limbs;
+    if (CBX.anim) cbPose(CBX.anim, B, L);
+    else if (CBX.combo && GAME.t - CBX.last < 1.4 && PLAYER.weapon === 0 && !PLAYER.car) { const k = Math.min(1, (1.4 - (GAME.t - CBX.last)) * 3); for (const s of [-1, 1]) { const l = L[s]; l.sh.rotation.x = lerp(l.sh.rotation.x, -1.05, k); l.sh.rotation.z = lerp(l.sh.rotation.z, s * 0.25, k); l.el.rotation.x = lerp(l.el.rotation.x, -2.2, k); } }
     if (CBX.roll) { const s = Math.sign(CBX.roll); CBX.roll = s * Math.max(0, Math.abs(CBX.roll) - dt); B.rotation.z = s * Math.sin(Math.min(1, Math.abs(CBX.roll) / 0.42) * Math.PI) * 0.9; if (!CBX.roll) B.rotation.z = 0; }
-    if (CBX.spin > 0) { CBX.spin -= dt; const k = 1 - CBX.spin / 0.5; B.rotation.y = k * Math.PI * 2; L[1].hip.rotation.x = -1.5 * Math.sin(k * Math.PI); L[1].knee.rotation.x = 0.2; if (CBX.spin <= 0) B.rotation.y = 0; } }; }
+    if (CBX.finA) cbFinPose(B, L); }; }
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); try { cbFrame(dt); flipMom(dt); } catch (e) { CBX.err = String(e.stack || e); } }; }
 
 // ---------- flips keep momentum: a push in the flip direction, air drag can't eat it, rotation eases in and out ----------
@@ -16585,6 +16614,132 @@ function flipMom(dt) {
   if (FM.on && !MOV.flipOn) { FM.on = false; if (P.ground) { P.vx = FM.vx * 0.75; P.vz = FM.vz * 0.75; } }
 }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { CBX, cbHit, cbTarget, FM, punchX: () => punch(), flipKeyX: () => flipKey(), MOVx: () => MOV }); }, 1800);
+
+// each move has its own body mechanics; blended in/out of whatever the base animation is doing so nothing snaps
+const cbE = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+function cbPose(A, B, L) {
+  const m = A.m, t = A.t, s = CBX.side, k = t / m.d;
+  const w = cbE(t / 0.06) * (1 - cbE((k - 0.72) / 0.28)); // blend weight
+  const strike = cbE((t - m.at * 0.35) / (m.at * 0.65)) * (1 - cbE((t - m.at - 0.05) / (m.d - m.at - 0.05))); // 0 -> 1 at impact -> back
+  const wind = cbE(t / (m.at * 0.5)) * (1 - cbE((t - m.at * 0.5) / (m.at * 0.5)));
+  const set = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, w); };
+  const A1 = L[s], A2 = L[-s];
+  set(A2.sh, 'x', -1.05); set(A2.sh, 'z', -s * 0.25); set(A2.el, 'x', -2.2); // guard hand
+  if (A.step <= 1) { // jab / cross: straight punch, cross rotates the hips more
+    set(A1.sh, 'x', -1.0 - 0.62 * strike + 0.25 * wind); set(A1.sh, 'z', s * 0.12 * (1 - strike)); set(A1.el, 'x', -2.1 + 2.0 * strike);
+    B.rotation.y = lerp(B.rotation.y, s * (A.step ? 0.55 : 0.28) * strike - s * 0.15 * wind, w); set(L[s].hip, 'x', A.step ? -0.35 * strike : 0.1);
+  } else if (A.step === 2) { // hook: bent arm sweeps across with a big torso turn
+    set(A1.sh, 'x', -1.45); set(A1.sh, 'z', s * (1.1 - 1.5 * strike) + s * 0.3 * wind); set(A1.el, 'x', -1.45);
+    B.rotation.y = lerp(B.rotation.y, -s * 0.5 * wind + s * 0.75 * strike, w);
+  } else if (A.step === 3) { // uppercut: dip, then drive up from the legs
+    const dip = wind; set(A1.sh, 'x', 0.35 * dip - 2.7 * strike); set(A1.sh, 'z', s * 0.15); set(A1.el, 'x', -1.7 + 0.9 * strike);
+    for (const q of [-1, 1]) { set(L[q].knee, 'x', 0.7 * dip + 0.1); set(L[q].hip, 'x', -0.45 * dip); }
+    B.position.y -= 0.14 * dip * w; B.position.y += 0.06 * strike * w; B.rotation.x = lerp(B.rotation.x, -0.22 * strike + 0.15 * dip, w); B.rotation.y = lerp(B.rotation.y, s * 0.35 * strike, w);
+  } else { // kick: chamber the knee, snap the leg out, lean back for balance
+    const ch = cbE(t / (m.at * 0.6)), out = strike; set(L[1].hip, 'x', -1.0 * ch - 0.75 * out); set(L[1].knee, 'x', 1.7 * ch * (1 - out) + 0.05); set(L[-1].knee, 'x', 0.25);
+    B.rotation.x = lerp(B.rotation.x, -0.28 * out, w); set(L[1].sh, 'x', -0.6); set(L[-1].sh, 'x', -0.9); set(L[1].el, 'x', -1.8); set(L[-1].el, 'x', -2.0);
+  }
+}
+// a small camera kick on impact, bigger for heavier hits
+{ const _rf2 = renderFrame; renderFrame = function () { if (CBX.kick > 0) { camera.fov += CBX.kick * 0.9; camera.updateProjectionMatrix(); const r = _rf2.apply(this, arguments); camera.fov -= CBX.kick * 0.9; camera.updateProjectionMatrix(); return r; } return _rf2.apply(this, arguments); }; }
+
+// finisher camera: glides out to a side-on third-person shot, slowly pushes in, then glides back to your normal camera
+{ const _cp = new THREE.Vector3(), _cq = new THREE.Quaternion(), _tp = new THREE.Vector3(), _tq = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _look = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const _rf3 = renderFrame; renderFrame = function () {
+    const C = CBX.cine; if (!C) return _rf3.apply(this, arguments);
+    const e = performance.now() - C.t0; if (e > C.dur) { CBX.cine = null; return _rf3.apply(this, arguments); }
+    const k = e / C.dur, w = cbE(e / 320) * (1 - cbE((e - (C.dur - 420)) / 420));
+    const P = PLAYER, p = C.p, fx = Math.sin(P.h), fz = Math.cos(P.h), rx = fz * C.side, rz = -fx * C.side, dist = 3.9 - 1.1 * cbE(k);
+    _look.set((P.x + p.x) / 2, P.y + 1.05, (P.z + p.z) / 2);
+    _tp.set(_look.x + rx * dist - fx * 0.6, P.y + 1.25 + 0.25 * (1 - k), _look.z + rz * dist - fz * 0.6);
+    { const g = groundAt(_tp.x, _tp.z, _tp.y, 2); if (_tp.y < g + 0.4) _tp.y = g + 0.4; }
+    _m4.lookAt(_tp, _look, _up); _tq.setFromRotationMatrix(_m4);
+    _cp.copy(camera.position); _cq.copy(camera.quaternion);
+    camera.position.lerpVectors(_cp, _tp, w); camera.quaternion.slerpQuaternions(_cq, _tq, w); camera.updateMatrixWorld(true);
+    const hp = (typeof fpHeadParts === 'function' && fpActive()) ? fpHeadParts().filter(m => !m.visible) : []; for (const m of hp) m.visible = true; // show your head even in first person
+    const r = _rf3.apply(this, arguments);
+    for (const m of hp) m.visible = false; camera.position.copy(_cp); camera.quaternion.copy(_cq); camera.updateMatrixWorld(true); return r; }; }
+
+// finisher impact: lands mid spin with a 2-frame high-contrast "impact frame", a long hit-stop and the big launch
+function cbFinImpact(F) { const P = PLAYER, t = F.t; const dx = t.x - P.x, dz = t.z - P.z, d = Math.hypot(dx, dz) || 1;
+  t.state = 'down'; t.downT = 0; t.rot = 0; t.vx = dx / d * 13; t.vz = dz / d * 13; t.vy = 8; t.surrender = true; t.angry = false; t.fightT = 0; t.cbMark = GAME.t; remember(t, 'fought');
+  CBX.stop = 0.14; GAME.shake = 0.5; CBX.kick = 3; try { AUDIO.crash(9); sfxNoise(0.35, 300, 'lowpass', 0.6, 80, 1); } catch (e) { } bloodFX(t.x, t.y + 1.4, t.z, dx / d, dz / d, 6, true);
+  const cv = renderer.domElement, old = cv.style.filter; cv.style.filter = 'invert(1) grayscale(1) contrast(4)';
+  setTimeout(() => { cv.style.filter = 'grayscale(1) contrast(5) brightness(1.3)'; }, 45); setTimeout(() => { cv.style.filter = old || ''; }, 110); }
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (CBX.finP && performance.now() >= CBX.finP.at) { const F = CBX.finP; CBX.finP = null; try { cbFinImpact(F); } catch (e) { CBX.err = String(e.stack || e); } } }; }
+
+// finisher: jumping spin kick. chamber (crouch, wind the torso) -> leap + full spin with the leg whipping out straight -> land and settle. runs on real time so slow-mo makes it look cinematic
+function cbFinPose(B, L) {
+  const e = performance.now() - CBX.finA.t0, D = 820; if (e > D) { CBX.finA = null; B.rotation.y = 0; B.rotation.z = 0; B.rotation.x = 0; return; }
+  const ch = cbE(e / 180) * (1 - cbE((e - 180) / 80)), air = cbE((e - 160) / 90) * (1 - cbE((e - 520) / 140)), ext = cbE((e - 230) / 90) * (1 - cbE((e - 440) / 120));
+  const spin = cbE((e - 170) / 320), w = cbE(e / 60) * (1 - cbE((e - 640) / 180));
+  const set = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, w); };
+  B.rotation.y = lerp(B.rotation.y, -0.7 * ch + spin * Math.PI * 2, w);
+  B.position.y += (-0.18 * ch + 0.42 * air) * w; B.rotation.z = lerp(B.rotation.z, -0.32 * ext, w); B.rotation.x = lerp(B.rotation.x, 0.12 * ch - 0.1 * ext, w);
+  const K = L[1], S = L[-1];
+  set(K.hip, 'x', -0.5 * ch - 0.9 * air * (1 - ext) - 1.45 * ext); set(K.hip, 'z', 1.25 * ext); set(K.knee, 'x', 0.9 * ch + 1.6 * air * (1 - ext) + 0.05);
+  set(S.hip, 'x', -0.5 * ch - 0.7 * air); set(S.knee, 'x', 0.9 * ch + 1.3 * air);
+  for (const q of [-1, 1]) { set(L[q].sh, 'x', -0.9 * ch - 0.3 * ext); set(L[q].sh, 'z', q * (0.3 * ch + 1.25 * ext)); set(L[q].el, 'x', -1.9 * ch - 0.4 * ext); }
+}
+// ================= Realistic car bodies: smooth lofted shells (rounded corners, tumblehome, shoulder line, cut wheel arches), curved glasshouse with painted roof, arch liners =================
+function cxPoly(pts) { const out = []; let px = pts[0][0], py = pts[0][1]; out.push([px, py]);
+  for (let i = 1; i <= pts.length; i++) { const p = pts[i % pts.length];
+    if (p.length === 4) { for (let k = 1; k <= 8; k++) { const t = k / 8, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t; out.push([a * px + b * p[0] + c * p[2], a * py + b * p[1] + c * p[3]]); } px = p[2]; py = p[3]; }
+    else { out.push([p[0], p[1]]); px = p[0]; py = p[1]; } }
+  return out; }
+function cxRange(poly, z) { let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < poly.length - 1; i++) { const [z0, y0] = poly[i], [z1, y1] = poly[i + 1]; if ((z0 - z) * (z1 - z) > 0 || z0 === z1) continue; const t = (z - z0) / (z1 - z0), y = y0 + (y1 - y0) * t; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  return lo < hi ? [lo, hi] : null; }
+// o: { W (full width), r (corner radius in plan), n (squareness), tumble, tuck, arches:[[z,yc,r]], arc:[a0,a1] (partial ring, open strip), N, M, grow }
+function cxLoft(pts, o) {
+  const poly = cxPoly(pts), zs = poly.map(p => p[0]), z0 = Math.min(...zs) + 0.004, z1 = Math.max(...zs) - 0.004, zc = (z0 + z1) / 2, hl = (z1 - z0) / 2;
+  const N = o.N || 56, M = o.M || 30, ring = [], pos = [], idx = [], partial = !!o.arc;
+  for (let i = 0; i <= N; i++) { const t = i / N, z = zc - Math.cos(t * Math.PI) * hl; let R = cxRange(poly, z); if (!R) continue;
+    let [ylo, yhi] = R; if (o.arches) for (const [az, ay, ar] of o.arches) { const dz = z - az; if (Math.abs(dz) < ar) ylo = Math.max(ylo, Math.min(yhi - 0.12, ay + Math.sqrt(ar * ar - dz * dz))); }
+    const r = Math.min(o.r, hl), dzz = Math.max(0, Math.abs(z - zc) - (hl - r)), w = (o.W / 2 - r + Math.sqrt(Math.max(0, r * r - dzz * dzz))) * (o.grow || 1);
+    const mid = (ylo + yhi) / 2, hh = (yhi - ylo) / 2 * (o.grow || 1), base = pos.length / 3, cnt = partial ? M + 1 : M;
+    for (let j = 0; j < cnt; j++) { const th = partial ? o.arc[0] + (o.arc[1] - o.arc[0]) * j / M : j / M * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), e = 2 / o.n;
+      const ex = Math.sign(c) * Math.pow(Math.abs(c), e), ey = Math.sign(s) * Math.pow(Math.abs(s), e);
+      const shoulder = 1 + 0.025 * Math.exp(-Math.pow((ey - 0.25) / 0.25, 2));
+      const x = ex * w * (1 - o.tumble * Math.pow(Math.max(0, ey), 1.6)) * (1 - (o.tuck || 0) * Math.pow(Math.max(0, -ey), 3)) * shoulder;
+      pos.push(x, mid + ey * hh, z); }
+    ring.push({ base, z }); }
+  const cnt = partial ? M + 1 : M;
+  for (let k = 0; k < ring.length - 1; k++) { const a = ring[k].base, b = ring[k + 1].base;
+    for (let j = 0; j < (partial ? M : M); j++) { const j2 = partial ? j + 1 : (j + 1) % M; idx.push(a + j, b + j, a + j2, a + j2, b + j, b + j2); } }
+  if (!partial) for (const [k, flip] of [[0, true], [ring.length - 1, false]]) { const b = ring[k].base; let cx = 0, cy = 0; for (let j = 0; j < M; j++) { cx += pos[(b + j) * 3]; cy += pos[(b + j) * 3 + 1]; }
+    const ci = pos.length / 3; pos.push(cx / M, cy / M, ring[k].z + (flip ? -0.01 : 0.01));
+    for (let j = 0; j < M; j++) { const j2 = (j + 1) % M; if (flip) idx.push(ci, b + j2, b + j); else idx.push(ci, b + j, b + j2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const uv = new Float32Array(pos.length / 3 * 2); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals();
+  // make sure triangles face outward (flip winding if the average normal points inward)
+  const n = g.attributes.normal, p = g.attributes.position; let dot = 0; for (let i = 0; i < p.count; i += 7) dot += n.getX(i) * p.getX(i) + n.getY(i) * (p.getY(i) - 0.8);
+  if (dot < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+  return g;
+}
+{ const _cg = carGeos; carGeos = function (key) {
+    const G = _cg(key); if (G.cx) return G; const md = MODELS[key], W = md.W, L = md.L;
+    try {
+      const wb = L / 2 - 0.78, ar = md.wr + 0.08, arches = [[wb, md.wr, ar], [-wb, md.wr, ar]];
+      const body = [cxLoft(md.body, { W, r: md.sport ? 0.55 : 0.42, n: md.sport ? 3.2 : 4.2, tumble: 0.07, tuck: 0.1, arches, N: 64, M: 32 })];
+      if (md.spoiler) { body.push(boxGeo(-0.85, 1.05, -2.25, 0.85, 1.1, -1.95)); body.push(boxGeo(-0.6, 0.85, -2.15, -0.5, 1.05, -2.05)); body.push(boxGeo(0.5, 0.85, -2.15, 0.6, 1.05, -2.05)); }
+      const cabW = key === 'van' ? W - 0.1 : W - 0.3;
+      const glass = [tint(cxLoft(md.cab, { W: cabW, r: 0.3, n: 3.0, tumble: key === 'van' ? 0.05 : 0.26, N: 40, M: 28 }), 0x0b1018)];
+      if (!md.open && key !== 'van') body.push(cxLoft(md.cab, { W: cabW, r: 0.3, n: 3.0, tumble: 0.26, N: 40, M: 28, grow: 1.012, arc: [Math.PI * 0.3, Math.PI * 0.7] }));
+      // trims: bumpers, side skirts, black arch liners
+      glass.push(tint(boxGeo(-W / 2 + 0.3, 0.25, L / 2 - 0.12, W / 2 - 0.3, 0.38, L / 2 + 0.02), 0x111111));
+      glass.push(tint(boxGeo(-W / 2 + 0.32, 0.25, -L / 2 - 0.02, W / 2 - 0.32, 0.36, -L / 2 + 0.1), 0x111111));
+      for (const z of [wb, -wb]) for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(ar - 0.01, ar - 0.01, 0.32, 18, 1, true, Math.PI * 0.5 - 1.25, 2.5); g.rotateZ(Math.PI / 2); g.rotateX(0); g.translate(s * (W / 2 - 0.2), md.wr, z); glass.push(tint(g, 0x0a0a0a)); }
+      if (md.open) { glass.push(tint(boxGeo(-0.8, 0.6, -0.9, -0.1, 1.05, -0.3), 0x2a1c14)); glass.push(tint(boxGeo(0.1, 0.6, -0.9, 0.8, 1.05, -0.3), 0x2a1c14)); }
+      if (md.police) { glass.push(tint(boxGeo(-0.6, 1.47, -0.25, 0.6, 1.52, 0.25), 0x222222)); }
+      G.body = mergeGeos(body); G.glass = mergeGeos(glass); G.cx = true;
+    } catch (e) { G.cxErr = String(e.stack || e); }
+    return G; }; }
+// the separate driver door slab only shows while it is actually open (the smooth shell covers it when shut)
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); for (const c of CARS) if (c.door) { const v = (c.doorA || 0) > 0.02; if (c.door.visible !== v) c.door.visible = v; } }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { carGeosX: k => carGeos(k), CARSx: () => CARS, renderer, paintMat, carGlass, THREE }); }, 1800);
+// cars that already exist get the new shells too
+setTimeout(() => { for (const c of CARS) try { const G = carGeos(c.key); if (G.cx && c.body && c.body.geometry !== G.body) { c.body.geometry = G.body; const gl = c.mesh.children[1]; if (gl && gl.material === carGlass) gl.geometry = G.glass; } } catch (e) { } }, 1200);
 }
 </script>
 </body></html>
