@@ -16553,7 +16553,8 @@ function cbImpact(A) {
       const before = PEDS.filter(q => q.active && q.state !== 'down'); const r = _pu.apply(this, arguments);
       for (const q of before) if (q.state === 'down' && Math.hypot(q.x - P.x, q.z - P.z) < 2.5) q.cbMark = GAME.t; return r; }
     const d = Math.hypot(t.x - P.x, t.z - P.z);
-    if (d > 1.6) { CBX.lunge = { p: t, t: 0.32 }; try { AUDIO.whoosh(); sfxNoise(0.25, 1800, 'bandpass', 0.08, 400, 1); } catch (e) { } return; } // gap closer: dash in, then hit
+    if (d > 1.6 && performance.now() - (CBX.dashAt || -1e9) < 5000) return _pu.apply(this, arguments); // dash on cooldown: a normal punch
+    if (d > 1.6) { CBX.dashAt = performance.now(); CBX.lunge = { p: t, t: 0.32 }; try { AUDIO.whoosh(); sfxNoise(0.25, 1800, 'bandpass', 0.08, 400, 1); } catch (e) { } return; } // gap closer: dash in, then hit
     cbHit(t); }; }
 function cbFinisher() {
   const P = PLAYER; if (CBX.focus < 100 || P.car || P.swim) return false; const t = cbTarget(4); if (!t) { toast('get closer to an enemy for a finisher', 1.3); return true; }
