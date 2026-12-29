@@ -11973,9 +11973,11 @@ function grFrame(dt) {
   const bx = P.x, by = P.y + 1.2, bz = P.z;
   if (GR.mode === 'zip') {
     const dx = GR.ax - bx, dy = GR.ay - by, dz = GR.az - bz, d = Math.hypot(dx, dy, dz) || 1;
-    const sp = Math.min(Math.max(34, d * 1.2, GR.top || 0), 140, 10 + GR.t * 80); GR.top = Math.max(GR.top || 0, sp);
-    GR.vx = dx / d * sp; GR.vy = dy / d * sp; GR.vz = dz / d * sp;
-    if (d < 1.4 || GR.t > 40) { GR.vx *= 0.25; GR.vz *= 0.25; GR.vy = Math.max(GR.vy * 0.2, 0) + 6.5; grRelease(false); return; }
+    // smooth zip: eases up to speed, steers the velocity toward the hook (no snapping), slows into the hook, then pops you up with some momentum
+    const want = Math.min(Math.max(30, d * 1.1), 120) * Math.min(1, 0.45 + d / 9), cur = Math.hypot(GR.vx, GR.vy, GR.vz);
+    const sp = cur + (want - cur) * (1 - Math.exp(-(want > cur ? 4 : 7) * dt));
+    const k = 1 - Math.exp(-14 * dt); GR.vx += (dx / d * sp - GR.vx) * k; GR.vy += (dy / d * sp - GR.vy) * k; GR.vz += (dz / d * sp - GR.vz) * k;
+    if (d < 1.6 || GR.t > 40) { GR.vx *= 0.45; GR.vz *= 0.45; GR.vy = Math.max(GR.vy * 0.3, 0) + 7; grRelease(false); return; }
   } else {
     // pendulum: gravity + a little steering, held on the rope
     const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw);
@@ -16833,11 +16835,24 @@ const GSW = { px: 0, vx: 0, pz: 0, vz: 0, on: false, w: 0 };
     const w = GSW.w;
     B.rotation.x = lerp(B.rotation.x, GSW.px * 0.85, w); B.rotation.z = lerp(B.rotation.z, GSW.pz * 0.8, w);
     if (on) { const trail = clamp(-GSW.vx * 0.12, -0.7, 0.7);
-      for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, -0.35 + trail + s * 0.08 * Math.sin(GAME.t * 3), w); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.45 + Math.abs(trail) * 0.4, w); }
-      L[1].sh.rotation.x = lerp(L[1].sh.rotation.x, -2.9, w); L[1].el.rotation.x = lerp(L[1].el.rotation.x, -0.25, w); L[1].sh.rotation.z = lerp(L[1].sh.rotation.z, 0.15, w);
-      L[-1].sh.rotation.x = lerp(L[-1].sh.rotation.x, -0.4 + clamp(GSW.vx * 0.1, -0.5, 0.5), w); L[-1].sh.rotation.z = lerp(L[-1].sh.rotation.z, -0.5, w); }
+      for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, -0.35 + trail + s * 0.08 * Math.sin(GAME.t * 3), w); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.45 + Math.abs(trail) * 0.4, w); } }
   }; }
-setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GSW, GRx: GR, PMx: () => PM, fpA: () => fpActive(), SETx: SET }); }, 1900);
+// both hands grab the rope: arms aim at the hook, and the rope starts at the top hand (swing and zip)
+const GRH = { a: new THREE.Vector3(), v: new THREE.Vector3(), h: new THREE.Vector3(), w: 0 };
+function grhAim(l, k, bend) { const sh = l.sh, par = sh.parent; if (!par) return; par.updateMatrixWorld(true);
+  const t = par.worldToLocal(GRH.v.copy(GRH.a)).sub(sh.position).normalize();
+  const b = Math.asin(clamp(t.x, -1, 1)), a = Math.atan2(-t.z, -t.y);
+  sh.rotation.x = lerp(sh.rotation.x, a, k); sh.rotation.z = lerp(sh.rotation.z, b, k); sh.rotation.y = lerp(sh.rotation.y, 0, k); l.el.rotation.x = lerp(l.el.rotation.x, bend, k); }
+{ const _ap2 = animatePlayer; animatePlayer = function (dt) { _ap2(dt);
+    const on = GR.on && !PLAYER.car; GRH.w = clamp(GRH.w + (on ? dt * 12 : -dt * 6), 0, 1); if (GRH.w <= 0 || !PM.limbs) return;
+    if (on) GRH.a.set(GR.ax, GR.ay, GR.az); const L = PM.limbs;
+    grhAim(L[1], GRH.w, -0.08); grhAim(L[-1], GRH.w * 0.9, -0.45); // second hand a bit lower and bent
+    if (!on || !GR.line) return;
+    PM.root.updateMatrixWorld(true); L[1].el.localToWorld(GRH.h.set(0, -0.36, 0.02));
+    const d = GRH.v.set(GR.ax - GRH.h.x, GR.ay - GRH.h.y, GR.az - GRH.h.z), len = d.length() || 0.01;
+    GR.line.position.copy(GRH.h); GR.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(len)); GR.line.scale.set(1, len, 1); }; }
+
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GSW, GRx: GR, PMx: () => PM, fpA: () => fpActive(), SETx: SET, grB: () => grBuild() }); }, 1900);
 }
 </script>
 </body></html>
