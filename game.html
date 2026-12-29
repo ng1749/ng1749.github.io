@@ -371,7 +371,14 @@ const store = {
 
 // ---------- renderer ----------
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, logarithmicDepthBuffer: true });
+// try a few GPU settings before giving up (some drivers refuse 'high-performance'), then explain instead of hanging on "Building the city…"
+const renderer = (() => { let err;
+  for (const o of [{ powerPreference: 'high-performance' }, { powerPreference: 'default' }, { powerPreference: 'low-power' }, { powerPreference: 'default', failIfMajorPerformanceCaveat: false, depth: true }]) {
+    try { return new THREE.WebGLRenderer(Object.assign({ canvas, antialias: false, stencil: false, logarithmicDepthBuffer: true }, o)); } catch (e) { err = e; } }
+  const m = document.getElementById('loadmsg'); if (m) { m.style.color = '#fca5a5'; m.style.maxWidth = '520px'; m.style.lineHeight = '1.45';
+    m.innerHTML = 'Your browser could not start 3D graphics (WebGL), so the game can\'t run yet.<br>Fix: <b>fully close the browser and reopen it</b> (a graphics-driver hiccup can switch WebGL off until restart). ' +
+      'In Firefox also open <b>about:config</b> and set <b>webgl.disabled</b> = false and <b>webgl.force-enabled</b> = true. Check that hardware acceleration is on in the browser settings, update your graphics driver, or try Chrome/Edge.'; }
+  throw err; })();
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.NoToneMapping;
