@@ -3403,13 +3403,8 @@ function boot(data) {
   if (store.get('money', null) != null || store.get('garage', null)) $('play').dataset.cont = '1';
   PLAYER.h = 0; CAM.yaw = 0; CAM.pitch = 0.12;
   // pre-compile shaders to avoid hitches when the game starts
-  // compile shaders once (always enables Play, even if compiling fails)
-  const ready = () => { $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play'; };
-  // also compile hidden things (props, effects, interiors) now, instead of freezing the first time each one shows up
-  const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } }); const unhide = () => { for (const o of hid) o.visible = false; };
-  // compile for the post-process target the game really draws into (compiling for the screen made the wrong shader variants, so everything compiled AGAIN on the first frame)
-  const prevRT = renderer.getRenderTarget(); try { if (post && post.rt) renderer.setRenderTarget(post.rt); } catch (e) { }
-  try { renderer.compile(scene, camera); } catch (e) { console.warn('precompile', e); } finally { unhide(); try { renderer.setRenderTarget(prevRT); } catch (e) { } ready(); }
+  try { renderer.compile(scene, camera); } catch (e) { }
+  $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
   window.__coralina = { MPx: () => MP, mpOnData: (d, c) => mpOnData(d, c), mpOpen: () => mpOpen(), SEC, FB, TN, BW2, LAVA, SPL, DEEP, POOL, fbStart, tnStart, lavaEnter, lavaStart, secGoTo, tnSwing, fbShoot, fbTap, fbSkill, petPet, MORE, eat: k => GAME.eat(k), REC, EMOTES, doEmote: e => doEmote(e), crime: (a,b,c) => crime(a,b,c), PEDS, TV, tvNext, GAME, get camera() { return camera; }, scene, CK, ckToggle, PL, plStart, plShoot, makeCar, CAM, REELS, appReels, openPhone, MOV, EW, openEWheel, closeEWheel, ewheelMouse, flipKey, punch, bloodFX, BLOOD, remember, greeting, scriptedReply2: (p,t)=>scriptedReply(p,t), chatContext, BW, bwStart, bwRelease, SK, skateOn, parkH, scriptedReply, startDarts, startRings, F2, INTER, startBowling, startKaraoke, startCastle, startHack, startHammer, MINI, WORLD, DET, startDetector, ACT, PROPS, enterCarNow, get CRASH() { return CRASH; }, crashI: (c, f) => crashIncident(c, f), wheelMouse, WHEEL, pickCat, dropCat, CAT, petCat, loungeOn, ARC, openArcade, closeArcade, arcStart, ROOM, FLOOD, startFlood, pullLever, floodEscape, floodHint, PM, groundAt, appValet, MIS, TAGS, DET, ROB, startTaxi, startBoost, startGetaway, startHeist, startDetector, sprayTag, robStore, appShady, appGigs, INV, selfDefense, SPORT, BALLS, FK, GALL, FW, FWK, HOOPS, startFreeKicks, startRange, startRide, launchShow, sportMouse, sportQuit, MONEY, CHAT, openChat, closeChat, sendChat, talkTarget, bloodFX, ACT, MINI, RACE, JOB, STATS, playAct, startRace, startJob, startMeterGame, SHELLS, STUNTS, MAP, WAYP, openMap, closeMap, setWaypoint, clearWaypoint, interiorAt, PHONE, openPhone, closePhone, openWheel, closeWheel, selectWeapon, fire, goToJail, restartAll, ANIM, MONEY, JAIL, OFFICERS, appHop, appReels, appMsgs, appSnake, openShop, openSettings, post, GAME, PLAYER, CARS, PEDS, WANT, ELEV, renderer, enterCar, exitCar, crime, respawnAtHotel, step, visuals, keys, pressed, CAM, nearestCar };
@@ -16515,9 +16510,7 @@ function rxApply(on) {
 { const q = $('quality'); if (q && q.parentNode) { const row = document.createElement('div'); row.className = q.parentNode.className || ''; row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px';
     row.innerHTML = '<label for="rxOn">Realistic graphics (test)</label><input type="checkbox" id="rxOn" style="width:20px;height:20px">'; q.parentNode.parentNode.insertBefore(row, q.parentNode.nextSibling);
     const cb = row.querySelector('#rxOn'); cb.checked = RX.on; cb.addEventListener('change', () => { rxApply(cb.checked); toast(cb.checked ? 'realistic graphics on (test)' : 'realistic graphics off', 1.6); }); } }
-// set up the realistic materials + lights BEFORE the boot shader compile, so every shader compiles once (it used to compile twice: ~half the load time)
-{ const _cmp = renderer.compile; renderer.compile = function () { renderer.compile = _cmp; try { if (RX.on) rxApply(true); else rxSetup(); } catch (e) { RX.err = String(e.stack || e); } return _cmp.apply(this, arguments); }; }
-setTimeout(() => { if (!RX.ready) try { if (RX.on) rxApply(true); else rxSetup(); } catch (e) { RX.err = String(e.stack || e); } }, 900);
+setTimeout(() => { try { if (RX.on) rxApply(true); else rxSetup(); } catch (e) { RX.err = String(e.stack || e); } }, 900);
 setTimeout(() => { try { if (RX.on) rxApply(true); } catch (e) { RX.err = String(e.stack || e); } }, 6000); // again once roof details exist
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { RX, rxApply, NIGHTx: () => NIGHT, matComp, matGTAO }); }, 1800);
 // ================= Combat 2.0: flowing combos with lunges, danger-sense dodge + counter, focus finishers, hit feel; flips keep momentum =================
