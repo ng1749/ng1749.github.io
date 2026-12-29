@@ -344,6 +344,11 @@ body.photo #hud,body.photo #toast{display:none!important}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>/* backups if the main CDN is down or blocked: the site's own copy, then two other CDNs */
+if (!window.THREE) document.write('<script src="three.min.js"><\/script>');</script>
+<script>if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>');</script>
+<script>if (!window.THREE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>');</script>
+<script>if (!window.THREE) { window.__noThree = true; addEventListener('DOMContentLoaded', () => { const m = document.getElementById('loadmsg'); if (m) m.textContent = 'Could not download the 3D engine (three.js). Check your internet, turn off any ad/script blocker for this site, then refresh.'; }); }</script>
 <script>
 {
 'use strict';
@@ -14635,7 +14640,7 @@ const RD_LEVELS = [{ name: 'The Staircase', target: 500 }, { name: 'Wrecking Bal
 const RD_MAX = 50, RD_W1 = ['Spike', 'Boom', 'Crunch', 'Bonk', 'Splat', 'Wobble', 'Smash', 'Chaos', 'Tumble', 'Rattle'], RD_W2 = ['Alley', 'Factory', 'Canyon', 'Tower', 'Pit', 'Highway', 'Arena', 'Mill', 'Maze', 'Yard'];
 for (let n = 5; n <= RD_MAX; n++) RD_LEVELS.push({ name: RD_W1[(n * 7) % 10] + ' ' + RD_W2[(n * 3 + Math.floor(n / 10)) % 10], target: Math.round((650 + (n - 4) * 20) / 50) * 50 });
 function rdLoadMatter(cb) { if (window.Matter) return cb(); if (RD.loading) return; RD.loading = true; const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js';
-  s.onload = () => { RD.loading = false; cb(); }; s.onerror = () => { RD.loading = false; toast('could not load the physics engine, check your connection'); rdClose(); }; document.head.appendChild(s); }
+  s.onload = () => { RD.loading = false; cb(); }; s.onerror = () => { if (!s.dataset.alt) { s.dataset.alt = 1; const s2 = document.createElement('script'); s2.dataset.alt = 1; s2.src = 'https://unpkg.com/matter-js@0.19.0/build/matter.min.js'; s2.onload = s.onload; s2.onerror = s.onerror; document.head.appendChild(s2); return; } RD.loading = false; toast('could not load the physics engine, check your connection'); rdClose(); }; document.head.appendChild(s); }
 function rdUI() {
   if (RD.el) return; const el = document.createElement('div'); el.id = 'rdBox'; el.hidden = true; el.style.cssText = 'position:fixed;inset:0;z-index:80;background:#0b1020;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;font-family:Inter,system-ui,sans-serif';
   el.innerHTML = '<div id="rdWrap" style="position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9"><canvas id="rd3" width="1280" height="720" style="position:absolute;inset:0;width:100%;height:100%;background:#1e293b"></canvas><canvas id="rd2" width="1280" height="720" style="position:absolute;inset:0;width:100%;height:100%"></canvas></div>' +
