@@ -9961,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v165</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v166</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -17046,6 +17046,190 @@ const WWR = { t: 0, quiet: 0 };
 { const _uj2 = updateJobs; updateJobs = function (dt) { _uj2(dt); if (!GAME.running || GAME.modal || PHONE.open) return;
     WWR.t += Math.min(dt, 0.1); WWR.quiet = (typeof toastT === 'number' && toastT > 0) ? 0 : WWR.quiet + dt;
     if (WWR.t > 600 && WWR.quiet > 2) { toast('open the weapon wheel with tab', 3.5); WWR.t = 0; } }; }
+// ================= Settings pack: key rebinding, save backup, controller, volume mixer, camera shake, message history, favorite weapons + AIR TRICKS (R) =================
+const XS = Object.assign({ binds: {}, mus: 1, fx: 1, vox: 1, shake: 1, fav: [0, 1, 2, 4] }, store.get('xset', {}));
+function xsSave() { store.set('xset', XS); }
+// settings card gets long: let it scroll
+{ const st = document.createElement('style'); st.textContent = `#settings .card{max-height:88vh;overflow:auto}
+  .xsH{grid-column:1/-1;margin:10px 0 2px;font:800 12px Sora,system-ui,sans-serif;letter-spacing:.14em;color:#7dd3fc;text-transform:uppercase}
+  .xsKeys{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:13px}
+  .xsKeys button,.xsBtn{font:700 12px Sora,system-ui,sans-serif;padding:5px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;min-width:92px}
+  .xsKeys button.wait{background:#f59e0b;color:#111}
+  #xsLog{position:fixed;left:50%;top:12%;transform:translateX(-50%);width:min(440px,92vw);max-height:60vh;overflow:auto;z-index:60;background:rgba(10,14,28,.94);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:12px 16px;font:500 13px Sora,system-ui,sans-serif;color:#e5e7eb}
+  #xsLog b{display:block;margin-bottom:6px;font-size:14px}#xsLog div{padding:5px 0;border-top:1px solid rgba(255,255,255,.07)}#xsLog i{color:#94a3b8;font-style:normal;margin-right:8px;font-size:11px}
+  #xsTrick{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;font:900 italic 26px Sora,system-ui,sans-serif;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.45);opacity:0;transition:opacity .25s}`; document.head.appendChild(st); }
+const XS_GRID = () => document.querySelector('#settings .setgrid');
+function xsRow(html) { const g = XS_GRID(); if (!g) return null; const t = document.createElement('template'); t.innerHTML = html.trim(); const els = [...t.content.children]; for (const e of els) g.appendChild(e); return els; }
+
+// ---------- 2. change your keys ----------
+const XS_ACT = [['Forward', 'KeyW'], ['Back', 'KeyS'], ['Left', 'KeyA'], ['Right', 'KeyD'], ['Jump', 'Space'], ['Sprint', 'ShiftLeft'], ['Slide / car view', 'KeyC'], ['Enter car / use', 'KeyE'],
+  ['Swing (hold)', 'KeyQ'], ['Air trick (hold)', 'KeyR'], ['Front flip (hold)', 'KeyF'], ['Weapon wheel (hold)', 'Tab'], ['Emote wheel (hold)', 'KeyB'], ['Phone', 'KeyP'], ['Map', 'KeyM'],
+  ['Talk', 'KeyT'], ['Camera view', 'KeyV'], ['Horn / wave', 'KeyH'], ['Message history', 'KeyY']];
+let XS_MAP = {};
+function xsKeyName(c) { return c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L Shift').replace('ShiftRight', 'R Shift').replace('ControlLeft', 'L Ctrl').replace('ControlRight', 'R Ctrl').replace(/^Arrow/, 'Arrow '); }
+function xsBuildMap() { XS_MAP = {}; const used = new Set();
+  for (const [n, d] of XS_ACT) { const u = XS.binds[d] || d; if (u !== d) { XS_MAP[u] = d; used.add(u); } }
+  for (const [n, d] of XS_ACT) { const u = XS.binds[d] || d; if (u !== d && !used.has(d)) XS_MAP[d] = null; } } // the old key no longer does that action
+xsBuildMap();
+let XS_WAIT = null;
+for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
+  if (e.__xs) return;
+  if (XS_WAIT && type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); if (e.code !== 'Escape') { XS.binds[XS_WAIT.d] = e.code; xsSave(); xsBuildMap(); } XS_WAIT.b.classList.remove('wait'); XS_WAIT.b.textContent = xsKeyName(XS.binds[XS_WAIT.d] || XS_WAIT.d); XS_WAIT = null; return; }
+  if (!(e.code in XS_MAP) || (typeof isTyping === 'function' && isTyping())) return;
+  e.stopImmediatePropagation(); e.preventDefault(); const to = XS_MAP[e.code]; if (!to) return;
+  const ev = new KeyboardEvent(type, { code: to, key: to === 'Space' ? ' ' : to.replace(/^Key/, '').toLowerCase(), repeat: e.repeat, bubbles: true, cancelable: true }); ev.__xs = true; (e.target || window).dispatchEvent(ev);
+}, true);
+
+// ---------- 5 + 6. volume mixer, camera shake ----------
+// music = looping <audio> (arcade music), effects = the sound-effect bus + one-shot clips, voices = NPC talking blips
+{ const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume'); const live = new Set();
+  window.__xsMedia = live;
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', { configurable: true, get() { return this.__bv != null ? this.__bv : d.get.call(this); },
+    set(v) { this.__bv = v; live.add(this); d.set.call(this, clamp(v * (this.loop ? XS.mus : XS.fx), 0, 1)); } }); }
+function xsApplyVol() { for (const a of window.__xsMedia) { try { a.volume = a.__bv; } catch (e) { } }
+  try { if (SFX.bus) SFX.bus.gain.value = 2.2 * XS.fx; if (XS.voxBus) XS.voxBus.gain.value = XS.vox; } catch (e) { } }
+{ const _sb = sfxBus; sfxBus = function () { const had = !!SFX.bus, b = _sb(); if (!had) b.gain.value = 2.2 * XS.fx; return b; }; }
+{ const _vb = voxBlip; voxBlip = function (f, t, dur, vol, c, dst) { if (!XS.voxBus || XS.voxBus.context !== c) { XS.voxBus = c.createGain(); XS.voxBus.gain.value = XS.vox; XS.voxBus.connect(dst); XS.voxDst = dst; } return _vb(f, t, dur, vol, c, XS.voxBus); }; }
+{ const _uc = updateCamera; updateCamera = function (dt) { const s = GAME.shake; GAME.shake = s * XS.shake; const r = _uc.apply(this, arguments); GAME.shake = Math.max(0, s - dt * 1.5); return r; }; }
+// the swing camera tilt/FOV and combat zoom kicks follow the same slider
+{ const _rf = renderFrame; renderFrame = function () { const k = XS.shake; if (k >= 0.999) return _rf.apply(this, arguments);
+    const b = SW.bank, f = SW.fovK, kk = SW.kick, ck = CBX.kick, cf = CBL.fov; SW.bank *= k; SW.fovK *= k; SW.kick *= k; CBX.kick *= k; CBL.fov *= k;
+    const r = _rf.apply(this, arguments); SW.bank = b; SW.fovK = f; SW.kick = kk; CBX.kick = ck; CBL.fov = cf; return r; }; }
+
+// ---------- 7. message history (Y) ----------
+const XS_LOG = [];
+{ const _t = toast; toast = function (msg, secs) { if (typeof msg === 'string' && msg) { const last = XS_LOG[XS_LOG.length - 1]; if (!last || last.m !== msg.toLowerCase()) { XS_LOG.push({ m: msg.toLowerCase(), t: new Date() }); if (XS_LOG.length > 30) XS_LOG.shift(); } } return _t.apply(this, arguments); }; }
+function xsLogToggle(force) { let el = document.getElementById('xsLog'); const show = force != null ? force : !el;
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'xsLog'; document.body.appendChild(el); }
+  el.innerHTML = '<b>recent messages (Y to close)</b>'; if (!XS_LOG.length) { const d = document.createElement('div'); d.textContent = 'no messages yet'; el.appendChild(d); }
+  for (const x of XS_LOG.slice().reverse()) { const d = document.createElement('div'), i = document.createElement('i'); i.textContent = x.t.toTimeString().slice(0, 5); d.appendChild(i); d.appendChild(document.createTextNode(x.m)); el.appendChild(d); } }
+addEventListener('keydown', e => { if (e.code === 'KeyY' && !e.repeat && GAME.started && !(typeof isTyping === 'function' && isTyping()) && !(typeof CHAT !== 'undefined' && CHAT.open)) xsLogToggle(); });
+
+// ---------- 8. favorite weapons on 1-4 (not while in the elevator, where 1-4 pick floors) ----------
+const XS_WN = ['Fists', 'Pistol', 'SMG', 'Phone', 'Grapple'];
+addEventListener('keydown', e => { const m = /^Digit([1-4])$/.exec(e.code); if (!m || e.repeat || !GAME.running || GAME.modal || PHONE.open || PLAYER.car || WHEEL.open) return;
+  if (typeof isTyping === 'function' && isTyping()) return; if (ELEV.riding || (typeof ELEV.atLevel === 'function' && $('elev') && !$('elev').hidden)) return;
+  const w = XS.fav[+m[1] - 1]; if (w == null || w === PLAYER.weapon) return; selectWeapon(w); toast(XS_WN[w].toLowerCase(), 0.9); });
+
+// ---------- 3. save backup ----------
+function xsExport() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('coralina_')) o[k] = localStorage.getItem(k); }
+  const blob = new Blob([JSON.stringify({ game: 'coralina', v: 1, at: new Date().toISOString(), data: o })], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'coralina-save-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast('save downloaded', 2); }
+function xsImport(file) { const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!j || j.game !== 'coralina' || typeof j.data !== 'object') throw 0;
+      if (!confirm('Load this save? Your current progress on this computer will be replaced.')) return;
+      for (const k of Object.keys(localStorage)) if (k.startsWith('coralina_')) localStorage.removeItem(k);
+      for (const [k, v] of Object.entries(j.data)) if (k.startsWith('coralina_') && typeof v === 'string') localStorage.setItem(k, v);
+      location.reload(); } catch (e) { toast('that file is not a coralina save', 2.5); } }; r.readAsText(file); }
+
+// ---------- settings UI ----------
+{ const g = XS_GRID(); if (g) {
+    xsRow(`<div class="xsH">Sound</div>`);
+    xsRow(`<label for="xsMus">Music</label><input type="range" id="xsMus" min="0" max="1" step="0.05">`);
+    xsRow(`<label for="xsFx">Effects</label><input type="range" id="xsFx" min="0" max="1.5" step="0.05">`);
+    xsRow(`<label for="xsVox">Voices</label><input type="range" id="xsVox" min="0" max="1.5" step="0.05">`);
+    xsRow(`<div class="xsH">Camera</div>`);
+    xsRow(`<label for="xsShake">Camera shake &amp; tilt</label><input type="range" id="xsShake" min="0" max="1" step="0.05">`);
+    xsRow(`<div class="xsH">Favorite weapons (keys 1-4)</div>`);
+    for (let i = 0; i < 4; i++) xsRow(`<label for="xsFav${i}">Key ${i + 1}</label><select id="xsFav${i}">${XS_WN.map((n, w) => `<option value="${w}">${n}</option>`).join('')}<option value="-1">Nothing</option></select>`);
+    xsRow(`<div class="xsH">Save backup</div>`);
+    xsRow(`<label>Your progress</label><span style="display:flex;gap:6px"><button class="xsBtn" id="xsExp">Download save</button><button class="xsBtn" id="xsImp">Load save</button><input type="file" id="xsFile" accept=".json,application/json" hidden></span>`);
+    xsRow(`<label>Recent messages</label><button class="xsBtn" id="xsLogB">Show (Y)</button>`);
+    xsRow(`<div class="xsH">Controls (click, then press a key · Esc cancels)</div>`);
+    const [kb] = xsRow(`<div class="xsKeys"></div>`);
+    for (const [n, d] of XS_ACT) { const l = document.createElement('span'); l.textContent = n; const b = document.createElement('button'); b.textContent = xsKeyName(XS.binds[d] || d);
+      b.onclick = () => { if (XS_WAIT) { XS_WAIT.b.classList.remove('wait'); XS_WAIT.b.textContent = xsKeyName(XS.binds[XS_WAIT.d] || XS_WAIT.d); } XS_WAIT = { d, b }; b.classList.add('wait'); b.textContent = 'press a key…'; };
+      kb.appendChild(l); kb.appendChild(b); }
+    const rs = document.createElement('button'); rs.className = 'xsBtn'; rs.textContent = 'Reset keys'; rs.style.gridColumn = '1/-1'; rs.onclick = () => { XS.binds = {}; xsSave(); xsBuildMap(); [...kb.querySelectorAll('button')].forEach((b, i) => { b.textContent = xsKeyName(XS_ACT[i][1]); }); }; kb.appendChild(rs);
+    const bind = (id, k, f) => { const el = $(id); el.value = XS[k]; el.addEventListener('input', () => { XS[k] = +el.value; xsSave(); f && f(); }); };
+    bind('xsMus', 'mus', xsApplyVol); bind('xsFx', 'fx', xsApplyVol); bind('xsVox', 'vox', xsApplyVol); bind('xsShake', 'shake');
+    for (let i = 0; i < 4; i++) { const el = $('xsFav' + i); el.value = XS.fav[i] == null ? -1 : XS.fav[i]; el.addEventListener('change', () => { const v = +el.value; XS.fav[i] = v < 0 ? null : v; xsSave(); }); }
+    $('xsExp').onclick = xsExport; $('xsImp').onclick = () => $('xsFile').click(); $('xsFile').onchange = e => { const f = e.target.files[0]; if (f) xsImport(f); e.target.value = ''; };
+    $('xsLogB').onclick = () => xsLogToggle(true);
+  } }
+
+// ---------- 4. controller (Xbox / PlayStation, standard mapping) ----------
+// left stick = WASD, right stick = look, A jump, B slide, X use/enter, Y talk, LB weapon wheel, RB swing, RT punch/shoot (RT on grapple = zip), LT aim, L3 sprint, R3 air trick, Start pause, Back map, d-pad = favorite weapons
+const PAD = { on: false, btn: [], ax: { KeyW: false, KeyS: false, KeyA: false, KeyD: false } };
+const PAD_KEYS = { 0: 'Space', 1: 'KeyC', 2: 'KeyE', 3: 'KeyT', 4: 'Tab', 5: 'KeyQ', 10: 'ShiftLeft', 11: 'KeyR', 9: 'Escape', 8: 'KeyM', 12: 'Digit1', 13: 'Digit3', 14: 'Digit2', 15: 'Digit4' };
+function padKey(code, down) { const ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true }); ev.__xs = true; (document.activeElement || document.body).dispatchEvent(ev); }
+addEventListener('gamepadconnected', () => { if (!PAD.on) { PAD.on = true; toast('controller connected', 2); } });
+function padFrame(dt) { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!gp) return;
+  const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+  const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+  const want = { KeyW: ly < -0.35, KeyS: ly > 0.35, KeyA: lx < -0.35, KeyD: lx > 0.35 };
+  for (const k in want) if (want[k] !== PAD.ax[k]) { PAD.ax[k] = want[k]; padKey(k, want[k]); }
+  if (GAME.running && (rx || ry)) { const k = SET.sens * 2.6 * dt; if (WHEEL.open) wheelMouse(rx * 40, ry * 40); else { CAM.yaw -= rx * k; CAM.pitch = clamp(CAM.pitch + ry * k * 0.8 * (SET.invert ? -1 : 1), SET.fp && !PLAYER.car ? -1.3 : -0.35, SET.fp && !PLAYER.car ? 1.45 : 1.25); CAM.idle = 0; } }
+  gp.buttons.forEach((b, i) => { const p = b.pressed || b.value > 0.5, was = !!PAD.btn[i]; if (p === was) return; PAD.btn[i] = p;
+    if (PAD_KEYS[i]) { if (i === 9 && p) { if (GAME.running) pause(); else if (GAME.started) resume(); return; } padKey(PAD_KEYS[i], p); return; }
+    if (i === 7) { // right trigger = left click
+      if (p && GAME.running && !PHONE.open && !WHEEL.open && !PLAYER.car && !ANIM.on && !sportMouse(true)) { const w = PLAYER.weapon; if (w === 4) grFire('zip'); else if (w === 0) punch(); else if (w === 1 || w === 2) { firing = true; if (fireCd <= 0) { fire(); fireCd = w === 1 ? 0.28 : 0.09; } } }
+      if (!p) { firing = false; try { sportMouse(false); } catch (e) { } } }
+    if (i === 6 && typeof ADS !== 'undefined') ADS.held = p; }); }
+{ const _st = step; step = function (dt) { _st(dt); try { padFrame(Math.min(dt, 0.05)); } catch (e) { } }; }
+// the game also needs to keep running without mouse lock when you play on a controller
+{ const _gpl = Object.getOwnPropertyDescriptor(Document.prototype, 'pointerLockElement'); if (_gpl) Object.defineProperty(document, 'pointerLockElement', { configurable: true, get() { const v = _gpl.get.call(document); return v || (PAD.on && navigator.getGamepads && [...navigator.getGamepads()].some(g => g && g.connected) && GAME.running ? canvas : v); } }); }
+
+// ================= AIR TRICKS: hold R + a direction in the air (or tap a direction while diving) =================
+const TR = { on: false, ax: 'x', ang: 0, w: 0, dir: '', name: '', clean: true, level: 0, t: 0, tuck: 0, lay: 0, flare: 0, dive: 0, rot: 0, last: '', lastT: 0, combo: 0, hud: null };
+const TR_NAMES = { f: 'front tuck', b: 'backflip', l: 'barrel roll left', r: 'barrel roll right' };
+// tricks only in the air between swings: unlocked when you let go of a swing, locked again once you touch the ground
+const TRC = { chain: false };
+{ const _gr = grRelease; grRelease = function (fling) { const sw = GR.on && GR.mode === 'swing'; const r = _gr.apply(this, arguments); if (sw && !PLAYER.ground) TRC.chain = true; return r; }; }
+function trCan() { const P = PLAYER; if (P.ground || P.swim || P.car) TRC.chain = false; return TRC.chain && !P.ground && !P.car && !P.swim && !GR.on && !P.skate && !(P.down > 0) && !P.chute && GAME.running && P.weapon !== 1 && P.weapon !== 2; }
+function trDirKey() { const f = kd('KeyW'), b = kd('KeyS'), l = kd('KeyA'), r = kd('KeyD'); return f ? 'f' : b ? 'b' : l ? 'l' : r ? 'r' : ''; }
+function trStart(dir, impulse) { if (!trCan()) return; if (!TR.on) { TR.on = true; TR.ang = 0; TR.w = 0; TR.clean = true; TR.t = 0; }
+  TR.dir = dir; TR.ax = dir === 'f' || dir === 'b' ? 'x' : 'z'; TR.name = TR_NAMES[dir]; TR.level = 0; if (impulse) { TR.w += (dir === 'b' || dir === 'r' ? -1 : 1) * 11; TR.tap = true; } }
+// tapping a direction while diving starts a one-rotation trick
+addEventListener('keydown', e => { if (e.repeat || !TR.dive || TR.on || kd('KeyR')) return; const m = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r' }[e.code]; if (m && PLAYER.vy < -7) trStart(m, true); });
+// swing input mid-trick: cancel the spin at once and hand the momentum to the swing (velocity is already shared)
+{ const _gf = grFire; grFire = function (force) { if (TR.on) { TR.w = 0; TR.level = 1; TR.clean = false; TR.on = false; } return _gf.apply(this, arguments); }; }
+function trFinish(clean) { const P = PLAYER, n = Math.round(Math.abs(TR.ang) / (Math.PI * 2));
+  if (clean && n >= 1) { const hs = Math.hypot(P.vx, P.vz) || 1, b = Math.min(6, 2.2 * n); P.vx += P.vx / hs * b; P.vz += P.vz / hs * b; if (P.vy < 0) P.vy -= 1.5 * n; SW.kick = Math.max(SW.kick, 0.8);
+    TR.combo = GAME.t - TR.lastT < 3 ? TR.combo + 1 : 1; TR.lastT = GAME.t; TR.last = TR.name + (n > 1 ? ' x' + n : ''); trShow(TR.last + (TR.combo > 1 ? '  · combo ' + TR.combo : '')); try { AUDIO.whoosh(); } catch (e) { } }
+  else TR.last = TR.name + ' (saved)'; }
+function trShow(t) { let el = document.getElementById('xsTrick'); if (!el) { el = document.createElement('div'); el.id = 'xsTrick'; document.body.appendChild(el); } el.textContent = t; el.style.opacity = 1; clearTimeout(TR.ht); TR.ht = setTimeout(() => { el.style.opacity = 0; }, 900); }
+{ const _st2 = step; step = function (dt) { _st2(dt); const P = PLAYER, d = Math.min(dt, 0.05);
+    const gnd = groundAt(P.x, P.z, P.y, 0.3), h = P.y - gnd, near = P.vy < 0 && h < Math.max(2.2, -P.vy * 0.32); // ground in ~0.3 s
+    TR.dive = trCan() && P.vy < -8 ? Math.min(1, TR.dive + d * 3) : Math.max(0, TR.dive - d * 5);
+    if (!TR.on && trCan() && kd('KeyR')) { const k = trDirKey(); if (k) trStart(k, false); }
+    if (TR.on) { TR.t += d;
+      const held = kd('KeyR') && trDirKey() === TR.dir && !TR.tap;
+      if (!trCan()) { TR.on = false; TR.level = 1; }
+      else if (near) { if (TR.level === 0) { TR.level = 1; TR.clean = false; } }
+      else if (TR.tap) { if (Math.abs(TR.ang) >= Math.PI * 2 - 0.5 && TR.level === 0) TR.level = 1; }
+      else if (!held && TR.level === 0) TR.level = 1;
+      if (TR.level === 0 && held) { const sg = TR.dir === 'b' || TR.dir === 'r' ? -1 : 1; TR.w = clamp(TR.w + sg * (TR.ax === 'x' ? 26 : 30) * d, -15, 15); } // torque: spins faster the longer you hold
+      if (TR.level > 0) { // auto-level: damp spin, settle to the nearest upright angle in ~0.2 s
+        const tgt = Math.round(TR.ang / (Math.PI * 2)) * Math.PI * 2, close = Math.abs(TR.w) > 6 && Math.sign(TR.w) === Math.sign(tgt - TR.ang) && !near ? Math.ceil : null;
+        const goal = close ? (TR.w > 0 ? Math.ceil(TR.ang / (Math.PI * 2) - 0.15) : Math.floor(TR.ang / (Math.PI * 2) + 0.15)) * Math.PI * 2 : tgt;
+        TR.w += ((goal - TR.ang) * (near ? 300 : 120) - TR.w * (near ? 35 : 22)) * d;
+        if (Math.abs(goal - TR.ang) < 0.03 && Math.abs(TR.w) < 0.6) { trFinish(TR.clean && !near); TR.on = false; TR.ang = 0; TR.w = 0; TR.tap = false; } }
+      TR.ang += TR.w * d; }
+    // pose weights (springy so limbs trail behind the rotation and snap into the tuck)
+    const spin = TR.on ? clamp(Math.abs(TR.w) / 10, 0, 1) : 0;
+    const wantT = TR.on ? (TR.dir === 'f' ? 1 : TR.dir === 'b' ? clamp((Math.abs(TR.ang) % (Math.PI * 2)) / Math.PI - 0.3, 0, 1) * 0.9 : 0.35 * spin) : 0;
+    const wantL = TR.on && TR.dir === 'b' ? 1 - wantT : 0;
+    TR.tv = ((TR.tv || 0) + ((wantT - TR.tuck) * 220 - (TR.tv || 0) * 22) * d); TR.tuck = clamp(TR.tuck + TR.tv * d, -0.1, 1.15);
+    TR.lay = damp(TR.lay, wantL, 12, d); TR.rot = TR.on ? TR.ang : damp(TR.rot, 0, 18, d); if (!TR.on) TR.ang = 0;
+    TR.diveP = damp(TR.diveP || 0, TR.dive && !TR.on ? 1 : 0, 6, d);
+    if (TR.on && Math.abs(TR.w) > 8) SW.kick = Math.max(SW.kick, 0.25);
+  }; }
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); const B = PM.body, L = PM.limbs; if (!B || !L) return;
+    const tk = clamp(TR.tuck, 0, 1.1), ly = TR.lay, dv = TR.diveP || 0, r = TR.rot;
+    if (Math.abs(r) < 1e-3 && tk < 0.01 && ly < 0.01 && dv < 0.01) return;
+    // swan dive: headfirst, chest out, arms spread
+    if (dv > 0.01) { B.rotation.x = lerp(B.rotation.x, 1.05, dv); for (const s of [-1, 1]) { L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -0.4, dv); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 1.35, dv); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.1, dv); L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, 0.15, dv); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.25, dv); } }
+    if (TR.ax === 'x') B.rotation.x += r; else B.rotation.z += r;
+    // tuck: knees to chest, arms wrapped round the shins
+    if (tk > 0.01) for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, -2.0, tk); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 2.35, tk); L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -1.25, tk); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 0.25, tk); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -1.7, tk); }
+    // laid out: body straight, chest open, arms flared
+    if (ly > 0.01) for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, 0.12, ly); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.1, ly); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 1.45, ly); L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -0.3, ly); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.15, ly); }
+    if (tk > 0.01) B.position.y += 0.35 * tk; }; }
+// debug HUD readout (with the swing debug box)
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (SW.hud && !SW.hud.hidden) SW.hud.textContent += '\ntrick   ' + (TR.on ? TR.name + ' ' + (TR.ang * 57.3).toFixed(0) + '° ω' + TR.w.toFixed(1) : '-') + '\nlast    ' + (TR.last || '-') + (TR.combo > 1 ? ' (combo ' + TR.combo + ')' : ''); }; }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { XS, TR, TRC, trCan, kdX: kd, PAD, XS_LOG, xsLogToggle, xsExport, trStart }); }, 2000);
 }
 </script>
 </body></html>
