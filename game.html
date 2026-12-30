@@ -3415,7 +3415,8 @@ function boot(data) {
   if (store.get('money', null) != null || store.get('garage', null)) $('play').dataset.cont = '1';
   PLAYER.h = 0; CAM.yaw = 0; CAM.pitch = 0.12;
   // pre-compile shaders to avoid hitches when the game starts
-  try { renderer.compile(scene, camera); } catch (e) { }
+  // compile for the post-process target the game really draws into: compiling for the screen built the wrong shader versions, so every shader got built a second time on the first frame (long load)
+  { const prevRT = renderer.getRenderTarget(); try { if (post && post.rt) renderer.setRenderTarget(post.rt); renderer.compile(scene, camera); } catch (e) { } try { renderer.setRenderTarget(prevRT); } catch (e) { } }
   $('play').disabled = false; $('play').textContent = $('play').dataset.cont ? 'Continue' : 'Play';
   $('loadmsg').textContent = isTouch ? 'Built for keyboard and mouse. On a phone or tablet you can look around, but driving needs a keyboard.' : 'Ready. Click Play, then click the view to lock the mouse.';
   requestAnimationFrame(frame);
@@ -9960,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span>v53</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v165</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -16853,6 +16854,198 @@ function grhAim(l, k, bend) { const sh = l.sh, par = sh.parent; if (!par) return
     GR.line.position.copy(GRH.h); GR.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.divideScalar(len)); GR.line.scale.set(1, len, 1); }; }
 
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { GSW, GRx: GR, PMx: () => PM, fpA: () => fpActive(), SETx: SET, grB: () => grBuild() }); }, 1900);
+// ================= Web-swing 2.0: substepped pendulum physics, cone anchor search + Swing Assist, release launches, camera juice, sane arms =================
+// Replaces the swing half of the grapple (p53). Zips stay in p53 but get a boost that feeds back into swinging.
+const SW = { assist: +store.get('swAssist', 60), dbg: !!store.get('swDbg', false), sub: 6, coyote: 0, launched: false, lastRel: 0, fovK: 0, bank: 0, kick: 0,
+  pose: { a: -2.6, b: 0, oa: -0.4, ob: -0.6, bx: 0, bz: 0 }, cand: null, score: 0, slack: 0, sag: null, hud: null, maxSp: 62 };
+
+// ---------- 1. anchor selection: a cone of rays, forward + up, biased by camera, velocity and steering ----------
+function swPickAnchor() {
+  const P = PLAYER, o = new THREE.Vector3(P.x, P.y + 1.5, P.z), cam = new THREE.Vector3(); camera.getWorldDirection(cam);
+  const A = SW.assist / 100, v = new THREE.Vector3(P.vx || 0, 0, P.vz || 0), sp = v.length();
+  const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw);
+  const my = (kd('KeyW') ? 1 : 0) - (kd('KeyS') ? 1 : 0), mx = (kd('KeyD') ? 1 : 0) - (kd('KeyA') ? 1 : 0);
+  // where we want to go: camera look, blended with current velocity and steering
+  const want = new THREE.Vector3(cam.x, 0, cam.z).normalize();
+  if (sp > 3) want.lerp(v.clone().normalize(), 0.35 * A);
+  if (mx || my) want.lerp(new THREE.Vector3(fx * my - fz * mx, 0, fz * my + fx * mx).normalize(), 0.3);
+  want.normalize();
+  const side = new THREE.Vector3(want.z, 0, -want.x);
+  const gnd = groundAt(P.x, P.z, P.y, 0.5), h = P.y - gnd;
+  let best = null, bs = -1e9; const cone = 0.35 + A * 0.55, n = 7 + Math.round(A * 6);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) {
+    const yaw = (i / (n - 1) - 0.5) * 2 * cone, el = 0.55 + j * 0.22; // 31°..69° up
+    const d = want.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(side, Math.sin(yaw)); d.multiplyScalar(Math.cos(el)); d.y = Math.sin(el); d.normalize();
+    const t = rayCast(o.x, o.y, o.z, d.x, d.y, d.z, 90); if (t >= 90 || t < 6) continue;
+    const ax = o.x + d.x * (t - 0.05), ay = o.y + d.y * (t - 0.05), az = o.z + d.z * (t - 0.05);
+    const up = ay - o.y, ahead = (ax - o.x) * want.x + (az - o.z) * want.z;
+    // prefer: high above, ahead, a comfy 18-40 m rope, near the middle of the cone; height bias keeps arcs sweeping instead of zig-zagging
+    let s = up * 1.2 + ahead * 0.8 - Math.abs(t - 28) * 0.5 - Math.abs(yaw) * (14 - A * 9) - (ahead < 0 ? 40 : 0);
+    if (up < 4) s -= 30;
+    if (s > bs) { bs = s; best = { ax, ay, az, t, s, yaw, el }; }
+  }
+  // building edges too (rays alone miss most roofs): for each nearby building taller than us, take the point on it closest to where we want to be
+  const T = o.clone().addScaledVector(want, 24); T.y = o.y + 14;
+  for (const b of query(P.x - 75, P.z - 75, P.x + 75, P.z + 75).slice()) {
+    if (!(b.y1 > o.y + 4) || b.x1 - b.x0 < 1.5 || b.z1 - b.z0 < 1.5) continue;
+    const ax = clamp(T.x, b.x0, b.x1), az = clamp(T.z, b.z0, b.z1), ay = Math.min(b.y1 - 0.1, Math.max(o.y + 6, T.y));
+    const dx = ax - o.x, dy = ay - o.y, dz = az - o.z, t = Math.hypot(dx, dy, dz); if (t < 6 || t > 60 || dy < 5 || Math.atan2(dy, Math.hypot(dx, dz)) < 0.3) continue; // high enough to give a real arc
+    const yaw = Math.acos(clamp((dx * want.x + dz * want.z) / (Math.hypot(dx, dz) || 1), -1, 1)); if (yaw > cone + 0.25) continue;
+    if (rayCast(o.x, o.y, o.z, dx / t, dy / t, dz / t, t - 0.6) < t - 0.7) continue; // must see it
+    const up = dy, ahead = dx * want.x + dz * want.z;
+    let s = up * 1.2 + ahead * 0.8 - Math.abs(t - 28) * 0.5 - yaw * (14 - A * 9) - (ahead < 0 ? 40 : 0) + (ay >= b.y1 - 0.2 ? 4 : 0);
+    if (up < 4) s -= 30;
+    if (s > bs) { bs = s; best = { ax, ay, az, t, s, yaw, el: Math.atan2(dy, Math.hypot(dx, dz)) }; }
+  }
+  SW.cand = best; SW.score = bs; return best;
+}
+// fire: in the air (or Q on the ground) we use the cone; if nothing scores, fall back to the old camera ray
+{ const _gf = grFire; grFire = function (force) {
+    const P = PLAYER; if (GR.on || GR.cd > 0 || !grCanUse() || force !== 'swing') return _gf.apply(this, arguments);
+    const c = swPickAnchor(); if (!c) return _gf.apply(this, arguments);
+    grBuild();
+    const bx = P.x, by = P.y + 1.2, bz = P.z, L = Math.hypot(c.ax - bx, c.ay - by, c.az - bz);
+    // low to the ground: shorten the tether so the bottom of the arc skims ~2.5 m above the ground instead of slamming
+    const gUnder = Math.max(groundAt(c.ax, c.az, c.ay - 0.5, 0), groundAt(P.x, P.z, P.y, 0.3));
+    const maxL = c.ay - gUnder - 2.5 - (SW.assist / 100) * 1.5; if (maxL < 3) return _gf.apply(this, arguments);
+    Object.assign(GR, { on: true, top: 0, ax: c.ax, ay: c.ay, az: c.az, L, Lt: Math.min(L, maxL), t: 0, mode: 'swing', vx: P.vx || 0, vy: P.vy || 0, vz: P.vz || 0 });
+    if (P.ground || P.swim) { P.y += 0.4; GR.vy = Math.max(GR.vy, 4); }
+    P.swim = false; P.swimOut = 0.4; P.slide = 0; P.chute = false; P.ground = false; SW.launched = false;
+    try { sfxNoise(0.22, 2400, 'bandpass', 0.12, 600, 1.4); sfxTone(1500, 0.05, 'square', 0.03, 900, 0.18); } catch (e) { }
+  }; }
+
+// ---------- 2. pendulum physics in fixed substeps ----------
+function swPhysics(h) {
+  const P = PLAYER, A = SW.assist / 100;
+  let px = P.x, py = P.y + 1.2, pz = P.z;
+  const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw);
+  const my = (kd('KeyW') || kd('ArrowUp') ? 1 : 0) - (kd('KeyS') || kd('ArrowDown') ? 1 : 0), mx = (kd('KeyD') || kd('ArrowRight') ? 1 : 0) - (kd('KeyA') || kd('ArrowLeft') ? 1 : 0);
+  // reel: Shift in, Ctrl out (and the auto-shorten for low anchors)
+  if (kd('ShiftLeft') || kd('ShiftRight')) { GR.L = Math.max(4, GR.L - 12 * h); GR.Lt = Math.min(GR.Lt == null ? GR.L : GR.Lt, GR.L); }
+  else if (kd('ControlLeft') || kd('ControlRight')) { const cap = GR.ay - groundAt(px, pz, py, 0.3) - 2.2; GR.L = Math.min(GR.L + 10 * h, Math.max(4, cap)); GR.Lt = GR.L; }
+  if (GR.Lt != null && GR.L > GR.Lt) GR.L = Math.max(GR.Lt, GR.L - 9 * h); // gentle, so a short tether skims instead of yanking
+  let vx = GR.vx, vy = GR.vy, vz = GR.vz;
+  const rx = px - GR.ax, ry = py - GR.ay, rz = pz - GR.az, r = Math.hypot(rx, ry, rz) || 1, ux = rx / r, uy = ry / r, uz = rz / r;
+  let ax = 0, ay = -20, az = 0;
+  // steering (lateral), clamped
+  ax += (fx * my - fz * mx) * (7 + A * 4); az += (fz * my + fx * mx) * (7 + A * 4);
+  // tangent pumping: a subtle thrust along the arc when holding W near the bottom
+  const below = -uy; // 1 = straight under the anchor
+  if (my > 0 && below > 0.6) { const tvx = vx - ux * (vx * ux + vy * uy + vz * uz), tvz = vz - uz * (vx * ux + vy * uy + vz * uz), tl = Math.hypot(tvx, tvz); if (tl > 0.5) { ax += tvx / tl * 6 * below; az += tvz / tl * 6 * below; } }
+  // assist: ground-scrape guard pulls the arc up a bit when skimming low
+  const gh = py - groundAt(px, pz, py, 0.3); if (gh < 3 && vy < 0) ay += (3 - gh) * 10 * (0.4 + A);
+  // rope: soft spring when stretched (no hard snap when it goes taut), slack when shorter than the rope
+  const st = r - GR.L; SW.slack = Math.max(0, -st);
+  if (st > 0) { const vr = vx * ux + vy * uy + vz * uz, f = Math.min(400, st * 140 + Math.max(0, vr) * 14);
+    ax -= ux * f; ay -= uy * f; az -= uz * f; }
+  vx += ax * h; vy += ay * h; vz += az * h;
+  // the taut rope turns falling speed into sideways speed: remove outward radial velocity once past 4% stretch
+  if (st > GR.L * 0.04) { const vr = vx * ux + vy * uy + vz * uz; if (vr > 0) { vx -= ux * vr; vy -= uy * vr; vz -= uz * vr; } }
+  // light drag + clamp so nothing explodes
+  const dr = Math.exp(-0.05 * h); vx *= dr; vy *= dr; vz *= dr;
+  const s = Math.hypot(vx, vy, vz); if (s > SW.maxSp) { const k = SW.maxSp / s; vx *= k; vy *= k; vz *= k; }
+  let nx = px + vx * h, ny = py + vy * h, nz = pz + vz * h;
+  const r2x = nx - GR.ax, r2y = ny - GR.ay, r2z = nz - GR.az, r2 = Math.hypot(r2x, r2y, r2z); if (r2 > GR.L * 1.08) { const k = GR.L * 1.08 / r2; nx = GR.ax + r2x * k; ny = GR.ay + r2y * k; nz = GR.az + r2z * k; }
+  // walls: never tunnel (short substep ray)
+  const mvx = nx - px, mvy = ny - py, mvz = nz - pz, ml = Math.hypot(mvx, mvy, mvz);
+  if (ml > 1e-5) { const t = rayCast(px, py, pz, mvx / ml, mvy / ml, mvz / ml, ml + 0.4); if (t < ml + 0.4) { const k = Math.max(0, t - 0.4) / ml; nx = px + mvx * k; ny = py + mvy * k; nz = pz + mvz * k;
+      const nvx = mvx / ml, nvz = mvz / ml, vn = vx * nvx + vz * nvz; if (vn > 0) { vx -= nvx * vn * 1.2; vz -= nvz * vn * 1.2; } } }
+  GR.vx = vx; GR.vy = vy; GR.vz = vz; P.x = nx; P.y = ny - 1.2; P.z = nz;
+}
+{ const _gfr = grFrame; grFrame = function (dt) {
+    if (GR.mode !== 'swing') return _gfr.apply(this, arguments);
+    const P = PLAYER; GR.t += dt; const n = SW.sub, h = Math.min(dt, 0.05) / n;
+    for (let i = 0; i < n && GR.on; i++) swPhysics(h);
+    const g = groundAt(P.x, P.z, P.y, 0.3);
+    if (P.y <= g && GR.t > 0.3) { P.y = g; GR.vy = 0; grRelease(false); P.ground = true; return; } if (P.y < g) P.y = g;
+    if (P.x > 332 && P.y < WATER_Y - 0.6) { grRelease(false); return; }
+    const hs = Math.hypot(GR.vx, GR.vz); if (hs > 0.5) P.h = angLerp(P.h, Math.atan2(GR.vx, GR.vz), 1 - Math.exp(-8 * dt));
+    P.vx = GR.vx; P.vz = GR.vz; P.vy = GR.vy; P.spd = hs; P.ground = false;
+  }; }
+
+// ---------- 3. release: early = low fast arc, near the upswing = clean up/forward launch; jump buffered for a moment after letting go ----------
+function swLaunch() { const P = PLAYER, hs = Math.hypot(P.vx, P.vz) || 1; P.vy = Math.max(P.vy, 0) + 7.5; P.vx += P.vx / hs * 3; P.vz += P.vz / hs * 3; SW.launched = true; SW.kick = 1;
+  try { AUDIO.whoosh(); } catch (e) { } }
+{ const _gr = grRelease; grRelease = function (fling) {
+    const sw = GR.on && GR.mode === 'swing', up = GR.vy, ay = GR.ay, py = PLAYER.y + 1.2;
+    if (!sw) return _gr.apply(this, arguments);
+    // keep momentum exactly (no extra multipliers): the physics already built the speed
+    const P = PLAYER; GR.on = false; GR.cd = 0.2; P.vx = GR.vx; P.vy = GR.vy; P.vz = GR.vz; P.ground = false;
+    if (GR.line) { GR.line.visible = false; GR.hook.visible = false; } if (SW.sag) SW.sag.visible = false;
+    SW.lastRel = performance.now(); SW.launched = false; SW.kick = Math.max(SW.kick, 0.5);
+    if (fling && up > 1.5 && py > ay - GR.L * 0.75) swLaunch(); // let go on the upswing: launch
+    else SW.coyote = 0.18; // early release: keep the low fast arc, but a Space press in the next 0.18 s still launches
+  }; }
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !GR.on && SW.coyote > 0 && !SW.launched && !PLAYER.ground) { swLaunch(); SW.coyote = 0; } }, true);
+// zip-to-point in the air hands its speed straight back to you (slingshot): arrival keeps most of the momentum
+{ const _gr2 = grRelease; grRelease = function (fling) {
+    const zip = GR.on && GR.mode === 'zip', P = PLAYER, air = !P.ground; const v = [GR.vx, GR.vy, GR.vz]; const r = _gr2.apply(this, arguments);
+    if (zip && air && GR.t > 0.2) { P.vx = v[0] * 0.7; P.vz = v[2] * 0.7; P.vy = Math.max(P.vy, v[1] * 0.4 + 7); SW.kick = 0.8; }
+    return r; }; }
+
+// ---------- 4. camera + character + rope ----------
+{ const _st = step; step = function (dt) { _st(dt); const real = Math.min(dt, 0.05);
+    if (SW.coyote > 0) SW.coyote -= real; if (SW.kick > 0) SW.kick = Math.max(0, SW.kick - real * 3);
+    const on = GR.on && GR.mode === 'swing', sp = on ? Math.hypot(GR.vx, GR.vy, GR.vz) : Math.hypot(PLAYER.vx || 0, PLAYER.vy || 0, PLAYER.vz || 0) * (performance.now() - SW.lastRel < 1500 ? 1 : 0);
+    SW.fovK = damp(SW.fovK, clamp((sp - 12) / 40, 0, 1), 4, real);
+    // bank into turns from the sideways acceleration
+    let lat = 0; if (on) { const fx = Math.sin(CAM.yaw), fz = Math.cos(CAM.yaw); const rx = GR.ax - PLAYER.x, rz = GR.az - PLAYER.z; lat = clamp((rx * fz - rz * fx) / Math.max(4, GR.L), -1, 1); }
+    SW.bank = damp(SW.bank, on ? lat * 0.12 : 0, 3, real); }; }
+{ const _rf = renderFrame; renderFrame = function () { const df = SW.fovK * 9 + SW.kick * 5, bk = SW.bank;
+    if (df < 0.05 && Math.abs(bk) < 0.002) return _rf.apply(this, arguments);
+    camera.fov += df; camera.rotateZ(bk); camera.updateProjectionMatrix(); const r = _rf.apply(this, arguments); camera.rotateZ(-bk); camera.fov -= df; camera.updateProjectionMatrix(); return r; }; }
+// arms: the rope hand reaches along the rope using a continuous angle (no ±180° flip = no "dislocated" snaps), clamped to what a shoulder can do; smoothed with damping
+const SWV = new THREE.Vector3(), SWH = new THREE.Vector3();
+{ const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt);
+    const P = PLAYER, on = GR.on && !P.car && PM.limbs; const Q = SW.pose, d = Math.min(dt, 0.05);
+    SW.pw = clamp((SW.pw || 0) + (on ? d * 8 : -d * 5), 0, 1); if (SW.pw <= 0 || !PM.limbs) return;
+    const L = PM.limbs, B = PM.body, R = L[1], O = L[-1], w = SW.pw;
+    if (on) { const par = R.sh.parent; par.updateMatrixWorld(true);
+      const t = par.worldToLocal(SWV.set(GR.ax, GR.ay, GR.az)).sub(R.sh.position).normalize();
+      const a = clamp(Math.atan2(t.z, Math.max(0.05, t.y)) - Math.PI, -3.35, -1.1), b = clamp(Math.asin(clamp(t.x, -1, 1)), -0.55, 0.55);
+      Q.a = damp(Q.a, a, 14, d); Q.b = damp(Q.b, b, 14, d);
+      // the free arm: out to the side for balance, swaying a little with the swing
+      const sv = clamp((GR.vx * Math.sin(P.h) + GR.vz * Math.cos(P.h)) * 0.02, -0.4, 0.4);
+      Q.oa = damp(Q.oa, GR.mode === 'zip' ? -1.4 : -0.5 - sv, 6, d); Q.ob = damp(Q.ob, GR.mode === 'zip' ? -0.2 : -0.75, 6, d);
+      // body follows the rope + banks with velocity (smooth, capped)
+      const rx = GR.ax - P.x, ry = GR.ay - (P.y + 1.2), rz = GR.az - P.z, fx = Math.sin(P.h), fz = Math.cos(P.h);
+      const tx = clamp(Math.atan2(rx * fx + rz * fz, Math.max(0.5, ry)) * 0.8, -0.8, 0.8), tz = clamp(Math.atan2(rx * fz - rz * fx, Math.max(0.5, ry)) * 0.7, -0.6, 0.6);
+      Q.bx = damp(Q.bx, GR.mode === 'zip' ? 0.5 : tx, 6, d); Q.bz = damp(Q.bz, GR.mode === 'zip' ? 0 : tz, 6, d); }
+    R.sh.rotation.set(lerp(R.sh.rotation.x, Q.a, w), lerp(R.sh.rotation.y, 0, w), lerp(R.sh.rotation.z, Q.b, w)); R.el.rotation.x = lerp(R.el.rotation.x, -0.12, w); R.el.rotation.z = lerp(R.el.rotation.z, 0, w);
+    O.sh.rotation.set(lerp(O.sh.rotation.x, Q.oa, w), lerp(O.sh.rotation.y, 0, w), lerp(O.sh.rotation.z, Q.ob, w)); O.el.rotation.x = lerp(O.el.rotation.x, -0.55, w); O.el.rotation.z = lerp(O.el.rotation.z, 0, w);
+    B.rotation.x = lerp(B.rotation.x, Q.bx, w); B.rotation.z = lerp(B.rotation.z, Q.bz, w);
+    if (!on || !GR.line) return;
+    // rope from the wrist; when there's slack it sags as a curve instead of a straight bar
+    PM.root.updateMatrixWorld(true); R.el.localToWorld(SWH.set(0, -0.36, 0.02));
+    const dx = GR.ax - SWH.x, dy = GR.ay - SWH.y, dz = GR.az - SWH.z, len = Math.hypot(dx, dy, dz) || 0.01, slack = GR.mode === 'swing' ? SW.slack : 0;
+    if (slack > 0.25) { swSag(SWH, len, slack); GR.line.visible = false; }
+    else { if (SW.sag) SW.sag.visible = false; GR.line.visible = true; GR.line.position.copy(SWH); GR.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), SWV.set(dx / len, dy / len, dz / len)); GR.line.scale.set(1, len, 1); }
+  }; }
+function swSag(h, len, slack) {
+  if (!SW.sag) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(17 * 3), 3)); SW.sag = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x1f2937 })); SW.sag.frustumCulled = false; scene.add(SW.sag); }
+  const a = SW.sag.geometry.attributes.position, sag = Math.min(slack * 0.6, len * 0.3);
+  for (let i = 0; i <= 16; i++) { const t = i / 16; a.setXYZ(i, lerp(h.x, GR.ax, t), lerp(h.y, GR.ay, t) - Math.sin(t * Math.PI) * sag, lerp(h.z, GR.az, t)); }
+  a.needsUpdate = true; SW.sag.visible = true; }
+
+// ---------- debug HUD + settings (Swing Assist slider, debug toggle) ----------
+{ const _uj = updateJobs; updateJobs = function (dt) { _uj(dt);
+    if (!SW.dbg) { if (SW.hud) SW.hud.hidden = true; return; }
+    if (!SW.hud) { SW.hud = document.createElement('div'); SW.hud.style.cssText = 'position:fixed;right:12px;bottom:110px;z-index:7;font:600 12px ui-monospace,monospace;color:#d1fae5;background:rgba(0,0,0,.55);padding:8px 10px;border-radius:8px;pointer-events:none;white-space:pre'; document.body.appendChild(SW.hud); }
+    SW.hud.hidden = false; const sp = GR.on ? Math.hypot(GR.vx, GR.vy, GR.vz) : Math.hypot(PLAYER.vx || 0, PLAYER.vy || 0, PLAYER.vz || 0), c = SW.cand;
+    SW.hud.textContent = 'swing debug\nspeed   ' + sp.toFixed(1) + ' m/s\ntether  ' + (GR.on ? GR.L.toFixed(1) + ' m' + (SW.slack > 0.05 ? ' (slack ' + SW.slack.toFixed(1) + ')' : '') : '-') + '\nanchor  ' + (c ? [c.ax, c.ay, c.az].map(v => v.toFixed(0)).join(', ') + '  score ' + c.s.toFixed(0) : '-') + '\nassist  ' + SW.assist + '%\nmode    ' + (GR.on ? GR.mode : 'off'); }; }
+{ const q = $('quality'); if (q && q.parentNode) { const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px';
+    row.innerHTML = '<label for="swAssist">Swing assist</label><input type="range" id="swAssist" min="0" max="100" step="5" style="width:130px"><label for="swDbg" style="margin-left:6px">Swing debug</label><input type="checkbox" id="swDbg" style="width:18px;height:18px">';
+    q.parentNode.parentNode.insertBefore(row, q.parentNode.nextSibling);
+    const s = row.querySelector('#swAssist'), c = row.querySelector('#swDbg'); s.value = SW.assist; c.checked = SW.dbg;
+    s.addEventListener('input', () => { SW.assist = +s.value; store.set('swAssist', SW.assist); }); c.addEventListener('change', () => { SW.dbg = c.checked; store.set('swDbg', SW.dbg); }); } }
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { SW, swPickAnchor, rayCastX: rayCast, queryX: (a, b, c, d) => query(a, b, c, d).slice() }); }, 1900);
+
+// weapon wheel reminder: after 10 minutes of play without opening it, a quiet nudge, only when no other message is on screen
+const WWR = { t: 0, quiet: 0 };
+{ const _ow = openWheel; openWheel = function () { WWR.t = 0; return _ow.apply(this, arguments); }; }
+{ const _uj2 = updateJobs; updateJobs = function (dt) { _uj2(dt); if (!GAME.running || GAME.modal || PHONE.open) return;
+    WWR.t += Math.min(dt, 0.1); WWR.quiet = (typeof toastT === 'number' && toastT > 0) ? 0 : WWR.quiet + dt;
+    if (WWR.t > 600 && WWR.quiet > 2) { toast('open the weapon wheel with tab', 3.5); WWR.t = 0; } }; }
 }
 </script>
 </body></html>
