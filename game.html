@@ -9961,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v166</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v167</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -17184,7 +17184,9 @@ function trStart(dir, impulse) { if (!trCan()) return; if (!TR.on) { TR.on = tru
 // tapping a direction while diving starts a one-rotation trick
 addEventListener('keydown', e => { if (e.repeat || !TR.dive || TR.on || kd('KeyR')) return; const m = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r' }[e.code]; if (m && PLAYER.vy < -7) trStart(m, true); });
 // swing input mid-trick: cancel the spin at once and hand the momentum to the swing (velocity is already shared)
-{ const _gf = grFire; grFire = function (force) { if (TR.on) { TR.w = 0; TR.level = 1; TR.clean = false; TR.on = false; } return _gf.apply(this, arguments); }; }
+{ const _gf = grFire; grFire = function (force) { if (TR.on) { // blend out over ~0.3 s along the shortest way back to upright, limbs uncurl into the web-shoot pose
+      const T2 = Math.PI * 2; let r = TR.ang % T2; if (r > Math.PI) r -= T2; if (r < -Math.PI) r += T2; TR.rot = r; TR.exit = 1; TR.w = 0; TR.level = 1; TR.clean = false; TR.on = false; TR.tv = 0; TR.last = TR.name + ' → swing'; }
+    return _gf.apply(this, arguments); }; }
 function trFinish(clean) { const P = PLAYER, n = Math.round(Math.abs(TR.ang) / (Math.PI * 2));
   if (clean && n >= 1) { const hs = Math.hypot(P.vx, P.vz) || 1, b = Math.min(6, 2.2 * n); P.vx += P.vx / hs * b; P.vz += P.vz / hs * b; if (P.vy < 0) P.vy -= 1.5 * n; SW.kick = Math.max(SW.kick, 0.8);
     TR.combo = GAME.t - TR.lastT < 3 ? TR.combo + 1 : 1; TR.lastT = GAME.t; TR.last = TR.name + (n > 1 ? ' x' + n : ''); trShow(TR.last + (TR.combo > 1 ? '  · combo ' + TR.combo : '')); try { AUDIO.whoosh(); } catch (e) { } }
@@ -17205,14 +17207,15 @@ function trShow(t) { let el = document.getElementById('xsTrick'); if (!el) { el 
         const tgt = Math.round(TR.ang / (Math.PI * 2)) * Math.PI * 2, close = Math.abs(TR.w) > 6 && Math.sign(TR.w) === Math.sign(tgt - TR.ang) && !near ? Math.ceil : null;
         const goal = close ? (TR.w > 0 ? Math.ceil(TR.ang / (Math.PI * 2) - 0.15) : Math.floor(TR.ang / (Math.PI * 2) + 0.15)) * Math.PI * 2 : tgt;
         TR.w += ((goal - TR.ang) * (near ? 300 : 120) - TR.w * (near ? 35 : 22)) * d;
-        if (Math.abs(goal - TR.ang) < 0.03 && Math.abs(TR.w) < 0.6) { trFinish(TR.clean && !near); TR.on = false; TR.ang = 0; TR.w = 0; TR.tap = false; } }
+        if (Math.abs(goal - TR.ang) < 0.03 && Math.abs(TR.w) < 0.6) { trFinish(TR.clean && !near); TR.on = false; { const T2 = Math.PI * 2; let r = TR.ang % T2; if (r > Math.PI) r -= T2; if (r < -Math.PI) r += T2; TR.rot = r; } TR.ang = 0; TR.w = 0; TR.tap = false; } }
       TR.ang += TR.w * d; }
     // pose weights (springy so limbs trail behind the rotation and snap into the tuck)
     const spin = TR.on ? clamp(Math.abs(TR.w) / 10, 0, 1) : 0;
     const wantT = TR.on ? (TR.dir === 'f' ? 1 : TR.dir === 'b' ? clamp((Math.abs(TR.ang) % (Math.PI * 2)) / Math.PI - 0.3, 0, 1) * 0.9 : 0.35 * spin) : 0;
     const wantL = TR.on && TR.dir === 'b' ? 1 - wantT : 0;
-    TR.tv = ((TR.tv || 0) + ((wantT - TR.tuck) * 220 - (TR.tv || 0) * 22) * d); TR.tuck = clamp(TR.tuck + TR.tv * d, -0.1, 1.15);
-    TR.lay = damp(TR.lay, wantL, 12, d); TR.rot = TR.on ? TR.ang : damp(TR.rot, 0, 18, d); if (!TR.on) TR.ang = 0;
+    if (TR.on) { TR.tv = ((TR.tv || 0) + ((wantT - TR.tuck) * 220 - (TR.tv || 0) * 22) * d); TR.tuck = clamp(TR.tuck + TR.tv * d, -0.1, 1.15); }
+    else { TR.tv = 0; TR.tuck = damp(TR.tuck, 0, TR.exit ? 9 : 14, d); if (TR.exit && TR.tuck < 0.02 && Math.abs(TR.rot) < 0.02) TR.exit = 0; }
+    TR.lay = damp(TR.lay, wantL, 12, d); TR.rot = TR.on ? TR.ang : damp(TR.rot, 0, TR.exit ? 9 : 18, d); if (!TR.on) TR.ang = 0;
     TR.diveP = damp(TR.diveP || 0, TR.dive && !TR.on ? 1 : 0, 6, d);
     if (TR.on && Math.abs(TR.w) > 8) SW.kick = Math.max(SW.kick, 0.25);
   }; }
