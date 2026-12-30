@@ -9961,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v169</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v170</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -17063,7 +17063,7 @@ function xsRow(html) { const g = XS_GRID(); if (!g) return null; const t = docum
 
 // ---------- 2. change your keys ----------
 const XS_ACT = [['Forward', 'KeyW'], ['Back', 'KeyS'], ['Left', 'KeyA'], ['Right', 'KeyD'], ['Jump', 'Space'], ['Sprint', 'ShiftLeft'], ['Slide / car view', 'KeyC'], ['Enter car / use', 'KeyE'],
-  ['Swing (hold)', 'KeyQ'], ['Air trick (hold)', 'KeyR'], ['Front flip (hold)', 'KeyF'], ['Weapon wheel (hold)', 'Tab'], ['Emote wheel (hold)', 'KeyB'], ['Phone', 'KeyP'], ['Map', 'KeyM'],
+  ['Swing (hold)', 'KeyQ'], ['Front flip (hold)', 'KeyF'], ['Weapon wheel (hold)', 'Tab'], ['Emote wheel (hold)', 'KeyB'], ['Phone', 'KeyP'], ['Map', 'KeyM'],
   ['Talk', 'KeyT'], ['Camera view', 'KeyV'], ['Horn / wave', 'KeyH'], ['Message history', 'KeyY']];
 let XS_MAP = {};
 function xsKeyName(c) { return c.replace(/^Key/, '').replace(/^Digit/, '').replace('ShiftLeft', 'L Shift').replace('ShiftRight', 'R Shift').replace('ControlLeft', 'L Ctrl').replace('ControlRight', 'R Ctrl').replace(/^Arrow/, 'Arrow '); }
@@ -17176,8 +17176,13 @@ const TR = { on: false, ax: 'x', ang: 0, w: 0, dir: '', name: '', clean: true, l
 const TR_NAMES = { f: 'front tuck', b: 'backflip', l: 'barrel roll left', r: 'barrel roll right' };
 // tricks only in the air between swings: unlocked when you let go of a swing, locked again once you touch the ground
 const TRC = { chain: false };
-{ const _gr = grRelease; grRelease = function (fling) { const sw = GR.on && GR.mode === 'swing'; const r = _gr.apply(this, arguments); if (sw && !PLAYER.ground) TRC.chain = true; return r; }; }
-function trCan() { const P = PLAYER; if (P.ground || P.swim || P.car) TRC.chain = false; return TRC.chain && !P.ground && !P.car && !P.swim && !GR.on && !P.skate && !(P.down > 0) && !P.chute && GAME.running && P.weapon !== 1 && P.weapon !== 2; }
+{ const _gr = grRelease; grRelease = function (fling) { const sw = GR.on && GR.mode === 'swing'; const r = _gr.apply(this, arguments); if (sw && !PLAYER.ground) { TRC.chain = true; swAutoFlip(); } return r; }; }
+// Zeyad (v170): the whole air-trick system is OFF. Between swings the player auto-does the original F front flip / backflip instead.
+function swAutoFlip() { const P = PLAYER; if (MOV.flipOn || P.weapon === 1 || P.weapon === 2) return;
+  const h = P.y - groundAt(P.x, P.z, P.y, 6); if (h < 7 && P.vy < 4) return; // not enough air to finish it: skip (no sloppy landing)
+  flipKey(); if (MOV.flipOn) MOV.dir = Math.random() < 0.55 ? 1 : -1; }
+function trCan() { return false; }
+function trCanOld() { const P = PLAYER; if (P.ground || P.swim || P.car) TRC.chain = false; return TRC.chain && !P.ground && !P.car && !P.swim && !GR.on && !P.skate && !(P.down > 0) && !P.chute && GAME.running && P.weapon !== 1 && P.weapon !== 2; }
 // the trick direction is the direction key you pressed MOST RECENTLY (you're usually still holding W from swinging, so W must not win every time)
 const TR_DT = { KeyW: 0, KeyS: 0, KeyA: 0, KeyD: 0 };
 addEventListener('keydown', e => { if (e.code in TR_DT && !e.repeat) TR_DT[e.code] = performance.now(); }, true);
@@ -17187,7 +17192,7 @@ function trStart(dir, impulse) { if (!trCan()) return; TR.goal = null; if (!TR.o
 // tapping a direction while diving starts a one-rotation trick
 addEventListener('keydown', e => { if (e.repeat || !TR.dive || TR.on || kd('KeyR')) return; const m = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r' }[e.code]; if (m && PLAYER.vy < -7) trStart(m, true); });
 // swing input mid-trick: cancel the spin at once and hand the momentum to the swing (velocity is already shared)
-{ const _gf = grFire; grFire = function (force) { if (TR.on) { // blend out over ~0.3 s along the shortest way back to upright, limbs uncurl into the web-shoot pose
+{ const _gf = grFire; grFire = function (force) { if (MOV.flipOn) { MOV.flipOn = false; MOV.flip = 0; } if (TR.on) { // blend out over ~0.3 s along the shortest way back to upright, limbs uncurl into the web-shoot pose
       const T2 = Math.PI * 2; let r = TR.ang % T2; if (r > Math.PI) r -= T2; if (r < -Math.PI) r += T2; TR.rot = r; TR.exit = 1; TR.w = 0; TR.level = 1; TR.clean = false; TR.on = false; TR.tv = 0; TR.last = TR.name + ' → swing'; }
     return _gf.apply(this, arguments); }; }
 function trFinish(clean) { const P = PLAYER, n = Math.round(Math.abs(TR.ang) / (Math.PI * 2));
@@ -17244,7 +17249,7 @@ function trShow(t) { let el = document.getElementById('xsTrick'); if (!el) { el 
     if (tk > 0.01) B.position.y += 0.12 * tk; }; }
 // debug HUD readout (with the swing debug box)
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (SW.hud && !SW.hud.hidden) SW.hud.textContent += '\ntrick   ' + (TR.on ? TR.name + ' ' + (TR.ang * 57.3).toFixed(0) + '° ω' + TR.w.toFixed(1) : '-') + '\nlast    ' + (TR.last || '-') + (TR.combo > 1 ? ' (combo ' + TR.combo + ')' : ''); }; }
-setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { XS, TR, TRC, trCan, kdX: kd, PAD, XS_LOG, xsLogToggle, xsExport, trStart }); }, 2000);
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { XS, TR, TRC, trCan, kdX: kd, PAD, XS_LOG, xsLogToggle, xsExport, trStart, swAutoFlip, MOVx: MOV, grReleaseX: (f) => grRelease(f), GRx2: GR }); }, 2000);
 }
 </script>
 </body></html>
