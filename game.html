@@ -9961,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v167</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v168</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -17192,7 +17192,7 @@ function trFinish(clean) { const P = PLAYER, n = Math.round(Math.abs(TR.ang) / (
     TR.combo = GAME.t - TR.lastT < 3 ? TR.combo + 1 : 1; TR.lastT = GAME.t; TR.last = TR.name + (n > 1 ? ' x' + n : ''); trShow(TR.last + (TR.combo > 1 ? '  · combo ' + TR.combo : '')); try { AUDIO.whoosh(); } catch (e) { } }
   else TR.last = TR.name + ' (saved)'; }
 function trShow(t) { let el = document.getElementById('xsTrick'); if (!el) { el = document.createElement('div'); el.id = 'xsTrick'; document.body.appendChild(el); } el.textContent = t; el.style.opacity = 1; clearTimeout(TR.ht); TR.ht = setTimeout(() => { el.style.opacity = 0; }, 900); }
-{ const _st2 = step; step = function (dt) { _st2(dt); const P = PLAYER, d = Math.min(dt, 0.05);
+{ const _st2 = step; step = function (dt) { _st2(dt); if (TR.dbg) return; const P = PLAYER, d = Math.min(dt, 0.05);
     const gnd = groundAt(P.x, P.z, P.y, 0.3), h = P.y - gnd, near = P.vy < 0 && h < Math.max(2.2, -P.vy * 0.32); // ground in ~0.3 s
     TR.dive = trCan() && P.vy < -8 ? Math.min(1, TR.dive + d * 3) : Math.max(0, TR.dive - d * 5);
     if (!TR.on && trCan() && kd('KeyR')) { const k = trDirKey(); if (k) trStart(k, false); }
@@ -17211,7 +17211,8 @@ function trShow(t) { let el = document.getElementById('xsTrick'); if (!el) { el 
       TR.ang += TR.w * d; }
     // pose weights (springy so limbs trail behind the rotation and snap into the tuck)
     const spin = TR.on ? clamp(Math.abs(TR.w) / 10, 0, 1) : 0;
-    const wantT = TR.on ? (TR.dir === 'f' ? 1 : TR.dir === 'b' ? clamp((Math.abs(TR.ang) % (Math.PI * 2)) / Math.PI - 0.3, 0, 1) * 0.9 : 0.35 * spin) : 0;
+    const wantT = TR.on ? (TR.dir === 'f' ? 1 : TR.dir === 'b' ? clamp((Math.abs(TR.ang) % (Math.PI * 2)) / Math.PI - 0.3, 0, 1) * 0.9 : 0) : 0;
+    TR.roll = damp(TR.roll || 0, TR.on && TR.ax === 'z' ? 1 : 0, 10, d);
     const wantL = TR.on && TR.dir === 'b' ? 1 - wantT : 0;
     if (TR.on) { TR.tv = ((TR.tv || 0) + ((wantT - TR.tuck) * 220 - (TR.tv || 0) * 22) * d); TR.tuck = clamp(TR.tuck + TR.tv * d, -0.1, 1.15); }
     else { TR.tv = 0; TR.tuck = damp(TR.tuck, 0, TR.exit ? 9 : 14, d); if (TR.exit && TR.tuck < 0.02 && Math.abs(TR.rot) < 0.02) TR.exit = 0; }
@@ -17221,15 +17222,20 @@ function trShow(t) { let el = document.getElementById('xsTrick'); if (!el) { el 
   }; }
 { const _ap = animatePlayer; animatePlayer = function (dt) { _ap(dt); const B = PM.body, L = PM.limbs; if (!B || !L) return;
     const tk = clamp(TR.tuck, 0, 1.1), ly = TR.lay, dv = TR.diveP || 0, r = TR.rot;
-    if (Math.abs(r) < 1e-3 && tk < 0.01 && ly < 0.01 && dv < 0.01) return;
+    if (Math.abs(r) < 1e-3 && tk < 0.01 && ly < 0.01 && dv < 0.01 && TR.roll < 0.01) { if (TR.rooted) { PM.root.rotation.x = 0; PM.root.rotation.z = 0; TR.rooted = false; } return; }
     // swan dive: headfirst, chest out, arms spread
     if (dv > 0.01) { B.rotation.x = lerp(B.rotation.x, 1.05, dv); for (const s of [-1, 1]) { L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -0.4, dv); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 1.35, dv); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.1, dv); L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, 0.15, dv); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.25, dv); } }
-    if (TR.ax === 'x') B.rotation.x += r; else B.rotation.z += r;
+    // spin the WHOLE body around its middle (not around the hips), so it flips in place instead of swinging up and down
+    { const R0 = PM.root, h = R0.rotation.y, c = 0.95; R0.rotation.order = 'YXZ'; TR.rooted = true;
+      if (TR.ax === 'x') { R0.rotation.x = r; R0.rotation.z = 0; const dz = -c * Math.sin(r), dy = c * (1 - Math.cos(r)); R0.position.x += dz * Math.sin(h); R0.position.z += dz * Math.cos(h); R0.position.y += dy; }
+      else { R0.rotation.z = r; R0.rotation.x = 0; const dx = c * Math.sin(r), dy = c * (1 - Math.cos(r)); R0.position.x += dx * Math.cos(h); R0.position.z -= dx * Math.sin(h); R0.position.y += dy; } }
     // tuck: knees to chest, arms wrapped round the shins
     if (tk > 0.01) for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, -2.0, tk); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 2.35, tk); L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -1.25, tk); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 0.25, tk); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -1.7, tk); }
     // laid out: body straight, chest open, arms flared
-    if (ly > 0.01) for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, 0.12, ly); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.1, ly); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 1.45, ly); L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -0.3, ly); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.15, ly); }
-    if (tk > 0.01) B.position.y += 0.35 * tk; }; }
+    if (ly > 0.01) for (const s of [-1, 1]) { L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, 0.18, ly); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.35, ly); L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -2.75, ly); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, s * 0.35, ly); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -0.25, ly); }
+    // barrel roll: arms crossed on the chest, legs together and a little bent
+    const rl = TR.roll || 0; if (rl > 0.01) for (const s of [-1, 1]) { L[s].sh.rotation.x = lerp(L[s].sh.rotation.x, -1.35, rl); L[s].sh.rotation.z = lerp(L[s].sh.rotation.z, -s * 0.55, rl); L[s].el.rotation.x = lerp(L[s].el.rotation.x, -1.9, rl); L[s].hip.rotation.x = lerp(L[s].hip.rotation.x, -0.55, rl); L[s].hip.rotation.z = lerp(L[s].hip.rotation.z, 0, rl); L[s].knee.rotation.x = lerp(L[s].knee.rotation.x, 0.9, rl); }
+    if (tk > 0.01) B.position.y += 0.12 * tk; }; }
 // debug HUD readout (with the swing debug box)
 { const _uj = updateJobs; updateJobs = function (dt) { _uj(dt); if (SW.hud && !SW.hud.hidden) SW.hud.textContent += '\ntrick   ' + (TR.on ? TR.name + ' ' + (TR.ang * 57.3).toFixed(0) + '° ω' + TR.w.toFixed(1) : '-') + '\nlast    ' + (TR.last || '-') + (TR.combo > 1 ? ' (combo ' + TR.combo + ')' : ''); }; }
 setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { XS, TR, TRC, trCan, kdX: kd, PAD, XS_LOG, xsLogToggle, xsExport, trStart }); }, 2000);
