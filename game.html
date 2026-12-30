@@ -9961,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v172</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v173</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -17394,6 +17394,164 @@ const RDSND = { pass: 'data:audio/mpeg;base64,SUQzAwAAAAAAIlRTU0UAAAAOAAAATGF2Zj
 function rdPlay(k) { try { const a = new Audio(RDSND[k]); a.volume = 0.9; a.play().catch(() => { }); } catch (e) { } }
 { const _rh = rdHud; rdHud = function () { const r = _rh.apply(this, arguments); try { const S = RD.S, L = S && RD_LEVELS[S.n - 1]; if (S && L && S.dmg >= L.target && S.xePass !== S) { S.xePass = S; rdPlay('pass'); } } catch (e) { } return r; }; }
 { const _rf3 = rdFail; rdFail = function () { rdPlay('fail'); return _rf3.apply(this, arguments); }; }
+// ================= Real-looking cars (v173): panel-style bodies (flat sides, shoulder crease, flared arches, crowned hood),
+// glasshouse with painted pillars + roof and black window trim, shaped headlight/taillight units with LED strips, grilles and intakes,
+// side mirrors, door handles, real tires (rounded sidewalls) and deep multi-spoke rims =================
+// a loft from cross-sections: secs = [{ z, pts:[[x,y]...] }] (same point count each), closed loops get end caps
+function c3Loft(secs, closed, caps) {
+  const pos = [], idx = [], n = secs[0].pts.length;
+  for (const s of secs) for (const [x, y] of s.pts) pos.push(x, y, s.z);
+  const seg = closed ? n : n - 1;
+  for (let k = 0; k < secs.length - 1; k++) { const a = k * n, b = (k + 1) * n; for (let j = 0; j < seg; j++) { const j2 = (j + 1) % n; idx.push(a + j, a + j2, b + j, a + j2, b + j2, b + j); } }
+  if (caps) for (const [k, fl] of [[0, true], [secs.length - 1, false]]) { const s = secs[k]; let cx = 0, cy = 0; for (const [x, y] of s.pts) { cx += x; cy += y; } const ci = pos.length / 3; pos.push(cx / n, cy / n, s.z + (fl ? -0.004 : 0.004));
+    const b = k * n; for (let j = 0; j < n; j++) { const j2 = (j + 1) % n; if (fl) idx.push(ci, b + j, b + j2); else idx.push(ci, b + j2, b + j); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+  // face outward
+  const nn = g.attributes.normal, p = g.attributes.position; let dot = 0, cy = 0; for (let i = 0; i < p.count; i++) cy += p.getY(i); cy /= p.count;
+  for (let i = 0; i < p.count; i += 3) dot += nn.getX(i) * p.getX(i) + nn.getY(i) * (p.getY(i) - cy);
+  if (dot < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+  return g;
+}
+const c3Mir = half => { const out = half.slice(); for (let i = half.length - 1; i >= 0; i--) { const [x, y] = half[i]; if (x > 1e-4) out.push([-x, y]); } return out; }; // right half (bottom→top) → full loop
+// plan-view width at z (rounded corners front and back)
+function c3W(z, z0, z1, W, rf, rr) { const hw = W / 2; if (z > z1 - rf) { const d = z - (z1 - rf); return hw - rf + Math.sqrt(Math.max(0, rf * rf - d * d)); } if (z < z0 + rr) { const d = (z0 + rr) - z; return hw - rr + Math.sqrt(Math.max(0, rr * rr - d * d)); } return hw; }
+function c3Range(poly, z) { return cxRange(poly, z); }
+function c3Front(poly, y) { let best = -Infinity; for (let i = 0; i < poly.length - 1; i++) { const [z0, y0] = poly[i], [z1, y1] = poly[i + 1]; if ((y0 - y) * (y1 - y) > 0 || y0 === y1) continue; const z = z0 + (z1 - z0) * (y - y0) / (y1 - y0); best = Math.max(best, z); } return best; }
+function c3Back(poly, y) { let best = Infinity; for (let i = 0; i < poly.length - 1; i++) { const [z0, y0] = poly[i], [z1, y1] = poly[i + 1]; if ((y0 - y) * (y1 - y) > 0 || y0 === y1) continue; const z = z0 + (z1 - z0) * (y - y0) / (y1 - y0); best = Math.min(best, z); } return best; }
+
+const C3 = {};
+function c3Build(key) {
+  const md = MODELS[key], W = md.W, L = md.L, sport = !!md.sport, van = key === 'van', suv = key === 'suv';
+  const poly = cxPoly(md.body), zs = poly.map(p => p[0]), z0 = Math.min(...zs) + 0.003, z1 = Math.max(...zs) - 0.003;
+  const wb = L / 2 - 0.78, ar = md.wr + 0.075, arches = [wb, -wb];
+  const rf = sport ? 0.4 : van ? 0.22 : 0.3, rr = sport ? 0.34 : van ? 0.14 : 0.24;
+  const flare = sport ? 0.05 : suv ? 0.045 : 0.03;
+  // ---------- body ----------
+  const secs = [], N = 72;
+  for (let i = 0; i <= N; i++) { const t = i / N, z = (z0 + z1) / 2 - Math.cos(t * Math.PI) * (z1 - z0) / 2; const R = c3Range(poly, z); if (!R) continue;
+    let [ylo, yhi] = R; const ylo0 = ylo;
+    let fl = 0; for (const az of arches) { const dz = Math.abs(z - az); if (dz < ar + 0.28) fl = Math.max(fl, Math.pow(Math.cos(Math.min(1, dz / (ar + 0.28)) * Math.PI / 2), 1.5)); const d2 = z - az; if (Math.abs(d2) < ar) ylo = Math.max(ylo, Math.min(yhi - 0.1, md.wr + Math.sqrt(ar * ar - d2 * d2))); }
+    const w = c3W(z, z0, z1, W, rf, rr), h = yhi - ylo, H0 = yhi - ylo0, end = Math.min(1, Math.max(0, (w - (W / 2 - 0.35)) / 0.35));
+    const sh = ylo0 + H0 * (sport ? 0.66 : 0.7); // shoulder line height (follows the original sill, not the arch cut)
+    const f = fl * flare * end, side = y => y < sh ? f * Math.max(0, Math.min(1, (y - ylo0) / Math.max(0.05, sh - ylo0))) * 1.0 : f * Math.max(0, 1 - (y - sh) / 0.12);
+    const yA = Math.min(Math.max(ylo, ylo0 + 0.04), yhi - 0.02);
+    const half = [[0, ylo0 - 0.005], [w - 0.12, ylo0], [w - 0.035, ylo0 + 0.035]];
+    const pts = [[w - 0.025, ylo0 + 0.1], [w - 0.008, ylo0 + H0 * 0.3], [w - 0.002, sh - 0.1], [w, sh - 0.03], [w + 0.006, sh], [w - 0.008, sh + 0.02], [w - 0.03, sh + (yhi - sh) * 0.45], [w - 0.075, sh + (yhi - sh) * 0.8], [w - 0.16, yhi - 0.012], [w * 0.55, yhi + 0.004]];
+    for (const [x, y] of pts) { const yy = Math.max(y, Math.min(yA, yhi - 0.01)); half.push([Math.max(0.02, x + side(y)), y < yA ? yA + (y - ylo0) * 0.02 : y]); void yy; }
+    // squash anything below the arch cut onto the arch line (wheel opening)
+    for (const p of half) if (p[1] < ylo && p[0] > 0.3) p[1] = ylo;
+    // fender humps: where the hood is lower than the top of the tire, the outer body rises over the wheel (sports cars)
+    { const fH = md.wr * 2 + 0.11; if (fl > 0 && yhi < fH) for (const p of half) if (p[1] > sh - 0.01) { const k = Math.min(1, Math.max(0, (p[0] - w * 0.42) / (w * 0.34))); p[1] += (fH - yhi) * fl * k * k * (3 - 2 * k); } }
+    half.push([0, yhi + 0.012]);
+    secs.push({ z, pts: c3Mir(half.map(p => [Math.min(p[0], W / 2 + flare + 0.02), p[1]])) }); void h; }
+  const body = [c3Loft(secs, true, true)];
+  // ---------- glasshouse ----------
+  const cpoly = cxPoly(md.cab), czs = cpoly.map(p => p[0]), c0 = Math.min(...czs) + 0.01, c1 = Math.max(...czs) - 0.01, glass = [], trim = [];
+  const cw = (van ? W / 2 - 0.05 : W / 2 - 0.14), tum = van ? 0.06 : sport ? 0.3 : 0.24;
+  const gsec = [], rsec = [], belt = [];
+  const M = 40; let cTop = -1; for (let i = 0; i <= 80; i++) { const R = c3Range(cpoly, c0 + (c1 - c0) * i / 80); if (R) cTop = Math.max(cTop, R[1]); }
+  for (let i = 0; i <= M; i++) { const t = i / M, z = c0 + (c1 - c0) * t; const R = c3Range(cpoly, z); if (!R) continue; const [ylo, yhi] = R; const hh = yhi - ylo;
+    const pw = Math.min(cw, c3W(z, z0, z1, W, rf, rr) - 0.12);
+    const half = [[0, ylo - 0.02], [pw, ylo - 0.02], [pw, ylo + 0.005], [pw - tum * 0.35, ylo + hh * 0.5], [pw - tum * 0.8, yhi - Math.min(0.08, hh * 0.3)], [pw - tum - 0.06, yhi - 0.01], [(pw - tum) * 0.5, yhi + 0.01], [0, yhi + 0.015]];
+    gsec.push({ z, pts: c3Mir(half) });
+    if (!md.open && yhi >= cTop - 0.035) rsec.push({ z, pts: c3Mir([[pw - tum - 0.045, yhi - 0.02], [pw - tum - 0.06, yhi - 0.002], [(pw - tum) * 0.5, yhi + 0.02], [0, yhi + 0.024]]).slice(0, 7) });
+    belt.push({ z, pts: [[pw + 0.012, ylo - 0.03], [pw + 0.016, ylo + 0.02], [pw - 0.005, ylo + 0.03]] }); }
+  if (gsec.length > 2) glass.push(c3Loft(gsec, true, true));
+  if (rsec.length > 2 && !van) body.push(c3Loft(rsec, false, false));
+  if (belt.length > 2) { trim.push(tint(c3Loft(belt, false, false), 0x0b0b0b)); trim.push(tint(c3Loft(belt.map(s => ({ z: s.z, pts: s.pts.map(([x, y]) => [-x, y]) })), false, false), 0x0b0b0b)); }
+  // pillars: painted A pillars and (closed cars) C pillars, black B pillar
+  const pil = (za, zb, col, inset) => { const ps = []; for (let i = 0; i <= 6; i++) { const z = za + (zb - za) * i / 6; const R = c3Range(cpoly, z); if (!R) continue; const [ylo, yhi] = R, hh = yhi - ylo, pw = Math.min(cw, c3W(z, z0, z1, W, rf, rr) - 0.12) + 0.01;
+      ps.push({ z, pts: [[pw + inset, ylo], [pw - tum * 0.35 + inset, ylo + hh * 0.5], [pw - tum * 0.8 + inset, yhi - Math.min(0.08, hh * 0.3)], [pw - tum - 0.05 + inset, yhi + 0.005]] }); }
+    if (ps.length < 2) return; for (const s of [1, -1]) { const g = c3Loft(ps.map(q => ({ z: q.z, pts: q.pts.map(([x, y]) => [x * s, y]) })), false, false); if (col == null) body.push(g); else trim.push(tint(g, col)); } };
+  if (!md.open && !van) { const len = c1 - c0; pil(c1 - len * 0.1, c1, null, 0.004); pil(c0 + len * 0.42, c0 + len * 0.47, 0x0a0a0a, 0.006); if (!sport) pil(c0, c0 + len * 0.17, null, 0.004); else pil(c0, c0 + len * 0.22, null, 0.004); }
+  if (van) { trim.push(tint(boxGeo(-W / 2 - 0.005, 1.35, -2.3, -W / 2 + 0.01, 1.9, 0.9), 0x0b1018), tint(boxGeo(W / 2 - 0.01, 1.35, -2.3, W / 2 + 0.005, 1.9, 0.9), 0x0b1018)); }
+  // ---------- front face: grille, intakes, splitter ----------
+  const zf = y => c3Front(poly, y), zb = y => c3Back(poly, y);
+  const atF = (x, y) => { const z = zf(y); const hw = W / 2, cx = Math.abs(x); return cx > hw - rf ? z - (rf - Math.sqrt(Math.max(0, rf * rf - (cx - (hw - rf)) ** 2))) : z; };
+  const atB = (x, y) => { const z = zb(y); const hw = W / 2, cx = Math.abs(x); return cx > hw - rr ? z + (rr - Math.sqrt(Math.max(0, rr * rr - (cx - (hw - rr)) ** 2))) : z; };
+  const panelF = (xa, xb, ya, yb, col, out, nx) => { const s = []; nx = nx || 10; for (let i = 0; i <= nx; i++) { const x = xa + (xb - xa) * i / nx; s.push({ z: x, pts: [[ya, atF(x, ya) + out], [yb, atF(x, yb) + out]] }); }
+    // build as a strip: param z holds x, pts hold (y, zpos)
+    const pos = [], idx = []; for (const q of s) for (const [y, zz] of q.pts) pos.push(q.z, y, zz); for (let k = 0; k < s.length - 1; k++) { const a = k * 2, b = a + 2; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals(); return tint(g, col); };
+  const panelB = (xa, xb, ya, yb, col, out, nx) => { const g = panelF(xa, xb, ya, yb, col, 0, nx); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, atB(p.getX(i), p.getY(i)) - out); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); return g; };
+  const hy = md.hy + (sport ? 0.05 : 0), ty = md.ty, hx = W / 2 - (sport ? 0.46 : 0.36);
+  const yTopF = Math.max(...poly.filter(p => p[0] > z1 - 0.5).map(p => p[1]));
+  const gTop = Math.min(hy - 0.06, yTopF - 0.08), gBot = sport ? 0.4 : 0.36;
+  const gx = sport ? 0.42 : hx - 0.24;
+  trim.push(panelF(-gx, gx, gBot + (sport ? 0 : 0.08), gTop, 0x070707, 0.006));
+  if (!sport) for (let i = 1; i < 4; i++) { const y = gBot + 0.08 + (gTop - gBot - 0.08) * i / 4; trim.push(panelF(-gx + 0.02, gx - 0.02, y - 0.007, y + 0.007, 0x9aa3ad, 0.012)); }
+  else for (let i = 0; i < 6; i++) { const y = gBot + 0.02 + i * 0.03; if (y < gTop - 0.01) trim.push(panelF(-gx + 0.02, gx - 0.02, y, y + 0.006, 0x1c1c1c, 0.01)); }
+  // lower intake + splitter
+  { const yb = 0.3 + (md.body[0][1] - 0.3), ya = yb + 0.02; trim.push(panelF(-W / 2 + 0.45, W / 2 - 0.45, ya, ya + (sport ? 0.1 : 0.07), 0x050505, 0.005)); trim.push(panelF(-W / 2 + 0.25, W / 2 - 0.25, yb - 0.005, yb + 0.02, 0x0e0e0e, 0.025)); }
+  // ---------- headlights: chrome housing + clear lens (trim) and LED strip + projectors (glowing head mesh) ----------
+  const head = [], tail = [];
+  for (const s of [-1, 1]) { const xa = s * (sport ? hx - 0.2 : hx - 0.28), xb = s * (sport ? hx + 0.1 : hx + 0.22), lo = Math.min(xa, xb), hiX = Math.max(xa, xb);
+    const hh2 = sport ? 0.05 : 0.08; trim.push(panelF(lo, hiX, hy - hh2 - 0.005, hy + hh2 - 0.005, 0x6b747d, 0.008, 8)); // chrome housing
+    trim.push(panelF(lo + 0.01, hiX - 0.01, hy - hh2 + 0.005, hy + hh2 - 0.015, 0x1a1f24, 0.011, 8)); // dark reflector behind the lens
+    head.push(panelF(lo + 0.012, hiX - 0.012, hy + hh2 - 0.035, hy + hh2 - 0.016, 0xffffff, 0.015, 8)); // LED daytime strip
+    for (const k of [0.32, 0.68]) { const x = lo + (hiX - lo) * k, z = atF(x, hy - 0.01); const g = new THREE.CircleGeometry(0.045, 16); g.translate(x, hy - 0.015, z + 0.017); head.push(tint(g, 0xffffff));
+      const ring = new THREE.RingGeometry(0.045, 0.062, 16); ring.translate(x, hy - 0.015, z + 0.016); trim.push(tint(ring, 0xc9d1d9)); }
+    // amber side marker
+    trim.push(panelF(s > 0 ? hiX - 0.05 : lo, s > 0 ? hiX : lo + 0.05, hy - 0.06, hy - 0.025, 0xb45309, 0.012, 2)); }
+  // ---------- taillights ----------
+  const tw = sport ? W / 2 - 0.12 : hx + 0.18;
+  for (const s of [-1, 1]) { const xa = s * (hx - 0.22), xb = s * tw, lo = Math.min(xa, xb), hiX = Math.max(xa, xb);
+    trim.push(panelB(lo, hiX, ty - 0.07, ty + 0.06, 0x3a0204, 0.008, 8));
+    tail.push(panelB(lo + 0.02, hiX - 0.02, ty + 0.02, ty + 0.04, 0xffffff, 0.013, 8)); tail.push(panelB(lo + 0.02, hiX - 0.02, ty - 0.045, ty - 0.025, 0xffffff, 0.013, 8));
+    trim.push(panelB(s > 0 ? hiX - 0.1 : lo + 0.02, s > 0 ? hiX - 0.02 : lo + 0.1, ty - 0.02, ty + 0.015, 0xd9d9d9, 0.012, 2)); } // reverse light
+  if (sport) tail.push(panelB(-hx + 0.22, hx - 0.22, ty + 0.025, ty + 0.035, 0xffffff, 0.012, 12)); // full-width bar
+  // rear diffuser / bumper insert
+  trim.push(panelB(-W / 2 + 0.35, W / 2 - 0.35, md.body[0][1] + 0.01, md.body[0][1] + (sport ? 0.14 : 0.08), 0x0a0a0a, 0.006));
+  // arch liners (dark, inside the wheel openings)
+  for (const az of arches) for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(ar - 0.03, ar - 0.03, 0.3, 22, 1, true, Math.PI * 0.5 - 1.35, 2.7); g.rotateZ(Math.PI / 2); g.translate(s * (W / 2 - 0.24), md.wr, az); trim.push(tint(g, 0x050505)); }
+  if (md.open) { trim.push(tint(boxGeo(-0.8, 0.6, -0.9, -0.1, 1.05, -0.3), 0x2a1c14), tint(boxGeo(0.1, 0.6, -0.9, 0.8, 1.05, -0.3), 0x2a1c14)); }
+  if (md.spoiler) { body.push(boxGeo(-0.85, 1.05, -2.25, 0.85, 1.1, -1.95)); body.push(boxGeo(-0.6, 0.85, -2.15, -0.5, 1.05, -2.05)); body.push(boxGeo(0.5, 0.85, -2.15, 0.6, 1.05, -2.05)); }
+  if (md.police) { trim.push(tint(boxGeo(-0.6, 1.47, -0.25, 0.6, 1.52, 0.25), 0x222222)); trim.push(tint(boxGeo(-W / 2 - 0.012, 0.45, -0.9, -W / 2 + 0.01, 0.8, 1.0), 0x0f1830), tint(boxGeo(W / 2 - 0.01, 0.45, -0.9, W / 2 + 0.012, 0.8, 1.0), 0x0f1830)); }
+  const glassAll = glass.map(g => tint(g, 0x0b1018)).concat(trim);
+  return { body: mergeGeos(body.map(g => g.index ? g : g)), glass: mergeGeos(glassAll), head: mergeGeos(head), tail: mergeGeos(tail) };
+}
+{ const _cg3 = carGeos; carGeos = function (key) { const G = _cg3(key); if (G.c3 || G.c3Err) return G;
+    try { const N = c3Build(key); G.body = N.body; G.glass = N.glass; G.head = N.head; G.tail = N.tail; G.c3 = true; } catch (e) { G.c3Err = String(e.stack || e); }
+    return G; }; }
+// ---------- details: shaped mirrors, plates, handles, exhausts, wipers, antenna (replaces the older box details) ----------
+carDetailGeo = function (key) {
+  if (carDetCache['c3' + key]) return carDetCache['c3' + key];
+  const md = MODELS[key], W = md.W, L = md.L, parts = [], T = (g, c) => parts.push(tint(g, c));
+  const cp = cxPoly(md.cab), czs = cp.map(p => p[0]), cf = Math.max(...czs), yb = cxRange(cp, cf - 0.08) ? cxRange(cp, cf - 0.08)[0] : md.cab[0][1];
+  for (const s of [-1, 1]) { const x = s * (W / 2 - 0.12);
+    const arm = boxGeo(-0.05, -0.015, -0.04, 0.05, 0.015, 0.04); arm.translate(x + s * 0.06, yb + 0.06, cf - 0.18); T(arm, 0x111111);
+    const hs = new THREE.SphereGeometry(0.1, 14, 8); hs.scale(1.05, 0.58, 0.42); hs.translate(x + s * 0.18, yb + 0.1, cf - 0.2); parts.push(tint(hs, 0x0e0e0e));
+    const gl = new THREE.CircleGeometry(0.06, 12); gl.scale(1.1, 0.8, 1); gl.rotateY(Math.PI); gl.translate(x + s * 0.18, yb + 0.1, cf - 0.252); T(gl, 0x8fa3b8);
+    // door handles
+    for (const z of (key === 'sedan' || key === 'taxi' || key === 'police' || key === 'suv') ? [0.05, -1.0] : [-0.2]) T(boxGeo(Math.min(s * (W / 2 + 0.004), s * (W / 2 + 0.02)), yb - 0.1, z - 0.09, Math.max(s * (W / 2 + 0.004), s * (W / 2 + 0.02)), yb - 0.07, z + 0.06), 0xc0c6ce); }
+  // plates
+  for (const [z, dz] of [[L / 2 + 0.06, 1], [-L / 2 - 0.06, -1]]) { const y = dz > 0 ? 0.42 : md.ty - 0.24;
+    T(boxGeo(-0.26, y - 0.06, Math.min(z, z + dz * 0.015), 0.26, y + 0.06, Math.max(z, z + dz * 0.015)), 0xeef0f2);
+    for (let i = 0; i < 6; i++) T(boxGeo(-0.19 + i * 0.065, y - 0.028, Math.min(z, z + dz * 0.02), -0.15 + i * 0.065, y + 0.028, Math.max(z, z + dz * 0.02)), 0x1a1a1a); }
+  { const ex = md.sport ? [-0.5, -0.38, 0.38, 0.5] : [0.55]; for (const x of ex) parts.push(tint(new THREE.CylinderGeometry(0.042, 0.048, 0.14, 14, 1, true).rotateX(Math.PI / 2).translate(x, 0.3, -L / 2 - 0.02), 0xc9ced6), tint(new THREE.CircleGeometry(0.038, 14).rotateY(Math.PI).translate(x, 0.3, -L / 2 - 0.075), 0x050505)); }
+  if (!md.open) for (const s of [-1, 1]) { const g = boxGeo(-0.3, 0, -0.01, 0.3, 0.014, 0.01); g.rotateZ(s * 0.1); g.translate(s * 0.28, yb + 0.02, cf - 0.04); T(g, 0x0a0a0a); }
+  if (key === 'suv') for (const s of [-1, 1]) T(boxGeo(s * 0.62 - 0.025, 1.73, -1.9, s * 0.62 + 0.025, 1.78, 0.4), 0x1a1a1a);
+  if (key === 'sedan' || key === 'police' || key === 'taxi') { const g = new THREE.SphereGeometry(0.06, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(0.6, 0.5, 1.6); g.translate(0, 1.42, -1.05); T(g, 0x111111); } // shark-fin antenna
+  const g = mergeGeos(parts); carDetCache['c3' + key] = g; return g;
+};
+// ---------- wheels: tire with rounded sidewalls + tread band; deep dish twin-spoke rim with brake disc ----------
+{ const prof = [[0.64, -0.5], [0.72, -0.53], [0.86, -0.53], [0.95, -0.49], [0.995, -0.42], [1.0, -0.3], [1.0, 0.3], [0.995, 0.42], [0.95, 0.49], [0.86, 0.53], [0.72, 0.53], [0.64, 0.5]].map(([r, x]) => new THREE.Vector2(r, x));
+  const tg = new THREE.LatheGeometry(prof, 36); tg.rotateZ(-Math.PI / 2); tireIM.geometry.dispose(); tireIM.geometry = tg; tireMat.roughness = 0.92; tireMat.color.setHex(0x161616);
+  const parts = [];
+  parts.push(new THREE.CylinderGeometry(0.665, 0.665, 1.0, 32, 1, true).rotateZ(Math.PI / 2)); // barrel
+  for (const s of [-1, 1]) { const lip = new THREE.RingGeometry(0.6, 0.67, 32); lip.rotateY(s * Math.PI / 2); lip.translate(s * 0.5, 0, 0); parts.push(lip);
+    for (let k = 0; k < 10; k++) { const a = (Math.floor(k / 2) / 5) * Math.PI * 2 + (k % 2 ? 0.1 : -0.1); const b = boxGeo(-0.035, 0.12, -0.055, 0.035, 0.62, 0.055); b.rotateZ(s * -0.0); const sp = b; sp.translate(0, 0, 0); const m = new THREE.Matrix4().makeRotationX(a); sp.applyMatrix4(m); sp.translate(s * 0.44, 0, 0); parts.push(sp); }
+    const hub = new THREE.CylinderGeometry(0.14, 0.17, 0.1, 18).rotateZ(Math.PI / 2).translate(s * 0.46, 0, 0); parts.push(hub);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; parts.push(new THREE.CylinderGeometry(0.022, 0.022, 0.08, 6).rotateZ(Math.PI / 2).translate(s * 0.5, Math.cos(a) * 0.09, Math.sin(a) * 0.09)); } }
+  const g = mergeGeos(parts); rimIM.geometry.dispose(); rimIM.geometry = g; rimMat.roughness = 0.2; rimMat.metalness = 1; }
+// rebuild the cars that already exist with the new shapes
+setTimeout(() => { try { for (const c of CARS) { const G = carGeos(c.key); if (!G.c3) continue; if (c.body) c.body.geometry = G.body; for (const ch of c.mesh.children) { if (ch.material === carGlass) { if (ch.geometry !== G.glass && ch.parent === c.mesh) ch.geometry = G.glass; } else if (ch.material === c.headM) ch.geometry = G.head; else if (ch.material === c.tailM) ch.geometry = G.tail; else if (ch === c.det) ch.geometry = carDetailGeo(c.key); } } } catch (e) { } }, 2200);
+setTimeout(() => { if (window.__coralina) Object.assign(window.__coralina, { c3Build, C3, carDet: k => carDetailGeo(k), tireGeo: () => tireIM.geometry, rimGeo: () => rimIM.geometry, MODELSx: MODELS }); }, 2000);
+// test hook: window.__camOv = { p:[x,y,z], l:[x,y,z], fov } renders from a fixed camera (screenshots only)
+{ const _rf4 = renderFrame; renderFrame = function () { const o = window.__camOv; if (!o) return _rf4.apply(this, arguments); const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), f0 = camera.fov;
+    camera.position.set(o.p[0], o.p[1], o.p[2]); camera.lookAt(o.l[0], o.l[1], o.l[2]); if (o.fov) camera.fov = o.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    try { return _rf4.apply(this, arguments); } finally { camera.position.copy(p0); camera.quaternion.copy(q0); camera.fov = f0; camera.updateProjectionMatrix(); } }; }
 }
 </script>
 </body></html>
