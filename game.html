@@ -9961,7 +9961,7 @@ function myName() { return UNAME.v || 'Player'; }
   const icon = (id, ic) => { const b = $(id); if (b && !b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', '<span class="ic">' + ic + '</span>'); };
   const mp = document.createElement('button'); mp.className = 'btn'; mp.id = 'mMulti'; mp.textContent = 'Multiplayer'; $('play').after(mp);
   icon('mMulti', '👥'); icon('mShop', '🛍'); icon('mSettings', '⚙'); icon('mControls', '🎮'); icon('respawn', '🏨'); icon('restart', '↺');
-  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v170</span>'; L.appendChild(foot);
+  const foot = document.createElement('div'); foot.className = 'mfoot'; foot.innerHTML = '<span class="mtip" id="mTip"></span><span id="mVer">v171</span>'; L.appendChild(foot);
   const tips = ['Tip: the pool has a secret at the very bottom.', 'Tip: hold Tab for the weapon wheel.', 'Tip: Cosmic Bowl is by the beach.', 'Tip: press P for your phone.', 'Tip: the mall has an arcade and a cinema.', 'Tip: B opens the emote wheel.'];
   let ti = 0; const tipEl = foot.querySelector('#mTip'); const nextTip = () => { tipEl.style.opacity = 0; setTimeout(() => { tipEl.textContent = tips[ti++ % tips.length]; tipEl.style.opacity = 1; }, 400); }; nextTip(); setInterval(nextTip, 5000);
   // a name is needed before playing: block the first Play click if empty
@@ -17179,7 +17179,8 @@ const TRC = { chain: false };
 { const _gr = grRelease; grRelease = function (fling) { const sw = GR.on && GR.mode === 'swing'; const r = _gr.apply(this, arguments); if (sw && !PLAYER.ground) { TRC.chain = true; swAutoFlip(); } return r; }; }
 // Zeyad (v170): the whole air-trick system is OFF. Between swings the player auto-does the original F front flip / backflip instead.
 function swAutoFlip() { const P = PLAYER; if (MOV.flipOn || P.weapon === 1 || P.weapon === 2) return;
-  const h = P.y - groundAt(P.x, P.z, P.y, 6); if (h < 7 && P.vy < 4) return; // not enough air to finish it: skip (no sloppy landing)
+  const h = P.y - groundAt(P.x, P.z, P.y, 6); if (Math.random() >= 0.4) return; // 40% chance per swing (Zeyad)
+  if (h < 7 && P.vy < 4) return; // not enough air to finish it: skip (no sloppy landing)
   flipKey(); if (MOV.flipOn) MOV.dir = Math.random() < 0.55 ? 1 : -1; }
 function trCan() { return false; }
 function trCanOld() { const P = PLAYER; if (P.ground || P.swim || P.car) TRC.chain = false; return TRC.chain && !P.ground && !P.car && !P.swim && !GR.on && !P.skate && !(P.down > 0) && !P.chute && GAME.running && P.weapon !== 1 && P.weapon !== 2; }
